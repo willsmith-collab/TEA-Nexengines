@@ -65,7 +65,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Pick a different bucket to move the money into")
         if body.kind == "loan_repay" and amt > owed + 0.005:
             raise HTTPException(status_code=422, detail=f"That's more than the line of credit owed (${max(owed, 0):,.2f})")
-        if body.kind == "loan_repay" and not body.deposit_to:
+        if body.kind == "loan_repay" and src == "checking" and not body.deposit_to:  # only Cash in Hand is real money coming in
             raise HTTPException(status_code=422, detail="Pick where the money goes: Petty Cash or the bank")
         if body.kind == "pay_for" and not body.payee.strip():
             raise HTTPException(status_code=422, detail="Say who was paid")
@@ -82,8 +82,9 @@ def build(db, get_user) -> APIRouter:
                      await row(type="loan_repaid", bucket="loan", direction="credit", description=f"Line of credit repayment from {LABEL[src]} · {note}")]
             from . import cash_ledger as cl  # noqa: PLC0415
             name = f"{res.get('first_name', '')} {res.get('last_name', '')}".strip()
-            await cl.post(db, cl.PETTY if body.deposit_to == "petty" else cl.OPERATING, amt, "loc_repayment", rows[1]["id"],
-                          f"Line of credit repayment · {name} · {note}", actor(user).get("name") or "", auto=False, extra={"resident_id": rid})
+            if src == "checking":  # Savings / Rent / PACT Fee are already in TEA's accounts — ledger only
+                await cl.post(db, cl.PETTY if body.deposit_to == "petty" else cl.OPERATING, amt, "loc_repayment", rows[1]["id"],
+                              f"Line of credit repayment · {name} · {note}", actor(user).get("name") or "", auto=False, extra={"resident_id": rid})
         elif body.kind == "advance":
             cat = body.category.strip()
             if cat and cat not in ADVANCE_CATS:

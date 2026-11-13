@@ -30,7 +30,7 @@ export default function MoveMoney({ residentId, balances, onDone, startOpen = fa
   const send = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
-      await finApi.post(`/moves/${residentId}`, { ...f, amount: amt, from_bucket: f.from_bucket || null, to_bucket: f.to_bucket || null, date: f.date || null, for_week: f.for_week || null, deposit_to: f.kind === "loan_repay" ? f.deposit_to : null });
+      await finApi.post(`/moves/${residentId}`, { ...f, amount: amt, from_bucket: f.from_bucket || null, to_bucket: f.to_bucket || null, date: f.date || null, for_week: f.for_week || null, deposit_to: f.kind === "loan_repay" && f.from_bucket === "checking" ? f.deposit_to : null });
       toast.success(`${KINDS.find(([k]) => k === f.kind)[1]} · ${money(amt)} done`); setF(blank); setOpen(false); onDone?.();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
@@ -50,7 +50,7 @@ export default function MoveMoney({ residentId, balances, onDone, startOpen = fa
       <div className="grid grid-cols-2 gap-2">
         {FROM[f.kind].length > 0 && L("From", sel("from_bucket", FROM[f.kind], "move-money-from"))}
         {f.kind === "transfer" && L("To", sel("to_bucket", HOLD, "move-money-to"))}
-        {f.kind === "loan_repay" && L("Deposit into", <select value={f.deposit_to} onChange={set("deposit_to")} data-testid="move-money-deposit-to" className={`${field} w-full`}>
+        {f.kind === "loan_repay" && f.from_bucket === "checking" && L("Deposit into", <select value={f.deposit_to} onChange={set("deposit_to")} data-testid="move-money-deposit-to" className={`${field} w-full`}>
           <option value="petty">Petty Cash</option><option value="bank">Bank · TEA-First Reliance …1403</option></select>)}
         {L("Amount $", <input type="number" min="0.01" step="0.01" required value={f.amount} onChange={set("amount")} data-testid="move-money-amount" className={`${field} w-full`} />)}
         {L("Counts in week ending", <WeekPick value={f.for_week || ""} onChange={set("for_week")} testid="move-money-for-week" />)}
@@ -64,6 +64,7 @@ export default function MoveMoney({ residentId, balances, onDone, startOpen = fa
       </div>
       {f.kind === "advance" && <p className="text-[11px] text-nex-muted" data-testid="move-money-advance-hint">Adds the exact amount to their Line of Credit right away, under your staff ID. Go over it with them at the weekly sit-down and agree on the repayment plan.</p>}
       {L(f.kind === "advance" ? "Receipt / note (required)" : "Reason (required)", <input value={f.note} onChange={set("note")} required data-testid="move-money-note" className={`${field} w-full`} />)}
+      {f.kind === "loan_repay" && f.from_bucket !== "checking" && <p className="text-[11px] text-nex-muted" data-testid="move-money-ledger-only">{NAMES[f.from_bucket]} is already held in TEA's accounts — this only moves it on the resident's ledger. No Petty Cash or bank entry.</p>}
       {f.kind === "pay_for" && <p className="text-[11px] text-nex-muted">Also recorded in TEA's program spending, so it doesn't need to be entered again.</p>}
       {warn && <p data-testid="move-money-warn" className="text-[11px] text-yellow-300">{warn}</p>}
       <div className="flex justify-end gap-3">
