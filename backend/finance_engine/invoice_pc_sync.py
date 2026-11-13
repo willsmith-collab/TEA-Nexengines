@@ -192,18 +192,20 @@ PLACED = ("program_fee", "escrow", "savings", "checking", "loan")
 
 async def rest_to_cash(db, rid: str | None = None) -> int:
     """Auto-logged invoice paychecks used to place only Rent + PACT Fee; whatever is left of the gross is the resident's Cash in Hand."""
-    q = {"$or": [{"auto_logged_by_sync": True}, {"self_reported_by.name": "System · invoice paycheck auto-log"}], "status": "verified", "archived": {"$ne": True}, "legacy_mirror_id": None, "split_edited_at": None, **({"resident_id": rid} if rid else {})}
+    q = {"$or": [{"auto_logged_by_sync": True}, {"self_reported_by.name": "System · invoice paycheck auto-log"}], "status": "verified", "archived": {"$ne": True}, "legacy_mirror_id": None, "split_edited_at": None, "rest_to_cash_at": None, **({"resident_id": rid} if rid else {})}
     n = 0
     async for p in db[C["paychecks"]].find(q, {"_id": 0, "id": 1, "resident_id": 1, "gross_amount": 1, "split": 1, "employer": 1, "pay_period_start": 1, "pay_period_end": 1, "ledger_txn_ids": 1}):
         rows = await db[C["transactions"]].find({"reference_id": p["id"], "bucket": {"$in": list(PLACED)}, "excluded_from_balance": {"$ne": True}}, {"_id": 0, "amount": 1, "direction": 1, "created_at": 1}).to_list(100)
         rest = round((p.get("gross_amount") or 0) - sum(t["amount"] if t["direction"] == "credit" else -t["amount"] for t in rows), 2)
         if rest <= 0.004 or not rows:
             continue
+        if not (await db[C["paychecks"]].update_one({"id": p["id"], "rest_to_cash_at": None}, {"$set": {"rest_to_cash_at": now()}})).modified_count:
+            continue  # another sync already placed it
         t = await post_row(db, SYS, resident_id=p["resident_id"], type=SOURCES["employer_paycheck"], bucket="checking", amount=rest, direction="credit",
                            description=f"{p.get('employer') or 'Employer'} · checking · {p.get('pay_period_start')}→{p.get('pay_period_end')} · rest of the check to Cash in Hand",
                            reference_id=p["id"], reference_type="fin_paychecks", created_at=min(x["created_at"] for x in rows))
         sp = {**(p.get("split") or {}), "checking": round(((p.get("split") or {}).get("checking") or 0) + rest, 2)}
-        await db[C["paychecks"]].update_one({"id": p["id"]}, {"$set": {"split": sp, "rest_to_cash_at": now()}, "$push": {"ledger_txn_ids": t["id"],
+        await db[C["paychecks"]].update_one({"id": p["id"]}, {"$set": {"split": sp}, "$push": {"ledger_txn_ids": t["id"],
                                              "history": history_entry(SYS, "verified", "verified", f"Rest of the check ${rest:,.2f} placed in Cash in Hand")}})
         n += 1
     if n:

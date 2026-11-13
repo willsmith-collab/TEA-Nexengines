@@ -1,7 +1,7 @@
 """Move an employer invoice to another pay week (e.g. two invoices whose work weeks overlap both land on one Friday).
 The week board, the ledger weeks and the invoice's paycheck all follow the picked Friday; clearing it goes back to the rule."""
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -33,6 +33,9 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail="Pick a week-ending Friday") from None
             if wk.weekday() != 4:
                 raise HTTPException(status_code=422, detail=f"{wk} isn't a Friday")
+            from .ledger_weeks import CUTOVER  # noqa: PLC0415
+            if wk < CUTOVER or wk > date.today() + timedelta(days=21):
+                raise HTTPException(status_code=422, detail=f"Pick a Friday between {CUTOVER} and three weeks from today")
         inv = await db[C["invoices"]].find_one({"id": iid}, {"_id": 0, "id": 1, "invoice_number": 1, "pay_week_override": 1, "flow": 1})
         if not inv or inv.get("flow") != "receivable":
             raise HTTPException(status_code=404, detail="Employer invoice not found")

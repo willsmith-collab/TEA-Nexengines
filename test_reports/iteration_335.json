@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the invoice-paycheck fix: Rent and PACT Fee now stay pending ('Awaiting employer') until the employer pays, the rest of each check goes to Cash in Hand, and the new 'Move invoice to another week' API and UI work. Backend: 6/6 pytest passed. Robert Smith on Oct 30 shows rent 0+175 pending, cm 0+125 pending, awaiting, cash 200, LOC 0. On Nov 6 it shows rent 0+350, cm 0+250, cash 408.06, LOC 0, with invoices #547D944A and #0C2C155F. Pending -> settled was checked without writing: I patched selflog_undo.unpaid to False and rebuilt ledger_map. Rent and cm moved to settled (175/125 and 350/250), pending went to 0 and awaiting cleared. No real invoice was marked paid. invoice-week: non-Friday, bad date and a note under 5 letters return 422, an unknown invoice returns 404, a call without auth returns 401/403. Moving #0C2C155F to Nov 13 worked: Nov 13 shows 175/125 pending, cash 206.56, LOC 0; Nov 6 shows only #547D944A, cash 201.50. Revert with week null restored Nov 6 (both invoices, 408.06, 350 pending). Other residents: dues and balances return 200 and LOC values are sane. Frontend: Oct 30 and Nov 6 cards show the 'Awaiting employer · #.. · expected ..' chip and no 'Covered'. Rent settled shows $0.00 + pending; Cash in Hand shows $200.00 / $408.06. The move picker works: Save is disabled until a week is picked and the note has 5+ letters, and the cards re-render after the move. Robert's invoices are back on their original weeks: pay_week_override unset, paycheck invoice_week 2026-11-06, one checking row (no duplicate rest-to-cash).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/invoice-week/{iid}", "issue": "Accepts any Friday, e.g. years ago or before the Oct 1 2026 cutover or outside the stay. There is no range check on the server; only the UI limits the choices."},
+      {"endpoint": "invoice_pc_sync.rest_to_cash", "issue": "Not safe under concurrency. It runs on every sync (each invoice-week move, weeks_for and so on) and has no lock or unique key. Two syncs running at once for the same paycheck could both post the 'rest of the check' checking row. Add a guard such as update_one with rest_to_cash_at None as the condition before post_row, or a unique reference."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Move invoice week: undo", "issue": "The UI can't put an invoice back on its automatic week (week null). The picker leaves out the current week. A user who moved an invoice can only pick another Friday, which pins pay_week_override to that date instead of clearing it. Add a 'Back to automatic week' option that sends week null.", "affected_selectors": ["flow-duesr-invweek-pick-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "Every week of the stay: Nov 6 card", "issues": ["The two 'Move #... to another week' links show inline with no gap, so the first link's text runs straight into the second link's icon. The buttons are inline elements and the container's space-y-1 has no effect on them. Use flex flex-wrap gap-3 or block buttons."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_invoice_awaiting_week_move.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Add an idempotency guard to rest_to_cash() so concurrent syncs can't double-post Cash in Hand",
+    "Add a 'Back to automatic week' (week null) option to the InvoiceWeek picker",
+    "Add spacing between multiple 'Move #X to another week' links in a week card",
+    "Optionally check on the server that the invoice-week target is on or after CUTOVER and close to the invoice period"
+  ],
+  "critical_code_review_comments": [
+    "The pending split is ordered differently in different places. selflog_undo.split_line fills PACT Fee first, then Rent. invoice_pc_sync and paychecks_owed auto-log fill Rent first, then PACT Fee. For line_pay < $300 the 'Awaiting' pending numbers will not match the paycheck split. Align them.",
+    "ledger_map() and _awaiting() each call lines_for() and pinned(), and each scan fin_invoice_lines more than once per request. That is duplicate DB work on every dues load; compute once and pass it in.",
+    "invoice_week.move writes the audit 'from' value as the old override only. When no override existed this is None, not the rule-based week, so the audit trail doesn't show where the invoice actually came from.",
+    "The toast after a move wasn't caught in the UI test (the 6s wait probably outlived it). The cards did re-render correctly."
+  ],
+  "updated_files": ["/app/backend/tests/test_invoice_awaiting_week_move.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Robert's invoice #0C2C155F was moved to 2026-11-13 twice (once by pytest, once by the UI) and reverted with week null both times. History and audit entries with 'TEST_' notes remain on the invoice and in fin_audit_log.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest tests/test_invoice_awaiting_week_move.py. It moves and reverts Robert's #0C2C155F (iid 0973561d-a79f-48d0-b702-38666b1d4279); its paycheck is e7d47731. #547D944A iid is b6c7d594-536d-4416-9049-65e287ab4387; #93B0C913 iid is 544b963e-c5ee-48fb-acf9-d1d2c07d95dd. The pending->settled check is read-only: it monkeypatches selflog_undo.unpaid. UI path: set localStorage nex_token, open /admin/w/campus_residents, search 'Robert' (not 'Robert Smith'), click campus-resident-row-<rid>, then resident-card-financial, then financial-card-weeks. Robert's /balances checking is now 2928.44 (was 2521.88 in iteration 334; +406.56 from rest_to_cash for Oct 30 ($200) and #0C2C155F ($206.56)). GET /api/fin/flow/dues needs ?month= or ?week=."
+}
