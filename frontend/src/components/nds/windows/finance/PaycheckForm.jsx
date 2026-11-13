@@ -17,19 +17,29 @@ const blank = () => ({ pay_period_start: today(), pay_period_end: today(), emplo
 
 const Received = ({ f, setF, gross }) => {
   const set = (k) => (e) => setF((x) => ({ ...x, received: { ...x.received, [k]: e.target.value } }));
-  const left = r2(gross - (Number(f.received.check) || 0) - (Number(f.received.cash) || 0));
+  const chk = Number(f.received.check) || 0, cash = Number(f.received.cash) || 0;
+  const left = r2(gross - chk - cash);
+  const back = r2(Number(f.split.checking) || 0);
+  const petty = r2(cash - back);
   return (
     <div data-testid="fin-paycheck-form-received" className="p-2.5 border border-sky-400/30 rounded-sm space-y-1.5 bg-sky-500/[0.04]">
       <span className="nds-label-dim text-[9px]">How the resident paid us · required</span>
       <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1"><span className="font-mono text-[9px] text-sky-200">Check → bank (...1403)</span>
+        <label className="space-y-1"><span className="font-mono text-[9px] text-sky-200">Check deposited → bank (...1403) · the whole check</span>
           <input type="number" min="0" step="0.01" value={f.received.check} onChange={set("check")} placeholder="0.00" data-testid="fin-paycheck-form-received-check" className={`${field} w-full`} /></label>
-        <label className="space-y-1"><span className="font-mono text-[9px] text-emerald-200">Cash → Petty Cash</span>
+        <label className="space-y-1"><span className="font-mono text-[9px] text-emerald-200">Cash they handed you → Petty Cash</span>
           <input type="number" min="0" step="0.01" value={f.received.cash} onChange={set("cash")} placeholder="0.00" data-testid="fin-paycheck-form-received-cash" className={`${field} w-full`} /></label>
       </div>
       <span data-testid="fin-paycheck-form-received-left" className={`block font-mono text-[10px] ${left === 0 && gross ? "text-emerald-300" : "text-yellow-300"}`}>
-        {!gross ? "Enter the gross amount first" : left === 0 ? "Check + cash match the paycheck · Cash in Hand comes out of their cash first" : `${money(Math.abs(left))} ${left > 0 ? "still to place as check or cash" : "more than the paycheck"}`}
+        {!gross ? "Enter the gross amount first" : left === 0 ? "Check + cash match the paycheck" : `${money(Math.abs(left))} ${left > 0 ? "still to place as check or cash" : "more than the paycheck"}`}
       </span>
+      <p className="text-[10px] text-nex-muted">Paid by check? Put the whole check here and 0 in cash. Cash you <b>give</b> the resident (Cash in Hand) comes out of Petty Cash on its own — don't take it off the check.</p>
+      {gross > 0 && left === 0 && (
+        <p data-testid="fin-paycheck-form-received-summary" className="font-mono text-[10px] text-nex-silver">
+          {chk > 0 && <>Bank +{money(chk)} · </>}
+          {petty > 0 ? <>Petty Cash +{money(petty)}{back > 0 ? ` (they keep ${money(back)} of their cash as Cash in Hand)` : ""}</> : petty < 0 ? <>Petty Cash −{money(-petty)} paid out to them as Cash in Hand</> : back > 0 ? <>they keep their {money(back)} cash as Cash in Hand</> : <>no Petty Cash change</>}
+        </p>
+      )}
     </div>
   );
 };
