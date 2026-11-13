@@ -1,0 +1,35 @@
+{
+  "summary": "Tested all three features end to end (backend and UI). (A) Life Pass roadmap review queue: GET /api/re/pillar-board rows now include roadmap_review[], and counts.review = review cells + roadmap items (15 = 11 + 4). The review endpoint works: validation (422/404/409), approve, 'more' with a note, a second review returns 409, and the resident's roadmap-tasks shows accepted=false plus the staff note. When the resident resends, the note is cleared and the answer goes back into the queue. In the UI, Pillar Board > Needs review > panel > Ask for more (Send stays disabled until 5 characters) > toast, and the item leaves the list. In the resident profile Roadmap tab, Approve > 'approved by QA Super Admin'. (B) Paycheck employer: PATCH employed without an employer returns 422, employer pick sets employed, GET returns employer {id,name}, clearing the employer while employed returns 422. In the UI, all 45 rows have a select (51 vendors + '+ Add new employer…'). Ticking Employed with no employer shows a toast, leaves the box unchecked and turns the select red. Adding a new employer creates the vendor, selects it and ticks Employed, and Log paycheck pre-fills fin-paycheck-form-employer. (C) Resident Files: clicking the name or the Open icon opens doc-preview with doc-preview-frame for a PDF (application/pdf blob) and doc-preview-image for an uploaded PNG; Download saves parsed_timesheet.pdf. All test data restored (Amy Cook q2, history, intake_flows, Adam Watts employer fields, TEST vendor deleted by id, TEST PNG archived).",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/re/residents/{rid}/roadmap/{stage}/questions/{index}/review", "issue": "No role/scope check beyond get_user (any authenticated staff, including partner_user if get_user accepts them, can approve). Pillar board uses resident_scope, but the review endpoint does not."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Approve from the resident profile Roadmap window while Pillar Board is open", "issue": "The Pillar Board 'Needs review' panel behind it is not refreshed. The approved item still shows with Approve/Ask buttons until a manual refresh, and clicking it then returns 409 'Someone already reviewed this answer'.", "affected_selectors": ["pillar-board-roadmap-review"]},
+      {"flow": "Log paycheck opened through win.payload.logFor (FinPaycheckContent line ~50)", "issue": "This path does not pre-fill employer from r.employer; only the row button does.", "affected_selectors": ["fin-paycheck-form-employer"]}
+    ],
+    "design_issues": [
+      {"screen": "Doc preview", "issues": ["The PDF iframe could not be confirmed visually: headless Chromium has no PDF viewer, so the frame rendered white. The blob is a valid %PDF with type application/pdf. Check manually on Safari/iOS, where blob PDFs in iframes often don't render."]},
+      {"screen": "RoadmapReviewActions", "issues": ["The Cancel button has no data-testid."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_roadmap_review_employer.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Amy Cook's real 'Life Skills' answer (day30 q0, answered 2026-10-16, ai accepted, no needs_review flag) still does NOT appear in the Needs review queue or show Approve/Ask buttons, because waiting_reviews requires needs_review=True and older answers were never flagged. If the user expects Amy's existing answer to show up, backfill needs_review on legacy Life Pass answers that were never staff-reviewed, or include them in waiting_reviews.",
+    "Refresh the Pillar Board after a review from another window (e.g. a window event like fin:paycheck-logged).",
+    "Pre-fill employer in the logFor payload path of FinPaycheckContent.",
+    "Consider a role/scope check on the roadmap review endpoint."
+  ],
+  "critical_code_review_comments": [
+    "stabilization._open feedback expression relies on conditional-expression precedence ((A or '') if cond else ''); it works but is hard to read.",
+    "EmployerPick lists inactive (active:false) vendors too. This matches 'ALL vendors', but a vendor set active:false as 'cleanup' would still show as an employer option.",
+    "set_employed(False) keeps the employer; that's fine, but the UI then shows the employer with Employed unticked."
+  ],
+  "updated_files": ["/app/backend/tests/test_roadmap_review_employer.py"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None kept. Temporary: TEST_qa portal token for Amy (deleted), TEST_ answer on Amy day30 q2 (reset to null, stage/history/intake_flows restored from snapshot), vendor 'TEST_Employer QA LLC' e7abf9c8 (deleted by id), document 480b9775 TEST_preview image on James Shaw (archived).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run REACT_APP_BACKEND_URL=... pytest tests/test_roadmap_review_employer.py -n 0. It inserts its own portal token for Amy (instead of issue_token, so Amy's real links aren't revoked), snapshots and restores Amy's stabilization stage, history and intake_flows, and restores the first unemployed fin resident's fin_employ* fields. UI paths: /admin/w/pillar_board, /admin/w/fin_paychecks, /admin/w/re_documents (James Shaw ab858666 has PDFs, e.g. doc 0c026060). Kenneth Brown 72362656 has 3 real pending roadmap answers: do not review them."
+}

@@ -15,6 +15,7 @@ export function RoadmapReviewActions({ rid, stage, index, onDone }) {
       await reApi.post(`/residents/${rid}/roadmap/${stage}/questions/${index}/review`, { decision, note });
       toast.success(decision === "approve" ? "Answer approved" : "Sent back · it's on their PACT Life Pass again with your note");
       onDone?.();
+      window.dispatchEvent(new Event("re:roadmap-reviewed"));
     } catch (e) { toast.error(errMsg(e)); }
     setBusy(false);
   };
@@ -26,7 +27,7 @@ export function RoadmapReviewActions({ rid, stage, index, onDone }) {
       </> : <>
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should they add? (they'll see this)" data-testid={`${tid}-note`} className="flex-1 min-w-[180px] bg-black/40 border border-white/15 px-2 py-1 text-xs text-nex-silver" />
         <button type="button" disabled={busy || note.trim().length < 5} onClick={() => go("more")} data-testid={`${tid}-send`} className="text-[11px] border border-amber-400/50 text-amber-200 px-2 py-0.5 hover:bg-amber-400/10 disabled:opacity-50">{busy ? "Sending…" : "Send back"}</button>
-        <button type="button" onClick={() => setMore(false)} className="text-[11px] text-nex-muted hover:text-white">Cancel</button>
+        <button type="button" onClick={() => setMore(false)} data-testid={`${tid}-cancel`} className="text-[11px] text-nex-muted hover:text-white">Cancel</button>
       </>}
     </div>
   );

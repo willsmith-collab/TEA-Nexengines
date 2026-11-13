@@ -47,7 +47,7 @@ export default function FinPaycheckContent({ win }) {
     finApi.get("/residents", { status: "all", ...(p.weekStart ? { week_start: p.weekStart } : {}) }).then((d) => {
       const r = d.residents.find((x) => x.id === p.logFor);
       const w = d.week;
-      if (r) openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: weekPrefill(w), invoices: r.week_invoices || [] });
+      if (r) openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: { ...weekPrefill(w), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: r.week_invoices || [] });
     }).catch((e) => toast.error(finErr(e)));
   }, [logFor, win?.payload?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setEmpOverride({}); setEmpOf({}); setNeedEmp({}); }, [state.data]);

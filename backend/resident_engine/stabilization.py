@@ -153,6 +153,8 @@ def build(db, get_user) -> APIRouter:
     @r.post("/re/residents/{rid}/roadmap/{stage}/questions/{index}/review")
     async def review(rid: str, stage: str, index: int, body: ReviewIn, user=Depends(get_user)):
         """Staff: approve a Life Pass roadmap answer, or send it back to the resident's Life Pass with a note."""
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
         if body.decision not in ("approve", "more"):
             raise HTTPException(status_code=422, detail="Pick Approve or Ask for more")
         note = body.note.strip()

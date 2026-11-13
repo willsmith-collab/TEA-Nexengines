@@ -37,6 +37,7 @@ export default function PillarBoardContent({ win }) {
   const load = useCallback(() => Promise.all([pillarApi.get("/pillar-board", { view }), pillarApi.get("/pillars")])
     .then(([b, p]) => { setData({ ...b, pillars: p.pillars }); setError(null); }).catch((e) => setError(pillarErr(e))), [view]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { window.addEventListener("re:roadmap-reviewed", load); return () => window.removeEventListener("re:roadmap-reviewed", load); }, [load]);
 
   if (error) return <p data-testid="pillar-board-error" className="p-6 text-sm text-red-300">{error}</p>;
   if (!data) return <div data-testid="pillar-board-loading" className="p-10 flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading board…</div>;

@@ -26,6 +26,7 @@ export function DocPreview({ doc, onClose }) {
       <DialogContent data-testid="doc-preview" className="max-w-5xl w-[95vw] bg-[#0b1220] border-white/10">
         <DialogHeader className="flex flex-row items-center gap-3 pr-8">
           <DialogTitle className="text-nex-silver truncate flex-1">{name}</DialogTitle>
+          {st.url && <a href={st.url} target="_blank" rel="noreferrer" data-testid="doc-preview-newtab" className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 border border-white/20 text-nex-silver hover:border-nex-gold/50">Open in new tab</a>}
           {st.blob && <button type="button" onClick={() => saveBlob(st.blob, doc.file_name || name)} data-testid="doc-preview-download"
             className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10"><Download className="h-3 w-3" />Download</button>}
         </DialogHeader>
