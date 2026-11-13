@@ -63,6 +63,43 @@ async def board(db, n: int = 12) -> dict:
     return {"rate": RATE, "pact": PACT, "weeks": weeks}
 
 
+def statement_pdf(month: str, weeks: list, holders: list) -> bytes:
+    """Printable monthly statement: each Friday's PACT collected, her pay, and what was paid out."""
+    import io  # noqa: PLC0415
+    from reportlab.lib import colors  # noqa: PLC0415
+    from reportlab.lib.pagesizes import letter  # noqa: PLC0415
+    from reportlab.lib.styles import getSampleStyleSheet  # noqa: PLC0415
+    from reportlab.lib.units import inch  # noqa: PLC0415
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle  # noqa: PLC0415
+    st = getSampleStyleSheet()
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.7 * inch, rightMargin=0.7 * inch, topMargin=0.7 * inch, bottomMargin=0.7 * inch,
+                            title=f"Financial Admin pay statement {month}")
+    m = date.fromisoformat(f"{month}-01").strftime("%B %Y")
+    earned = r2(sum(w["earned"] for w in weeks))
+    paid = r2(sum(w["payout"]["amount"] for w in weeks if w.get("payout")))
+    rows = [["Friday", "Due", "Paid full", "Part", "Earned", "If all paid", "Paid out"]]
+    for w in weeks:
+        p = w.get("payout")
+        rows.append([date.fromisoformat(w["week"]).strftime("%a %b %-d"), w["due"], w["full"], w["partial"], f"${w['earned']:,.2f}", f"${w['potential']:,.2f}",
+                     f"${p['amount']:,.2f} · {'Petty Cash' if p['account'] == 'petty' else 'Bank'} · {p['paid_at'][:10]}" if p else "not yet"])
+    rows.append(["Month total", sum(w["due"] for w in weeks), sum(w["full"] for w in weeks), sum(w["partial"] for w in weeks), f"${earned:,.2f}",
+                 f"${r2(sum(w['potential'] for w in weeks)):,.2f}", f"${paid:,.2f}"])
+    t = Table(rows, colWidths=[1.0 * inch, 0.5 * inch, 0.7 * inch, 0.5 * inch, 0.9 * inch, 0.95 * inch, 2.35 * inch], repeatRows=1)
+    t.setStyle(TableStyle([("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 9), ("FONT", (0, 1), (-1, -1), "Helvetica", 9), ("FONT", (0, -1), (-1, -1), "Helvetica-Bold", 9),
+                           ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0b1220")), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                           ("LINEABOVE", (0, -1), (-1, -1), 0.8, colors.black), ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f3f4f6")]),
+                           ("ALIGN", (1, 0), (-2, -1), "RIGHT"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+    story = [Paragraph("The Exchange Alliance", st["Title"]), Paragraph(f"Financial Admin · PACT Collection Pay Statement · {m}", st["Heading2"]),
+             Paragraph(f"Prepared for: {', '.join(holders) or 'Financial Admin'}", st["Normal"]),
+             Paragraph(f"Pay rate: ${RATE:,.2f} per resident whose ${PACT:,.0f} PACT Fee is collected each Friday; part payments earn their share.", st["Normal"]),
+             Spacer(1, 12), t, Spacer(1, 14),
+             Paragraph(f"<b>Earned this month:</b> ${earned:,.2f} &nbsp;&nbsp; <b>Paid out:</b> ${paid:,.2f} &nbsp;&nbsp; <b>Still owed:</b> ${r2(earned - paid):,.2f}", st["Normal"]),
+             Spacer(1, 30), Paragraph(f"Generated {now()[:10]} · The Exchange Alliance finance engine", st["Italic"])]
+    doc.build(story)
+    return buf.getvalue()
+
+
 class PayIn(BaseModel):
     week: str
     account: Literal["bank", "petty"] = "bank"
@@ -83,6 +120,23 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=403, detail="Only the Financial Admin, a super admin or PMC can see this")
         from .legacy_mirror import allowed  # noqa: PLC0415
         return {**(await board(db, n)), "can_pay": allowed(user)}
+
+    @r.get("/statement.pdf")
+    async def statement(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), user=Depends(get_user)):
+        from fastapi.responses import Response  # noqa: PLC0415
+        if not can_view(user):
+            raise HTTPException(status_code=403, detail="Only the Financial Admin, a super admin or PMC can see this")
+        start = date.fromisoformat(f"{month}-01")
+        end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+        lf = last_friday()
+        if start > lf:
+            raise HTTPException(status_code=422, detail="That month hasn't had a Friday yet")
+        n = (lf - start).days // 7 + 2
+        weeks = [w for w in (await board(db, min(n, 60)))["weeks"] if start.isoformat() <= w["week"] <= end.isoformat()][::-1]
+        roles = await db.sys_roles.distinct("id", {"audience": "staff", "permissions": PERM})
+        holders = [u.get("name") or u.get("email") async for u in db.users.find({"role_id": {"$in": roles}, "status": {"$ne": "disabled"}}, {"_id": 0, "name": 1, "email": 1})]
+        pdf = statement_pdf(month, weeks, holders)
+        return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="financial-admin-pay-{month}.pdf"'})
 
     @r.post("/pay")
     async def pay(body: PayIn, user=Depends(get_user)):
@@ -132,9 +186,22 @@ def build(db, get_user) -> APIRouter:
     return r
 
 
+async def friday_text(db) -> str:
+    """Friday 5 PM text: this Friday's PACT collected, who still owes, and what's left to earn."""
+    w = (await board(db, 1))["weeks"][0]
+    d = date.fromisoformat(w["week"]).strftime("%a %b %-d")
+    owe = [x["name"].split(" ")[0] + (" " + x["name"].split(" ")[-1][:1] + "." if " " in x["name"] else "") for x in w["unpaid"]]
+    names = ", ".join(owe[:15]) + (f" +{len(owe) - 15} more" if len(owe) > 15 else "")
+    head = f"PACT recap {d}: {len(w['paid'])} of {w['due']} paid. You earned ${w['earned']:,.2f} of ${w['potential']:,.2f}."
+    return head + (f" Still owe ({len(owe)}): {names}. Collect them to earn ${w['missed']:,.2f} more." if owe else " Everyone paid!")
+
+
 async def startup(db) -> None:
     await db[COLL].create_index("week", unique=True, partialFilterExpression={"voided": False})
     await seed_role(db)
+    if not await db.sms_rules.find_one({"trigger": "fin_admin_friday"}):  # owner: on, Fridays 5 PM Eastern, Financial Admin + super admins
+        await db.sms_rules.insert_one({"trigger": "fin_admin_friday", "enabled": True, "day": 5, "time": "17:00", "message": "Hi {first_name}, {recap}",
+                                       "audience": {"kind": "fin_admin"}, "urgent": False, "updated_at": now()})
 
 
 async def seed_role(db) -> None:

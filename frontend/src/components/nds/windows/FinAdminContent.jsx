@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { HandCoins, RefreshCw } from "lucide-react";
+import { FileDown, HandCoins, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnRed, field } from "@/components/nds/windows/finance/parts";
@@ -63,6 +63,22 @@ function Payout({ w, canPay, onDone }) {
   );
 }
 
+function Statement() {
+  const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return d.toISOString().slice(0, 7); });
+  const [m, setM] = useState(months[0]);
+  const [busy, setBusy] = useState(false);
+  const go = async () => { setBusy(true); try { await finApi.download("/fin-admin/statement.pdf", { month: m }, `financial-admin-pay-${m}.pdf`); } catch (e) { toast.error(finErr(e)); } setBusy(false); };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="fin-admin-statement">
+      <span className="text-nex-muted">Monthly pay statement</span>
+      <select value={m} onChange={(e) => setM(e.target.value)} data-testid="fin-admin-statement-month" className={`${field} py-1 text-xs`}>
+        {months.map((x) => <option key={x} value={x}>{new Date(`${x}-15T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</option>)}
+      </select>
+      <button type="button" disabled={busy} onClick={go} data-testid="fin-admin-statement-download" className={`${btnGold} inline-flex items-center gap-1`}><FileDown className="h-3 w-3" />{busy ? "Building…" : "Download PDF"}</button>
+    </div>
+  );
+}
+
 /** Financial Admin: PACT Fees collected each Friday, who still owes, and her $15-per-resident pay (pro-rated on part payments). */
 export default function FinAdminContent() {
   const [d, setD] = useState(null);
@@ -90,6 +106,7 @@ export default function FinAdminContent() {
         <Tile k="Paid out" v={w.payout ? money(w.payout.amount) : "—"} tone={w.payout ? "text-emerald-300" : "text-nex-muted"} sub={w.payout ? (w.payout.account === "petty" ? "Petty Cash" : "Bank") : "not yet"} tid="fin-admin-paidout" />
       </div>
       <Payout w={w} canPay={d.can_pay} onDone={load} />
+      <Statement />
       <div className="grid md:grid-cols-2 gap-4">
         <People title="Paid PACT this Friday" rows={w.paid} tone="text-emerald-200" tid="fin-admin-paid-list" />
         <People title="Should have paid · didn't" rows={w.unpaid} tone="text-red-200" tid="fin-admin-unpaid-list" unpaid />
