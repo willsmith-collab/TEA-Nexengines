@@ -31,7 +31,7 @@ SKIP = ("opening_balance", "opening_deposit", "imprest_open")
 TRANSFER = ("petty_replenish", "ministry_card_payment")
 KIND_CAT = {"check_deposit": "Resident paychecks deposited", "employer_payment": "Employer invoice payments", "cash_receipt": "Resident cash received",
             "loc_repayment": "Line of Credit repayments", "cash_back": "Cash paid to residents", "payroll_float": "Payday floats (pay fronted)",
-            "landlord_escrow": "Landlord rent (escrow)", "manual_deposit": "Deposits"}
+            "landlord_escrow": "Landlord rent (escrow)", "manual_deposit": "Deposits", "fin_admin_pay": "Financial Admin pay", "fin_admin_pay_reversal": "Financial Admin pay"}
 BILL_CAT = {"operating_overhead": "Operating overhead", "debt_service": "Debt service"}
 TEST = re.compile(r"(^|[\s·_])TEST([\s_]|$)", re.I)
 

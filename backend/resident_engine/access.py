@@ -29,6 +29,7 @@ STAFF_PERMS = {
     "memo_ai_draft": "Draft memo replies with AI — get a letter-style reply draft to review, edit and approve before sending",
     "set_login_pin": "Set login & PIN — change the sign-in login and set a new PIN for staff, partner and resident accounts (separate from seeing PINs)",
     "manage_contract_vendors": "Manage contract vendors — invite Contract Vendor accounts, assign residents to them and review their hours and invoices",
+    "financial_admin": "Financial Admin — sees the Financial Admin card: PACT Fees collected each Friday and their $15-per-resident pay",
     "assign_partners": "Assign partners — assign a resident to a partner (or end it) from the resident file's Profile card",
 }
 
