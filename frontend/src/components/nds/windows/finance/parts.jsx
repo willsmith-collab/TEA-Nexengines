@@ -48,7 +48,7 @@ export function useLoad(fetcher, deps) {
 }
 
 /** Resident roster shared by finance cards: search + Active/Archived/All + right-side slot per row. */
-export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction, dateOf, owedOf }) {
+export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction, dateOf, owedOf, nameExtra }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("urgent");
   const get = { name: (r) => `${r.first_name} ${r.last_name}`, ...(dateOf ? { date: dateOf } : {}), ...(owedOf ? { owed: owedOf } : {}) };
@@ -64,9 +64,13 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
       <ul data-testid={`${prefix}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
         {list.map((r) => (
           <li key={r.id} className="flex items-center">
+            {nameExtra && <>
+              <button type="button" onClick={() => onOpen(r)} title={`${r.first_name} ${r.last_name}`} className="pl-5 py-3 text-left w-[13rem] shrink-0 truncate text-nex-silver font-medium hover:text-nex-gold">{r.first_name} {r.last_name}</button>
+              <div className="shrink-0">{nameExtra(r)}</div>
+            </>}
             <button type="button" onClick={() => onOpen(r)} data-testid={`${prefix}-row-${r.id}`}
-              className="flex-1 min-w-0 text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
-              <span title={`${r.first_name} ${r.last_name}`} className="flex-1 min-w-[9rem] truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>
+              className={`flex-1 min-w-0 text-left ${nameExtra ? "pl-3" : "px-5"} pr-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors`}>
+              {nameExtra ? <span className="flex-1" /> : <span title={`${r.first_name} ${r.last_name}`} className="flex-1 min-w-[9rem] truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>}
               <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} testid={`open-resident-${prefix}-${r.id}`} />
               {r.status === "archived" && <Chip tone="orange" data-testid={`${prefix}-archived-${r.id}`}>Archived</Chip>}
               {renderRight(r)}

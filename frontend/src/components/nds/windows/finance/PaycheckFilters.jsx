@@ -61,9 +61,10 @@ export function PaycheckFilters({ value, onChange, residents, week, onWeek, busy
   );
 }
 
-export function EmployedBox({ resident, onChanged }) {
+export function EmployedBox({ resident, onChanged, onNeedEmployer }) {
   const toggle = async (e) => {
     const employed = e.target.checked;
+    if (employed && !resident.employer) { onNeedEmployer?.(resident.id); toast.error(`Pick who ${resident.first_name} works for first — or add a new employer from the dropdown`); return; }
     onChanged(resident.id, employed);
     try { await finApi.patch(`/residents/${resident.id}/employed`, { employed }); } catch (err) { onChanged(resident.id, !employed); toast.error(finErr(err)); }
   };

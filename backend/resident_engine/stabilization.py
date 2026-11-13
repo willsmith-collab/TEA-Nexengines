@@ -40,6 +40,23 @@ class AnswerIn(BaseModel):
     text: str
 
 
+class ReviewIn(BaseModel):
+    decision: str
+    note: str = ""
+
+
+def waiting_reviews(res: dict) -> list:
+    """Life Pass roadmap answers a resident sent that staff haven't reviewed yet."""
+    out = []
+    for s in (res.get("roadmap") or {}).get("stabilization") or []:
+        for i, q in enumerate(s.get("questions") or []):
+            a = q.get("answer")
+            if isinstance(a, dict) and a.get("needs_review") and a.get("accepted"):
+                out.append({"stage": s.get("stage"), "title": s.get("title") or "Stabilization Roadmap", "index": i, "label": q.get("label"), "prompt": q.get("prompt"),
+                            "answer": ans_text(a), "answered_at": a.get("answered_at"), "ai": a.get("ai") if (a.get("ai") or {}).get("verdict") != "pending" else None})
+    return out
+
+
 async def ai_check(label: str, prompt: str, help_: str, text: str) -> dict:
     from emergentintegrations.llm.chat import LlmChat, UserMessage  # noqa: PLC0415
     try:
@@ -61,7 +78,8 @@ def _open(res: dict) -> list:
             continue
         qs = [{"index": i, "label": q.get("label"), "prompt": q.get("prompt"), "help": q.get("help"), "min_chars": MIN_ANSWER_CHARS,
                "answer": ans_text(q.get("answer")), "accepted": bool((q.get("answer") or {}).get("accepted")) if isinstance(q.get("answer"), dict) else bool(q.get("answer")),
-               "feedback": ""} for i, q in enumerate(s.get("questions") or [])]  # the AI's suggestion is for staff only
+               "feedback": (q.get("answer") or {}).get("staff_feedback") or "" if isinstance(q.get("answer"), dict) and (q.get("answer") or {}).get("status") == "needs_more" else ""}
+              for i, q in enumerate(s.get("questions") or [])]  # the AI's suggestion is for staff only; a staff 'ask for more' note is shown
         out.append({"stage": s["stage"], "title": s.get("title") or "Stabilization Roadmap", "sent_at": s.get("sent_at"), "questions": qs,
                     "answered": sum(1 for q in qs if q["accepted"]), "of": len(qs)})
     return out
@@ -131,6 +149,47 @@ def build(db, get_user) -> APIRouter:
                                {"$set": {f"roadmap.stabilization.{si}.questions.{body.index}.answer.ai": ai}})
         asyncio.create_task(advise())
         return {"accepted": ok, "feedback": "", "completed": done, "tasks": _open(await R.find_one({"id": res["id"]}, {"_id": 0}))}
+
+    @r.post("/re/residents/{rid}/roadmap/{stage}/questions/{index}/review")
+    async def review(rid: str, stage: str, index: int, body: ReviewIn, user=Depends(get_user)):
+        """Staff: approve a Life Pass roadmap answer, or send it back to the resident's Life Pass with a note."""
+        if body.decision not in ("approve", "more"):
+            raise HTTPException(status_code=422, detail="Pick Approve or Ask for more")
+        note = body.note.strip()
+        if body.decision == "more" and len(note) < 5:
+            raise HTTPException(status_code=422, detail="Tell the resident what to add (at least 5 characters)")
+        res = await R.find_one({"id": rid}, {"_id": 0})
+        if not res:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        si, s = _stage(res, stage)
+        qs = s.get("questions") or []
+        if not 0 <= index < len(qs):
+            raise HTTPException(status_code=404, detail="Question not found")
+        a = qs[index].get("answer")
+        if not (isinstance(a, dict) and a.get("needs_review")):
+            raise HTTPException(status_code=409, detail="This answer isn't waiting for review")
+        ts, who, base = now(), actor(user), f"roadmap.stabilization.{si}"
+        ans = {**a, "needs_review": False, "reviewed_at": ts, "reviewed_by": who, "staff_note": note}
+        upd = {f"{base}.questions.{index}.answer": ans, f"{base}.activity_at": ts}
+        if body.decision == "approve":
+            ans["status"] = "approved"
+            msg = f"{s.get('title') or stage} · \"{qs[index].get('label')}\" approved"
+        else:
+            ans.update({"status": "needs_more", "accepted": False, "staff_feedback": note})
+            msg = f"{s.get('title') or stage} · \"{qs[index].get('label')}\" sent back for more: {note}"
+            if s.get("status") in DONE:
+                upd.update({f"{base}.status": "in_progress", f"{base}.flow_status": "in_progress", f"{base}.completed_at": None})
+        won = await R.update_one({"id": rid, f"{base}.questions.{index}.answer.needs_review": True},
+                                 {"$set": upd, "$push": {"history": history_entry(user, f"roadmap_answer_{ans['status']}", "submitted", ans["status"], msg)}})
+        if not won.modified_count:
+            raise HTTPException(status_code=409, detail="Someone already reviewed this answer")
+        flow = await db.intake_flows.find_one({"resident_id": rid, "kind": f"roadmap_{stage.replace('day', '')}"}, {"_id": 0, "id": 1, "steps": 1})
+        if flow and index < len(flow.get("steps") or []):
+            fu = {f"steps.{index}.answer": ans, "updated_at": ts}
+            if body.decision == "more":
+                fu["status"] = "in_progress"
+            await db.intake_flows.update_one({"id": flow["id"]}, {"$set": fu})
+        return {"ok": True, "status": ans["status"]}
 
     @r.post("/re/residents/{rid}/roadmap/{stage}/resend")
     async def resend(rid: str, stage: str, user=Depends(get_user)):

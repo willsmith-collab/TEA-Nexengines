@@ -13,6 +13,10 @@ class EmployedIn(BaseModel):
     employed: bool
 
 
+class EmployerIn(BaseModel):
+    employer_id: Optional[str] = None
+
+
 class TransactionIn(BaseModel):
     resident_id: str
     type: str
@@ -58,7 +62,7 @@ def build(db, get_user) -> APIRouter:
 
         from .pay_source import ET, _pc_day  # noqa: PLC0415
         flt = view_filter(status)
-        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1}) \
+        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1, "fin_employer_id": 1, "fin_employer_name": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
         from .box_truth import display_balances  # noqa: PLC0415
         bals = await asyncio.gather(*(display_balances(x["id"], db) for x in rows))
@@ -100,7 +104,8 @@ def build(db, get_user) -> APIRouter:
                 "amount": round(ln["line_pay"] if ln.get("line_pay") is not None else (ln.get("line_total") or 0), 2)})
         for v in week_inv.values():
             v.sort(key=lambda x: x["pay_date"])
-        return {"residents": [{**{k: v for k, v in x.items() if k != "fin_employed"}, "employed": bool(x.get("fin_employed")), "paycheck_this_week": x["id"] in this_week,
+        return {"residents": [{**{k: v for k, v in x.items() if not k.startswith("fin_employ")}, "employed": bool(x.get("fin_employed")),
+                               "employer": {"id": x["fin_employer_id"], "name": x.get("fin_employer_name") or ""} if x.get("fin_employer_id") else None, "paycheck_this_week": x["id"] in this_week,
                                "week_invoices": week_inv.get(x["id"], []), "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts, "week": {"start": ws, "end": we, "current": sat == current, "current_start": current.isoformat()}}
 
@@ -109,8 +114,31 @@ def build(db, get_user) -> APIRouter:
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
         await resident_or_404(db, rid)
+        res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "fin_employer_id": 1})
+        if body.employed and not res.get("fin_employer_id"):
+            raise HTTPException(status_code=422, detail="Pick who they work for first — every working resident needs an employer")
         await db[RESIDENTS].update_one({"id": rid}, {"$set": {"fin_employed": body.employed, "fin_employed_by": actor(user), "fin_employed_at": now()}})
         return {"id": rid, "employed": body.employed}
+
+    @r.patch("/residents/{rid}/employer")
+    async def set_employer(rid: str, body: EmployerIn, user=Depends(get_user)):
+        """Who pays the resident: a vendor from the Landlord Portal list. Picking one marks them Employed."""
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        await resident_or_404(db, rid)
+        res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "fin_employed": 1})
+        ts, who = now(), actor(user)
+        if not body.employer_id:
+            if res.get("fin_employed"):
+                raise HTTPException(status_code=422, detail="Untick Employed first — a working resident needs an employer")
+            await db[RESIDENTS].update_one({"id": rid}, {"$unset": {"fin_employer_id": "", "fin_employer_name": ""}, "$set": {"fin_employer_by": who, "fin_employer_at": ts}})
+            return {"id": rid, "employer": None, "employed": False}
+        v = await db[C["vendors"]].find_one({"id": body.employer_id, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "name": 1})
+        if not v:
+            raise HTTPException(status_code=404, detail="That vendor isn't on the list")
+        await db[RESIDENTS].update_one({"id": rid}, {"$set": {"fin_employer_id": v["id"], "fin_employer_name": v["name"], "fin_employer_by": who, "fin_employer_at": ts,
+                                                              "fin_employed": True, "fin_employed_by": who, "fin_employed_at": ts}})
+        return {"id": rid, "employer": v, "employed": True}
 
     @r.get("/residents/{rid}/ledger")
     async def resident_ledger(rid: str, bucket: Optional[str] = None, type: Optional[str] = None,  # noqa: A002

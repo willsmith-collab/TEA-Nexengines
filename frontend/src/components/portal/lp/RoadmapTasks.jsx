@@ -45,6 +45,7 @@ function Question({ q, stage, token, onSaved }) {
       <div className="text-xs uppercase tracking-[0.2em] text-[#d4a017]">{q.label}</div>
       <p className="font-medium">{q.prompt}</p>
       {q.help && <p className="text-xs text-white/50">{q.help}</p>}
+      {q.feedback && <p data-testid={`rm-q-feedback-${stage}-${q.index}`} className="text-xs text-amber-200 border border-amber-400/30 bg-amber-400/5 px-2 py-1.5">Staff asked for more: {q.feedback}</p>}
       <textarea ref={box} rows={4} value={text} onChange={(e) => setText(e.target.value)} className={input} data-testid={`rm-q-input-${stage}-${q.index}`} placeholder="Write your answer…" />
       <div className="flex items-center gap-3">
         <span data-testid={`rm-q-counter-${stage}-${q.index}`} className={`text-xs ${short <= 0 ? "text-emerald-300" : "text-white/50"}`}>{n} / {q.min_chars} minimum</span>

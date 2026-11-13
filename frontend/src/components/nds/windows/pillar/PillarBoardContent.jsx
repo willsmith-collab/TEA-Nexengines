@@ -8,6 +8,7 @@ import { BoardCell, QueueButtons } from "./boardParts";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { RoadmapReviewList } from "@/components/nds/windows/resident/RoadmapReview";
 
 const KIND = { PILLAR_1_INNER: "pillar_1_inner", PILLAR_2_VOCATION: "pillar_2_vocation", PILLAR_3_SPIRIT: "pillar_3_spirit", PILLAR_4_DAILY: "pillar_4_daily" };
 
@@ -16,6 +17,7 @@ function rowMatches(r, queue, mine, q) {
   if (mine && !r.cells.some((c) => c.mine)) return false;
   if (!queue) return true;
   if (queue === "touchpoint_due") return r.touchpoint_due;
+  if (queue === "review" && !mine && (r.roadmap_review || []).length) return true;
   return r.cells.some((c) => c.state === queue && (!mine || c.mine));
 }
 
@@ -52,6 +54,7 @@ export default function PillarBoardContent({ win }) {
       {{ overdue: "pillar_overdue", review: "pillar_review", touchpoint_due: "touchpoint_due" }[queue] && (
         <HowToFix key={queue} code={{ overdue: "pillar_overdue", review: "pillar_review", touchpoint_due: "touchpoint_due" }[queue]} testid="fix-pillar-queue" />
       )}
+      {(!queue || queue === "review") && <RoadmapReviewList rows={rows.filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))} onDone={load} />}
       <div className="flex flex-wrap items-center gap-3">
         <ListTools prefix="pillar-board" q={q} setQ={setQ} sort={sort} setSort={setSort} get={PGET} />
         <ArchiveViewChips prefix="pillar-board" view={view} setView={setView} counts={data.view_counts} />

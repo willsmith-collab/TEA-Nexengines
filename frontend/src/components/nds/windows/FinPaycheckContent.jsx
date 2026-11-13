@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
+import { EmployerPick } from "@/components/nds/windows/finance/EmployerPick";
 import { EmployedBox, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
 
 export default function FinPaycheckContent({ win }) {
@@ -17,6 +18,10 @@ export default function FinPaycheckContent({ win }) {
   const [empOverride, setEmpOverride] = React.useState({});
   const [weekStart, setWeekStart] = React.useState("");
   const [legacy, setLegacy] = React.useState(false);
+  const [vendors, setVendors] = React.useState([]);
+  const [empOf, setEmpOf] = React.useState({});
+  const [needEmp, setNeedEmp] = React.useState({});
+  useEffect(() => { finApi.get("/vendors", { limit: 1000 }).then((d) => setVendors(d.vendors || [])).catch(() => setVendors([])); }, []);
   const isSuper = useIsSuper();
   const [state, load] = useLoad(() => Promise.all([finApi.get("/residents", { status: view, ...(weekStart ? { week_start: weekStart } : {}) }), finApi.get("/paychecks")])
     .then(([r, p]) => {
@@ -45,13 +50,15 @@ export default function FinPaycheckContent({ win }) {
       if (r) openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: weekPrefill(w), invoices: r.week_invoices || [] });
     }).catch((e) => toast.error(finErr(e)));
   }, [logFor, win?.payload?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setEmpOverride({}); }, [state.data]);
+  useEffect(() => { setEmpOverride({}); setEmpOf({}); setNeedEmp({}); }, [state.data]);
   useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
   if (legacy === "sweep") return <LegacyPaycheckSweep onBack={() => { setLegacy(false); load(); }} />;
   if (legacy) return <LegacyMissing onBack={() => { setLegacy(false); load(); }} />;
-  const all = (state.data?.residents || []).map((r) => (r.id in empOverride ? { ...r, employed: empOverride[r.id] } : r));
+  const all = (state.data?.residents || []).map((r) => ({ ...r, ...(r.id in empOverride ? { employed: empOverride[r.id] } : {}), ...(r.id in empOf ? { employer: empOf[r.id] } : {}) }));
   const onEmployed = (id, v) => setEmpOverride((m) => ({ ...m, [id]: v }));
+  const onEmployer = (id, d) => { setEmpOf((m) => ({ ...m, [id]: d.employer })); setEmpOverride((m) => ({ ...m, [id]: d.employed })); setNeedEmp((m) => ({ ...m, [id]: false })); };
+  const askEmployer = (id) => setNeedEmp((m) => ({ ...m, [id]: true }));
   const wk = state.data?.week || {};
   return (
     <div data-testid="fin-paycheck-content" className="flex flex-col h-full">
@@ -68,11 +75,12 @@ export default function FinPaycheckContent({ win }) {
           <PaycheckFilters value={filters} onChange={setFilters} residents={all} week={state.data.week} onWeek={setWeekStart} busy={state.loading} />
           <FinRoster prefix="fin-paycheck" icon={Wallet} view={view} setView={setView} counts={state.data.counts}
             residents={all.filter((r) => matchFilters(r, filters))} onOpen={setSelected} onRefresh={load} dateOf={(r) => state.data.latest[r.id]?.pay_period_end}
+            nameExtra={(r) => <EmployerPick resident={r} vendors={vendors} needed={needEmp[r.id]} onSaved={onEmployer} onVendorAdded={(v) => setVendors((l) => [...l, v].sort((a, b) => a.name.localeCompare(b.name)))} />}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
-              <EmployedBox resident={r} onChanged={onEmployed} />
+              <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
-                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: weekPrefill(wk), invoices: r.week_invoices || [] })}
+                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: { ...weekPrefill(wk), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: r.week_invoices || [] })}
                 aria-label="Log paycheck" title="Log paycheck"
                 className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10"><Plus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Log paycheck</span></button>
               </div>

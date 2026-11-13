@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Archive, Download, ExternalLink, FileText, Loader2, Pencil, RotateCcw, ShieldAlert, Upload } from "lucide-react";
 import { reApi, errMsg, fmtDateTime, pretty, saveBlob } from "@/lib/residentApi";
 import SignedDocs from "./SignedDocs";
+import { DocPreview } from "./DocPreview";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine, EditToggle } from "./ui";
 
@@ -27,7 +28,8 @@ export default function DocumentsTab({ resident, manage = false, onChanged }) {
     try { await reApi.upload(form); setLabel(""); load(); } catch (e) { setError(errMsg(e)); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
-  const open = async (d) => window.open(URL.createObjectURL(await reApi.fileBlob(d.id)), "_blank", "noopener");
+  const [preview, setPreview] = useState(null);
+  const open = (d) => setPreview(d);
   const [editing, setEditing] = useState(false);
   const [edit, setEdit] = useState(null);
   const saveEdit = async () => {
@@ -48,6 +50,7 @@ export default function DocumentsTab({ resident, manage = false, onChanged }) {
 
   return (
     <div data-testid="documents-tab" className="space-y-4">
+      <DocPreview doc={preview} onClose={() => setPreview(null)} />
       {!manage && <SignedDocs resident={resident} onChanged={onChanged} />}
       {!manage && <h4 className="font-mono text-[10px] uppercase tracking-wider text-nex-muted">Uploaded files</h4>}
       {!manage && data.can_edit && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEdit(null); }} label="Edit documents" testId="documents" />}
@@ -92,7 +95,7 @@ export default function DocumentsTab({ resident, manage = false, onChanged }) {
           ) : (
             <li key={d.id} data-testid={`document-${d.id}`} className="px-3 py-2 flex items-center gap-3 text-sm">
               <FileText className="h-4 w-4 text-nex-gold shrink-0" />
-              <span className="truncate flex-1 text-nex-silver">{d.label || d.file_name}</span>
+              <button type="button" onClick={() => open(d)} data-testid={`document-name-${d.id}`} className="truncate flex-1 text-left text-nex-silver hover:text-nex-gold hover:underline">{d.label || d.file_name}</button>
               {d.is_phi && <Pill tone="red" data-testid={`document-phi-${d.id}`}><ShieldAlert className="h-3 w-3 mr-1" />PHI</Pill>}
               <Pill tone="dim">{pretty(d.document_type)}</Pill>
               <Pill tone={d.status === "archived" ? "dim" : "green"} data-testid={`document-status-${d.id}`}>{d.status}</Pill>

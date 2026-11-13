@@ -7,6 +7,7 @@ from .access import resident_scope
 from .common import C
 from .pillar_logic import program_clock
 from .pillar_seed import PILLAR_IDS
+from .stabilization import waiting_reviews
 
 TOUCHPOINT_DAYS = 7
 ORDER = ("review", "overdue", "waiting", "not_started", "assign_next", "up_to_date")
@@ -53,7 +54,7 @@ def build(db, get_user) -> APIRouter:
         sc = resident_scope(user)
         view_counts = {v: await db[C["residents"]].count_documents({**view_filter(v), **sc}) for v in ("active", "archived", "all")}
         residents = await db[C["residents"]].find({**view_filter(view), **sc}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
-                                                                        "intake_date": 1, "pillar_leads": 1, "status": 1}).to_list(2000)
+                                                                        "intake_date": 1, "pillar_leads": 1, "status": 1, "roadmap.stabilization": 1}).to_list(2000)
         ids = [x["id"] for x in residents]
         by = {}
         async for a in db[C["pillar_assignments"]].find({"resident_id": {"$in": ids}, "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "pillar_id": 1,
@@ -82,10 +83,11 @@ def build(db, get_user) -> APIRouter:
                          "pace": "ON_TRACK" if min(c["last_week"] for c in cells) >= expected - 1 else "BEHIND",
                          "total_behind": sum(c["behind"] for c in cells), "last_touchpoint": tp, "touchpoint_days": tp_days,
                          "last_review_by": (rv.get("reviewed_by") or {}).get("name"), "last_review_days": rv.get("days"),
-                         "touchpoint_due": tp_days is None or tp_days >= TOUCHPOINT_DAYS})
+                         "touchpoint_due": tp_days is None or tp_days >= TOUCHPOINT_DAYS, "roadmap_review": waiting_reviews(res)})
         rows.sort(key=lambda x: (-x["total_behind"], x["name"]))
         counts = {s: sum(1 for x in rows for c in x["cells"] if c["state"] == s) for s in ORDER}
         counts["touchpoint_due"] = sum(1 for x in rows if x["touchpoint_due"])
+        counts["review"] += sum(len(x["roadmap_review"]) for x in rows)  # Life Pass roadmap answers waiting for staff
         return {"rows": rows, "counts": counts, "view_counts": view_counts, "touchpoint_days": TOUCHPOINT_DAYS}
 
     return r
