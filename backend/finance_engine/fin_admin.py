@@ -1,5 +1,5 @@
 """Financial Admin pay: $15 for every resident whose PACT Fee is collected each Friday, pro-rated by how much of the $125
-was paid ($80 of $125 = 64% = $9.60). Pending on an unpaid employer invoice counts (owner, Jun 2026). Paid from Bank or Petty Cash."""
+was paid ($80 of $125 = 64% = $9.60). Only money actually received counts — PACT waiting on an unpaid employer invoice earns once it's paid (owner, Jun 2026)."""
 import asyncio
 import re
 from datetime import date, timedelta
@@ -46,20 +46,21 @@ async def board(db, n: int = 12) -> dict:
     pays = {p["week"]: p async for p in db[COLL].find({"week": {"$in": [f.isoformat() for f in fris]}, "voided": {"$ne": True}}, {"_id": 0})}
     weeks = []
     for f in fris:
-        wk, paid, unpaid = f.isoformat(), [], []
+        wk, paid, unpaid, waiting = f.isoformat(), [], [], []
         for r, by in rows:
             w = by.get(wk)
             if not in_stay(r, f) or not w or not w.get("due"):
                 continue
-            got = r2(min((w.get("cm_paid") or 0) + (w.get("cm_pending") or 0), PACT))
-            item = {"resident_id": r["id"], "name": r["name"], "pact": got, "pending": r2(min(w.get("cm_pending") or 0, got)), "earns": r2(RATE * got / PACT)}
-            (paid if got > 0.004 else unpaid).append(item)
-        paid.sort(key=lambda x: x["name"])
-        unpaid.sort(key=lambda x: x["name"])
-        due = len(paid) + len(unpaid)
+            got = r2(min(w.get("cm_paid") or 0, PACT))
+            pend = r2(min(w.get("cm_pending") or 0, PACT - got))
+            item = {"resident_id": r["id"], "name": r["name"], "pact": got, "pending": pend, "earns": r2(RATE * got / PACT), "would_earn": r2(RATE * pend / PACT)}
+            (paid if got > 0.004 else waiting if pend > 0.004 else unpaid).append(item)
+        for lst in (paid, unpaid, waiting):
+            lst.sort(key=lambda x: x["name"])
+        due = len(paid) + len(unpaid) + len(waiting)
         earned = r2(sum(x["earns"] for x in paid))
-        weeks.append({"week": wk, "paid": paid, "unpaid": unpaid, "due": due, "full": sum(1 for x in paid if x["pact"] >= PACT - 0.004), "partial": sum(1 for x in paid if x["pact"] < PACT - 0.004),
-                      "earned": earned, "potential": r2(RATE * due), "missed": r2(RATE * due - earned), "payout": pays.get(wk)})
+        weeks.append({"week": wk, "paid": paid, "unpaid": unpaid, "waiting": waiting, "waiting_amount": r2(sum(x["would_earn"] for x in paid + waiting)), "due": due, "full": sum(1 for x in paid if x["pact"] >= PACT - 0.004), "partial": sum(1 for x in paid if x["pact"] < PACT - 0.004),
+                      "earned": earned, "potential": r2(RATE * due), "missed": r2(RATE * due - earned - sum(x["would_earn"] for x in paid + waiting)), "payout": pays.get(wk)})
     return {"rate": RATE, "pact": PACT, "weeks": weeks}
 
 
@@ -193,6 +194,8 @@ async def friday_text(db) -> str:
     owe = [x["name"].split(" ")[0] + (" " + x["name"].split(" ")[-1][:1] + "." if " " in x["name"] else "") for x in w["unpaid"]]
     names = ", ".join(owe[:15]) + (f" +{len(owe) - 15} more" if len(owe) > 15 else "")
     head = f"PACT recap {d}: {len(w['paid'])} of {w['due']} paid. You earned ${w['earned']:,.2f} of ${w['potential']:,.2f}."
+    if w["waiting"]:
+        head += f" {len(w['waiting'])} waiting on employer (${w['waiting_amount']:,.2f} once paid)."
     return head + (f" Still owe ({len(owe)}): {names}. Collect them to earn ${w['missed']:,.2f} more." if owe else " Everyone paid!")
 
 

@@ -14,7 +14,7 @@ const Tile = ({ k, v, sub, tone = "text-nex-silver", tid }) => (
   </div>
 );
 
-function People({ title, rows, tone, tid, unpaid }) {
+function People({ title, rows, tone, tid, unpaid, waiting }) {
   return (
     <div className="border border-white/10 rounded-sm" data-testid={tid}>
       <div className={`px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase border-b border-white/10 ${tone}`}>{title} · {rows.length}</div>
@@ -23,8 +23,8 @@ function People({ title, rows, tone, tid, unpaid }) {
           {rows.map((x) => (
             <li key={x.resident_id} className="px-3 py-2 flex items-center gap-3 text-xs" data-testid={`${tid}-${x.resident_id}`}>
               <span className="flex-1 min-w-[96px] truncate text-nex-silver">{x.name}</span>
-              {unpaid ? <span className="font-mono text-red-300">owes {money(125)} · she misses {money(15)}</span> : <>
-                <span className="font-mono text-nex-muted min-w-0 text-right">PACT {money(x.pact)}{x.pact < 125 ? ` of ${money(125)}` : ""}{x.pending > 0 ? " · waiting on employer" : ""}</span>
+              {unpaid ? <span className="font-mono text-red-300">owes {money(125)} · she misses {money(15)}</span> : waiting ? <span className="font-mono text-amber-200">PACT {money(x.pending)} waiting · earns {money(x.would_earn)} once paid</span> : <>
+                <span className="font-mono text-nex-muted min-w-0 text-right">PACT {money(x.pact)}{x.pact < 125 ? ` of ${money(125)}` : ""}{x.pending > 0 ? ` · ${money(x.pending)} more waiting` : ""}</span>
                 <span className="font-mono text-emerald-300 w-16 text-right">{money(x.earns)}</span>
               </>}
             </li>
@@ -93,22 +93,24 @@ export default function FinAdminContent() {
     <div className="p-5 space-y-5" data-testid="fin-admin">
       <div className="flex flex-wrap items-center gap-3">
         <HandCoins className="h-5 w-5 text-nex-gold" />
-        <p className="text-xs text-nex-muted flex-1 min-w-[240px]">{money(d.rate)} for every resident who pays their PACT Fee that Friday. Part payments earn their share ($80 of $125 = 64% = $9.60). PACT waiting on an employer invoice counts.</p>
+        <p className="text-xs text-nex-muted flex-1 min-w-[240px]">{money(d.rate)} for every resident who pays their PACT Fee that Friday. Part payments earn their share ($80 of $125 = 64% = $9.60). Only money actually received counts — PACT waiting on an employer invoice earns once the invoice is paid.</p>
         <select value={w.week} onChange={(e) => setWk(e.target.value)} data-testid="fin-admin-week" className={`${field} py-1 text-xs`}>
           {d.weeks.map((x) => <option key={x.week} value={x.week}>Week ending {lbl(x.week)}{x.payout ? " · paid" : ""}</option>)}
         </select>
         <button type="button" onClick={load} data-testid="fin-admin-refresh" className="text-nex-muted hover:text-white"><RefreshCw className="h-4 w-4" /></button>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Tile k="She earned" v={money(w.earned)} tone="text-emerald-300" sub={`${w.full} paid in full · ${w.partial} part`} tid="fin-admin-earned" />
         <Tile k="If everyone pays" v={money(w.potential)} sub={`${w.due} residents due × ${money(d.rate)}`} tid="fin-admin-potential" />
+        <Tile k="Waiting on employer" v={money(w.waiting_amount || 0)} tone="text-amber-200" sub={`${(w.waiting || []).length} residents · earns once paid`} tid="fin-admin-waiting" />
         <Tile k="Missed" v={money(w.missed)} tone={w.missed > 0 ? "text-red-300" : "text-nex-silver"} sub={`${w.unpaid.length} didn't pay`} tid="fin-admin-missed" />
         <Tile k="Paid out" v={w.payout ? money(w.payout.amount) : "—"} tone={w.payout ? "text-emerald-300" : "text-nex-muted"} sub={w.payout ? (w.payout.account === "petty" ? "Petty Cash" : "Bank") : "not yet"} tid="fin-admin-paidout" />
       </div>
       <Payout w={w} canPay={d.can_pay} onDone={load} />
       <Statement />
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid md:grid-cols-3 gap-4">
         <People title="Paid PACT this Friday" rows={w.paid} tone="text-emerald-200" tid="fin-admin-paid-list" />
+        <People title="Waiting on employer" rows={w.waiting || []} tone="text-amber-200" tid="fin-admin-waiting-list" waiting />
         <People title="Should have paid · didn't" rows={w.unpaid} tone="text-red-200" tid="fin-admin-unpaid-list" unpaid />
       </div>
       <div className="border border-white/10 rounded-sm overflow-x-auto" data-testid="fin-admin-history">
