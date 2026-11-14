@@ -1,0 +1,32 @@
+{
+  "summary": "Re-tested the Document Template Builder after the iteration 341 fixes. Everything passes. Backend: 17/17 pytest (13 old tests in iter341 plus 4 new ones in iter342). Frontend: the full UI regression passes. FIX 1 works: all 22 live Library docs show 'Edit template (n)' and 0 Draft chips (Digital Platform Terms x3 and Staff Code of Conduct checked). FIX 2 works: no PATCH or PUT is sent while moving between steps, clicking a step goes straight to it (step 0 to step 2 opens Order), and the PATCH and PUT both run only when 'Save template' is pressed. All TEST data was cleaned up. 'Lock access until signed' was never ticked.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "doc_engine/packs.py", "issue": "The file is 739 lines, over the 700-line limit. Split the library/builder routes from the signing routes."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "passed_tests": [
+    "Library: 22 rows, 0 'Draft · map it to go live' chips. Every setup button reads 'Edit template (n)'.",
+    "Upload of TEST_342 UI Template (For Staff): the builder opens with 'Draft · nothing is sent until you save the template'. Staff is preselected.",
+    "Step 1: checked Contract Vendor, turned off the auto-send switch, and picked a resident (chip shows). No network write.",
+    "The step bar jumps straight to the clicked step: tpl-step-2 from step 0 opens Order, then tpl-step-1 opens Fields.",
+    "tpl-tool-full_name, initials, signature and fill each draw a box on docs-fields-page-0 (0 to 4 boxes). The Custom text label can be edited.",
+    "Order: tpl-order-down on the first row swaps it. The review shows the new order: Initials, Full name, Signature, TEST_Question.",
+    "Save: PATCH then PUT are fired only at this point. Toast: 'Template saved and live. Sent to 1 person.' The status changes to Live.",
+    "The row shows STAFF and CONTRACT VENDOR AGREEMENTS chips, 'Also: <resident>', 'EDIT TEMPLATE (4)' and no Draft chip. The API shows draft=false, the field order is persisted, and 1 request is pending.",
+    "API: the grid hides draft docs.",
+    "API: send_one works for a picked person on an audience=people doc (201, person_type resident). A person who wasn't picked gets 404.",
+    "API: removing the staff group from a live doc voids the pending request of a staff member who wasn't picked. The picked staff member (QA SA) and the picked vendor keep theirs."
+  ],
+  "test_report_links": ["/app/backend/tests/test_docs_template_builder_iter341.py", "/app/backend/tests/test_docs_template_builder_iter342.py", "/app/test_reports/pytest/iter342.xml"],
+  "action_items": ["Optional: split packs.py (739 lines)."],
+  "critical_code_review_comments": [
+    "In new_version(), keep = fields and ready and same page count. For legacy docs with ready=False, uploading a new version still replaces the fields with newly detected blanks. It does not make the doc a draft, since the draft flag is untouched, so this is low risk. Check that this is intended.",
+    "Console warning (pre-existing, from the visual-edit wrapper): a <span> is rendered inside <option> in the upload audience select. This only affects dev hydration."
+  ],
+  "updated_files": ["/app/backend/tests/test_docs_template_builder_iter342.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. All TEST_342 docs and their doc_requests were deleted by id, including the UI doc's single request to a real resident (Michelle Allen). The temp user test-tplb-staff-0342 was removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && pytest tests/test_docs_template_builder_iter341.py tests/test_docs_template_builder_iter342.py -p no:xdist -o addopts=''. The TEST vendor 36ac21d9 and TEST resident 5ce83c84 from test_credentials.md no longer exist; iter342 picks the first resident and vendor from /api/docs/people instead. UI: sign in through fetch /api/auth/sign-in, set localStorage nex_token, go to /admin and open nds-cap-pop-cap_doc_center. A 'Fill in the blanks' wizard auto-opens for QA SA; press Escape to close it."
+}
