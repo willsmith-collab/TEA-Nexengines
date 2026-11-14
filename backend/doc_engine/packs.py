@@ -89,6 +89,8 @@ def _merge(original: bytes, cert: bytes) -> bytes:
 
 async def people(db, aud: str, pid: Optional[str] = None) -> list:
     one = {"id": pid} if pid else {}
+    if aud == "people":  # "Only specific people": nobody by group, only the picks
+        return []
     if aud == "resident":
         return [{"id": r["id"], "name": f"{r.get('preferred_name') or r['first_name']} {r['last_name']}".strip(), "email": r.get("email")}
                 async for r in db.re_residents.find({**one, "status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "email": 1}).sort("last_name", 1)]
@@ -123,6 +125,36 @@ async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
     return len(rows)
 
 
+async def pick_people(db, picks: list) -> list:
+    """[{type, id}] -> [{type, id, name, email}] for anyone in the system; unknown ids are dropped."""
+    out, seen = [], set()
+    for x in picks:
+        t, pid = (x or {}).get("type"), (x or {}).get("id")
+        if t not in AUDIENCES or not pid or (t, pid) in seen:
+            continue
+        p = next(iter(await people(db, t, pid)), None)
+        if p:
+            seen.add((t, pid))
+            out.append({"type": t, **p})
+    return out
+
+
+async def ensure_picked(db, d: dict) -> int:
+    """Send the document to each specifically-picked person who doesn't already have it waiting or signed."""
+    if d.get("status", "active") != "active" or not d.get("extra_people"):
+        return 0
+    n = 0
+    for p in d["extra_people"]:
+        x = await db[REQ].find_one({"library_id": d["id"], "person_type": p["type"], "person_id": p["id"], "status": {"$in": [*OPEN, *DONE]}}, {"_id": 0, "status": 1, "version": 1})
+        if x and (x["status"] in OPEN or x["version"] >= d.get("min_version", 1)):
+            continue
+        await db[REQ].insert_one({"id": new_id(), "library_id": d["id"], "title": d["title"], "kind": d["kind"], "version": d["version"], "min_version": d.get("min_version", 1),
+                                  "person_type": p["type"], "person_id": p["id"], "person_name": p["name"], "person_email": p.get("email"),
+                                  "status": "pending", "sent_at": now(), "sent_by": "picked", "reminders": []})
+        n += 1
+    return n
+
+
 async def required_ids(db, aud: str) -> list:
     return [d["id"] async for d in db[LIB].find({"audience": aud, "required": True, "status": "active"}, {"_id": 0, "id": 1})]
 
@@ -144,6 +176,7 @@ class EditIn(BaseModel):
     kind: Optional[str] = None
     required: Optional[bool] = None
     lock_access: Optional[bool] = None
+    extra_people: Optional[list[dict]] = Field(None, max_length=300)
 
 
 class ReasonIn(BaseModel):
@@ -230,9 +263,15 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
 
     @r.post("/library", status_code=201)
     async def upload(file: UploadFile = File(...), title: str = Form(...), audience: str = Form(...), kind: str = Form("sign"),
-                     required: bool = Form(True), user=Depends(get_user)):
+                     required: bool = Form(True), people_json: str = Form("[]"), user=Depends(get_user)):
         require_pmc(user, "add documents")
-        if audience not in AUDIENCES or kind not in KINDS:
+        try:
+            picks = await pick_people(db, json.loads(people_json or "[]"))
+        except (ValueError, TypeError) as e:
+            raise HTTPException(status_code=422, detail="Couldn't read the people you picked") from e
+        if audience == "people" and not picks:
+            raise HTTPException(status_code=422, detail="Pick at least one person who needs to sign")
+        if (audience not in AUDIENCES and audience != "people") or kind not in KINDS:
             raise HTTPException(status_code=422, detail="Pick who it's for and whether it needs a signature")
         if not title.strip():
             raise HTTPException(status_code=422, detail="Give the document a name")
@@ -240,10 +279,10 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         f = await store(file, lid, 1)
         fields = f.pop("_fields")
         doc = {"id": lid, "title": title.strip(), "audience": audience, "kind": kind, "required": required, "status": "active",
-               "version": 1, "min_version": 1, "file": f, "versions": [f], "fields": fields, "ready": not fields,
+               "version": 1, "min_version": 1, "file": f, "versions": [f], "fields": fields, "ready": not fields, "extra_people": picks,
                "created_by": actor(user), "created_at": now(), "updated_at": now()}
         await db[LIB].insert_one(dict(doc))
-        sent = await ensure(db, audience) if required else 0
+        sent = (await ensure(db, audience) if required else 0) + await ensure_picked(db, doc)
         return {**doc, "sent": sent}
 
     @r.get("/library/{lid}/file")
@@ -270,7 +309,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {"version": v, **({"min_version": v} if resign else {})}})
         if resign:
             await db[REQ].update_many({"library_id": lid, "status": {"$in": list(DONE)}}, {"$set": {"min_version": v}})
-        sent = await ensure(db, d["audience"]) if d["required"] else 0
+        sent = (await ensure(db, d["audience"]) if d["required"] else 0) + await ensure_picked(db, {**d, **upd})
         return {**d, **upd, "sent": sent}
 
     async def lib_pdf(d: dict) -> bytes:
@@ -315,7 +354,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
             raise HTTPException(status_code=422, detail="Every 'blank they fill in' needs a question or label")
         fields = [{**f.model_dump(), "label": f.label.strip() or KEYS[f.key]} for f in body.fields]
         await db[LIB].update_one({"id": lid}, {"$set": {"fields": fields, "ready": True, "fields_by": actor(user), "updated_at": now()}})
-        sent = await ensure(db, d["audience"]) if d["required"] and d["status"] == "active" else 0
+        sent = (await ensure(db, d["audience"]) if d["required"] and d["status"] == "active" else 0) + await ensure_picked(db, d)
         return {"ok": True, "fields": fields, "sent": sent}
 
     @r.post("/library/{lid}/detect")
@@ -347,11 +386,22 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
             raise HTTPException(status_code=422, detail="kind must be sign or read")
         if upd.get("title") == "":
             raise HTTPException(status_code=422, detail="Give the document a name")
+        if "extra_people" in upd:
+            upd["extra_people"] = await pick_people(db, upd["extra_people"])
+            if d["audience"] == "people" and not upd["extra_people"]:
+                raise HTTPException(status_code=422, detail="Keep at least one person, or archive the document")
+            keep = {(p["type"], p["id"]) for p in upd["extra_people"]}
+            for p in d.get("extra_people") or []:  # dropped picks outside the group: cancel what's still waiting
+                if (p["type"], p["id"]) not in keep and p["type"] != d["audience"]:
+                    await db[REQ].update_many({"library_id": lid, "person_type": p["type"], "person_id": p["id"], "status": "pending"},
+                                              {"$set": {"status": "voided", "voided_at": now(), "void_reason": "Removed from who needs to sign"}})
         await db[LIB].update_one({"id": lid}, {"$set": {**upd, "updated_at": now()}})
         if "title" in upd or "kind" in upd:
             await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {k: upd[k] for k in ("title", "kind") if k in upd}})
         if upd.get("required"):
             await ensure(db, d["audience"])
+        if "extra_people" in upd:
+            await ensure_picked(db, {**d, **upd})
         return {**d, **upd}
 
     @r.post("/library/{lid}/archive")
@@ -371,7 +421,14 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         await db[LIB].update_one({"id": lid}, {"$set": {"status": "active"}, "$unset": {"archived_at": "", "archived_by": "", "archive_reason": ""}})
         if d["required"]:
             await ensure(db, d["audience"])
+        await ensure_picked(db, {**d, "status": "active"})
         return {"ok": True}
+
+    @r.get("/people")
+    async def everyone(user=Depends(get_user)):
+        """Everyone who can be picked to sign: residents, staff, partners and contract vendors."""
+        require_pmc(user, "manage documents")
+        return {"people": [{"type": t, "id": p["id"], "name": p["name"]} for t in AUDIENCES for p in await people(db, t)]}
 
     # ── Who's missing what ──
     @r.get("/grid")
