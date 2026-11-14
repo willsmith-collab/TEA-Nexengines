@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Documents 'pick specific people' feature end to end (backend + UI) as QA Super Admin. Backend: 8/9 pytest pass. GET /docs/people works. audience=people with [] or only unknown ids returns 422. Only-people upload creates exactly one doc_request per picked person, using that person's own person_type, and drops duplicate picks. PATCH extra_people voids the removed person's pending request and sends to newly added people, and an empty list returns 422. Staff group + extra resident works. Archive cancels picked pending requests and restore sends them again. One failure: people_json that is valid JSON but not a list of objects (e.g. '\"x\"') returns 500, not 422. UI: every requested flow passes. The audience dropdown has 'Only specific people'. Typing a name shows matches labelled Resident/Staff/Partner/Vendor, and 'No one matches' shows when nothing fits. Chips add and remove. Picking 'Only specific people' hides the Required switch, and 'Add to library' stays disabled until someone is picked. Toast 'Added and sent to 2 people'. The row shows the SPECIFIC PEOPLE chip, 'For: Michelle Allen, Heather Alexander' and 2 waiting. A For Staff + Required + Justin Baker upload shows 'Also: Justin Baker' and 9 waiting. The People (n) editor: remove a person, Save stays disabled when the list is empty, add a person, then Save people. The row updates to 'For: Heather Alexander' and 1 waiting, and the removed resident's request is voided in the DB. Cleanup: all TEST docs were archived, then their doc_library rows and doc_requests were deleted by id (0 left).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/docs/library", "issue": "people_json that is valid JSON but not a list of objects (e.g. '\"x\"', '[\"a\"]', '{\"a\":1}') causes AttributeError in pick_people ('str' object has no attribute 'get') and returns 500. Only ValueError/TypeError are caught. Fix: check that the parsed value is a list and each item is a dict, otherwise 422."},
+      {"endpoint": "POST /api/docs/library (required=true)", "issue": "The 'sent' count comes from ensure(db, audience), which backfills EVERY required doc for that audience, not just the new one. A For Staff + Required upload with 1 extra person toasted 'Added and sent to 21 people', but the new doc had only 9 requests. The other 12 were pending requests for 4 other required staff docs for Adrienne Battle, TIA SCOTT and William O. Smith. The count misleads the admin, and uploading has a side effect on other docs. Count only rows for the new library id, or report the backfill separately."},
+      {"endpoint": "PATCH /api/docs/library/{id} extra_people", "issue": "If you remove a picked person whose type matches the doc's group (e.g. a staff member picked on a For Staff doc with Required OFF), their pending request is not voided (the type != audience check). It should only be skipped when the doc is required."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DocsFieldsContent.jsx line 87 (save blanks)", "issue": "The toast uses AUD_LABEL[d.audience].toLowerCase(). AUD_LABEL has no 'people' key, so for an 'Only specific people' doc that had blanks (ready=false), saving the blanks sends to the picks (r.sent>0) and then throws TypeError. The user sees an error toast even though the save worked, and setD/docs:changed never run. Found in code review. I couldn't reproduce it live because my test PDF had no blanks detected.", "selector": "docs fields window save", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Library row for an 'Only specific people' doc", "issues": ["Without the Required switch the row's buttons wrap, so Archive drops to a second line on its own (minor)."]},
+      {"screen": "Who's missing what (GridTab)", "issues": ["'Only specific people' docs and extra picks of another type never appear in the grid. Consider showing them, or a note, so admins can see who still owes a picked doc."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_docs_pick_people_iter340.py", "/app/test_reports/pytest/iter340.xml"],
+  "action_items": [
+    "pick_people / upload: return 422 when people_json is not a list of objects (now 500)",
+    "DocsFieldsContent.jsx:87: handle audience 'people' in the toast (e.g. use the audLabel helper from LibraryTab, or say 'Sent to N people')",
+    "Upload 'sent' count: count only requests for the new doc (ensure() backfills other required docs of the group)",
+    "PATCH extra_people: void a removed same-group person's pending request when the doc is not required"
+  ],
+  "critical_code_review_comments": [
+    "packs.py pick_people: (x or {}).get crashes on non-dict items, so validate the shape (or use a Pydantic list[PickIn]).",
+    "packs.py upload: ensure(db, audience) has side effects on other docs, and its return value is added to 'sent'.",
+    "LibraryTab UploadForm still sends required=true for audience=people (the switch is hidden but keeps its state). Harmless now, but send required=false for people docs to keep the data clean.",
+    "packs.py is 700 lines, right at the split limit."
+  ],
+  "updated_files": ["/app/backend/tests/test_docs_pick_people_iter340.py"],
+  "success_rate": {"backend": "89% (8/9)", "frontend": "100% of the requested flows"},
+  "seed_data_creation": "No seed data. Made 3 UI TEST_pp docs (people-only, staff+extra, blanks probe) and several from pytest. All were archived, then their doc_library rows and doc_requests were deleted by id. The For Staff+Required upload also auto-created 12 pending doc_requests for OTHER real required staff docs (side effect of ensure). I deleted those 12 by id (sent_at 2026-11-14T19:37:13) to put the data back as it was. No doc was marked 'Lock access until signed'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open the Documents card from /admin: set localStorage nex_token to the SA token from POST /api/auth/sign-in, click nds-cap-pop-cap_doc_center, then docs-tab-library. Pytest: cd /app/backend && pytest tests/test_docs_pick_people_iter340.py -p no:xdist -o addopts='' (it cleans up after itself). Picks use real people (there are no test residents/partners in /docs/people). Don't run For Staff Required uploads without cleaning up the backfilled requests for other docs."
+}

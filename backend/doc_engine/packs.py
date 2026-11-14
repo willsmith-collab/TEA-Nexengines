@@ -127,9 +127,11 @@ async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
 
 async def pick_people(db, picks: list) -> list:
     """[{type, id}] -> [{type, id, name, email}] for anyone in the system; unknown ids are dropped."""
+    if not isinstance(picks, list) or not all(isinstance(x, dict) for x in picks):
+        raise HTTPException(status_code=422, detail="Couldn't read the people you picked")
     out, seen = [], set()
     for x in picks:
-        t, pid = (x or {}).get("type"), (x or {}).get("id")
+        t, pid = x.get("type"), x.get("id")
         if t not in AUDIENCES or not pid or (t, pid) in seen:
             continue
         p = next(iter(await people(db, t, pid)), None)
@@ -282,8 +284,10 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
                "version": 1, "min_version": 1, "file": f, "versions": [f], "fields": fields, "ready": not fields, "extra_people": picks,
                "created_by": actor(user), "created_at": now(), "updated_at": now()}
         await db[LIB].insert_one(dict(doc))
-        sent = (await ensure(db, audience) if required else 0) + await ensure_picked(db, doc)
-        return {**doc, "sent": sent}
+        if required:
+            await ensure(db, audience)
+        await ensure_picked(db, doc)
+        return {**doc, "sent": await db[REQ].count_documents({"library_id": lid, "status": "pending"})}
 
     @r.get("/library/{lid}/file")
     async def lib_file(lid: str, user=Depends(get_user)):
@@ -392,7 +396,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
                 raise HTTPException(status_code=422, detail="Keep at least one person, or archive the document")
             keep = {(p["type"], p["id"]) for p in upd["extra_people"]}
             for p in d.get("extra_people") or []:  # dropped picks outside the group: cancel what's still waiting
-                if (p["type"], p["id"]) not in keep and p["type"] != d["audience"]:
+                if (p["type"], p["id"]) not in keep and not (p["type"] == d["audience"] and d["required"]):
                     await db[REQ].update_many({"library_id": lid, "person_type": p["type"], "person_id": p["id"], "status": "pending"},
                                               {"$set": {"status": "voided", "voided_at": now(), "void_reason": "Removed from who needs to sign"}})
         await db[LIB].update_one({"id": lid}, {"$set": {**upd, "updated_at": now()}})

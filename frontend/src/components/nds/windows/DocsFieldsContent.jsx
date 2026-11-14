@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw, Save, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { AUD_LABEL, docsApi, docsErr } from "@/lib/docsApi";
+import { docsApi, docsErr } from "@/lib/docsApi";
 import { PageImage, SCRIPT_KEYS, boxStyle } from "@/components/docs/PageImage";
 import { btnGold, ErrorBox, field, Loading } from "@/components/nds/windows/finance/parts";
 
@@ -84,7 +84,7 @@ export default function DocsFieldsContent({ win }) {
   const cur = fields.find((f) => f.id === sel);
   const save = async () => {
     setBusy(true);
-    try { const r = await docsApi.put(`/library/${lid}/fields`, { fields: fields.map(({ auto, ...f }) => f) }); toast.success(r.sent ? `Saved. Sent to ${r.sent} ${AUD_LABEL[d.audience].toLowerCase()}.` : "Saved. This document is ready."); setD({ ...d, ready: true, fields: r.fields }); window.dispatchEvent(new CustomEvent("docs:changed")); }
+    try { const r = await docsApi.put(`/library/${lid}/fields`, { fields: fields.map(({ auto, ...f }) => f) }); toast.success(r.sent ? `Saved. Sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}.` : "Saved. This document is ready."); setD({ ...d, ready: true, fields: r.fields }); window.dispatchEvent(new CustomEvent("docs:changed")); }
     catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
   };
   const redetect = async () => { try { const r = await docsApi.post(`/library/${lid}/detect`); setFields(r.fields); setSel(null); toast.success(`Found ${r.fields.length} blanks`); } catch (e) { toast.error(docsErr(e)); } };
