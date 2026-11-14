@@ -89,9 +89,9 @@ function Row({ d, reload, canEdit, setup }) {
       </div>
       {[d.audience, ...(d.also_audiences || [])].map((a) => <Chip key={a} tone="blue">{audLabel(a)}</Chip>)}
       {d.lock_access && !archived && <Chip tone="red">Locks access</Chip>}
-      {!archived && d.ready === false && <Chip tone="yellow">Draft · map it to go live</Chip>}
-      {canEdit && !archived && <button type="button" onClick={() => setup(d)} data-testid={`docs-lib-setup-${d.id}`} className={`${btnGold} inline-flex items-center gap-1 ${d.ready === false ? "ring-1 ring-amber-400" : ""}`}>
-        <SquareDashedMousePointer className="h-3 w-3" /> {d.ready === false ? "Map template" : `Edit template (${(d.fields || []).length})`}</button>}
+      {!archived && d.draft && <Chip tone="yellow">Draft · map it to go live</Chip>}
+      {canEdit && !archived && <button type="button" onClick={() => setup(d)} data-testid={`docs-lib-setup-${d.id}`} className={`${btnGold} inline-flex items-center gap-1 ${d.draft ? "ring-1 ring-amber-400" : ""}`}>
+        <SquareDashedMousePointer className="h-3 w-3" /> {d.draft ? "Map template" : `Edit template (${(d.fields || []).length})`}</button>}
       {canEdit && !archived && <button type="button" onClick={() => setEditPeople(!editPeople)} data-testid={`docs-lib-people-btn-${d.id}`} className={`${btnGold} inline-flex items-center gap-1`}><Users className="h-3 w-3" /> People ({extra.length})</button>}
       {canEdit && !archived && d.audience !== "people" && <label className="flex items-center gap-1.5 text-xs text-nex-muted"><Switch checked={d.required} disabled={busy} onCheckedChange={act((v) => docsApi.patch(`/library/${d.id}`, { required: v }), "Saved")} data-testid={`docs-lib-required-${d.id}`} /> Required</label>}
       {canEdit && !archived && <label className="flex items-center gap-1.5 text-xs text-nex-muted" title="Everyone this is sent to can't use the portal or back-end site until they sign it (super admins are never locked)">
@@ -119,7 +119,7 @@ export function LibraryTab({ canEdit }) {
   const rows = state.data.documents;
   return (
     <div className="space-y-4" data-testid="docs-library">
-      {canEdit && <UploadForm onDone={(d) => { load(); if (d && d.ready === false) setup(d); }} />}
+      {canEdit && <UploadForm onDone={(d) => { load(); if (d?.draft) setup(d); }} />}
       <label className="flex items-center gap-2 text-xs text-nex-muted"><Switch checked={showArchived} onCheckedChange={setShowArchived} data-testid="docs-lib-show-archived" /> Show archived</label>
       {rows.length ? <ul className="divide-y divide-white/5 border border-white/10 rounded-sm">{rows.map((d) => <Row key={d.id} d={d} reload={load} canEdit={canEdit} setup={setup} />)}</ul>
         : <Empty testid="docs-lib-empty">No documents yet. Add your first one above.</Empty>}

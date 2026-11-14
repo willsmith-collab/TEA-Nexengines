@@ -1,0 +1,56 @@
+{
+  "summary": "Tested the Document Template Builder end to end as QA Super Admin. Backend pytest: 12 of 13 pass. The new builder flow works in both the API and the UI: draft upload, who signs, fields, order, save, live, signing, initials stamping and PMC-only permissions. One CRITICAL regression: 20 existing live library docs have ready=false (the old 'blanks detected, not checked' state). They already have 61 resident requests or 5 staff requests each. in_group() now filters them out, so they no longer auto-send to new people. send_one returns 409 for them, and the Library shows 'Draft · map it to go live' on them. This breaks the requirement that existing Library docs keep working as-is.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "doc_engine/packs.py in_group()/ensure() + POST /api/docs/requests + GET /api/docs/library", "issue": "Before this change, ready=False docs were still auto-sent: ensure() only filtered on audience, required and status. 20 of 22 active real docs (Digital Platform Terms, Drug & Alcohol, Resident Program Terms, Staff Code of Conduct, partner MOU, etc.) have ready=False and pending or signed requests. They are now treated as drafts. New residents, staff and partners no longer get them, staff can't send them to one person (409 'Map this document first'), and the UI calls them Draft. Verified by test_legacy_docs_still_live and the Library screenshot.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/docs/library/{id}", "issue": "On a live template, removing a group (audience/also_audiences) does not void pending requests for that group's people."},
+      {"endpoint": "PATCH /api/docs/library/{id} extra_people", "issue": "When a pick is removed, the keep-check uses only d['audience'] and ignores also_audiences. A removed pick who is also in an also_audiences group with required on gets their group request voided."},
+      {"endpoint": "POST /api/docs/requests", "issue": "For audience='people' docs, groups() is empty, so re-sending to a picked person returns 404 'Person not found'."},
+      {"endpoint": "GET /api/docs/grid", "issue": "in_group(aud) without required has no ready filter, so draft (unmapped) docs show as columns in 'Who's missing what'."},
+      {"endpoint": "doc_engine/packs.py", "issue": "732 lines (>700). Split the library/builder routes from the signing routes."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Library list for existing docs", "issue": "20 existing live docs show 'Draft · map it to go live' and 'Map template' even though they are already sent to and signed by people (consequence of the backend regression).", "affected_selectors": ["docs-lib-setup-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "Template Builder step bar", "issues": ["On step 1, clicking step 3 or 4 runs saveWho and lands on step 2 (Fields), not the step you clicked. Minor UX.", "On a LIVE template, Next on step 1 PATCHes and sends to newly added groups or people right away, before 'Save template'. Users may expect nothing to happen until Save."]}
+    ]
+  },
+  "passed_tests": [
+    "Upload creates a draft: ready=false, sent=0, 0 doc_requests. The builder (tpl-builder) opens automatically with status 'Draft · nothing is sent until you save the template'.",
+    "Step 1: the upload's group is preselected. With nothing picked, tpl-next is disabled and tpl-who-empty shows. Staff + Contract Vendor + the required switch + the QA SA pick all work. Next PATCHes audience=staff, also_audiences=[contract_vendor], required=false, extra_people=[QA SA], and the doc is still a draft with 0 requests.",
+    "PATCH de-duplicates the main group out of also_audiences. An unknown group returns 422.",
+    "Step 2: every tool button (Name, Date, Signature, Initials, Custom text) draws a box of the right key on docs-fields-page-0. Label editing and Delete work.",
+    "Step 3: order rows. Up/down reorders, and the first row's up button is disabled.",
+    "Step 4: the review summary is correct. Save shows the toast 'Template saved and live. Sent to 1 person.' The status changes to Live, fields are saved with order 0..n, and the row shows STAFF + CONTRACT VENDOR AGREEMENTS chips and 'Edit template (5)'.",
+    "API: saving a staff + contract_vendor + resident-pick doc sends to all 8 staff, 1 vendor and 1 resident (sent=10). Fields are re-sorted by the order index.",
+    "Grid for contract_vendor and staff includes a doc via also_audiences. send_one works for a person in also_audiences (person_type contract_vendor), and returns 409 when the doc is already waiting or is a draft.",
+    "GET /me/{qid}/form returns fields sorted by order. The SignWizard asks the blanks in mapped order (Question Two, then Question One) and shows the 'Your initials' preview (QSA). The signed PDF has the fills, QSA initials, the script signature and the date stamped.",
+    "Non-PMC staff get 403 on POST /docs/library, PUT /fields and PATCH."
+  ],
+  "test_report_links": ["/app/backend/tests/test_docs_template_builder_iter341.py", "/app/test_reports/pytest/iter341.xml"],
+  "action_items": [
+    "CRITICAL: Restore auto-send and send-one for existing docs. Either (a) use a dedicated draft flag set only by the new upload (e.g. 'draft': True or 'mapped': False) and filter on that, not on the old ready field, or (b) run a one-time, scoped migration that sets ready=True on active docs that already have doc_requests. Make sure the Library stops showing 'Draft' for those docs.",
+    "Void pending requests when a group is removed from a live template, and include also_audiences in the keep-check when picks are removed.",
+    "send_one: also accept people listed in extra_people (for audience='people' docs).",
+    "Exclude drafts from grid columns.",
+    "Optional: make the step-bar clicks go to the step that was clicked."
+  ],
+  "critical_code_review_comments": [
+    "The ready flag is overloaded: 'blanks not yet checked' (old meaning, still sent) and 'draft, not live' (new meaning). This caused the legacy regression.",
+    "new_version() still sets ready = not fields when the page count changes, so replacing a file on a live doc with a different page count makes it a draft again. Auto-send then silently stops for newcomers. Check that this is intended.",
+    "packs.py is over 700 lines."
+  ],
+  "updated_files": ["/app/backend/tests/test_docs_template_builder_iter341.py"],
+  "success_rate": {"backend": "92% (12/13)", "frontend": "100% of builder/sign flows tested"},
+  "seed_data_creation": "Temporary non-PMC user test-tplb-staff-0001 (deleted after the run). TEST docs 'TEST_TplBuilder Multi' and 'TEST_UI Template Builder' were archived, then their doc_library rows and doc_requests were deleted by id. doc_requests total is back to 701 and no TEST docs or requests are left. NOTE: the QA Super Admin staff doc profile was incomplete, so the pytest filled phone=8435550100 and job_title=QA to allow signing. 'Lock access until signed' was never ticked.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Pytest: cd /app/backend && pytest tests/test_docs_template_builder_iter341.py -p no:xdist -o addopts='' (cleans up after itself; test_legacy_docs_still_live should pass once the regression is fixed). UI: set localStorage nex_token, go to /admin, and click nds-cap-pop-cap_doc_center. A sign wizard may auto-open for QA SA (4 pending docs): press Escape, and re-open the window if it closed. The To-sign doc view prefix is docs-mine-doc (submit = docs-mine-doc-submit, wizard = docs-mine-doc-wizard-*).",
+  "rca of the issue": "Before: in_group/ensure query = {audience, required:True, status:active}, so ready was ignored. Uploads with detected blanks had ready=False ('Check blanks · not sent yet') but were still sent on the next ensure(). Now: in_group(required=True) adds ready != False, ensure_picked/send_one block ready=False, and LibraryTab labels ready===false as Draft. Reproduce: GET /api/docs/library and count active docs with ready=false and counts.pending>0 (20). POST /api/docs/requests for one of them returns 409. Fix: use a separate draft flag, or migrate ready=True for docs that already have requests."
+}

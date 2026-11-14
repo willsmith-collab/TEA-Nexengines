@@ -134,31 +134,24 @@ export default function DocsFieldsContent({ win }) {
   if (!d) return <div className="p-5"><Loading testid="docs-fields-loading" /></div>;
   const keyLabel = (k) => keys.find((x) => x.key === k)?.label || k;
   const whoOk = who.groups.length > 0 || who.picks.length > 0;
-  const saveWho = async () => {
-    setBusy(true);
-    try {
-      await docsApi.patch(`/library/${lid}`, { audience: who.groups[0] || "people", also_audiences: who.groups.slice(1), required: who.groups.length ? who.required : true, extra_people: who.picks.map(({ type, id }) => ({ type, id })) });
-      setStep(1);
-    } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
-  };
   const save = async () => {
     setBusy(true);
     try {
+      await docsApi.patch(`/library/${lid}`, { audience: who.groups[0] || "people", also_audiences: who.groups.slice(1), required: who.groups.length ? who.required : true, extra_people: who.picks.map(({ type, id }) => ({ type, id })) });
       const r = await docsApi.put(`/library/${lid}/fields`, { fields: fields.map(({ auto, ...f }, i) => ({ ...f, order: i })) });
       toast.success(r.sent ? `Template saved and live. Sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}.` : "Template saved. It's live.");
-      setD({ ...d, ready: true, fields: r.fields }); window.dispatchEvent(new CustomEvent("docs:changed"));
+      setD({ ...d, ready: true, draft: false, fields: r.fields }); window.dispatchEvent(new CustomEvent("docs:changed"));
     } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
   };
   const redetect = async () => { try { const r = await docsApi.post(`/library/${lid}/detect`); setFields(r.fields); toast.success(`Found ${r.fields.length} blanks`); } catch (e) { toast.error(docsErr(e)); } };
-  const next = step === 0 ? saveWho : () => setStep(step + 1);
   return (
     <div className="p-4 lg:p-5 space-y-4" data-testid="tpl-builder">
       <div className="flex flex-wrap items-center gap-3">
         <div className="text-nex-silver font-medium mr-auto" data-testid="docs-fields-title">{d.title}</div>
-        <span className={`text-xs ${d.ready ? "text-emerald-300" : "text-amber-200"}`} data-testid="docs-fields-status">{d.ready ? "Live template · changes apply to anyone who hasn't signed yet" : "Draft · nothing is sent until you save the template"}</span>
+        <span className={`text-xs ${!d.draft ? "text-emerald-300" : "text-amber-200"}`} data-testid="docs-fields-status">{!d.draft ? "Live template · changes apply when you save, to anyone who hasn't signed yet" : "Draft · nothing is sent until you save the template"}</span>
       </div>
       <ol className="flex flex-wrap gap-2" data-testid="tpl-steps">{STEPS.map((s, i) => (
-        <li key={s}><button type="button" disabled={i > 0 && !whoOk} onClick={() => (i > 0 && step === 0 ? saveWho() : setStep(i))} data-testid={`tpl-step-${i}`}
+        <li key={s}><button type="button" disabled={i > 0 && !whoOk} onClick={() => setStep(i)} data-testid={`tpl-step-${i}`}
           className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-sm border ${step === i ? "border-nex-gold text-nex-gold" : i < step ? "border-emerald-500/40 text-emerald-300" : "border-white/10 text-nex-muted"} disabled:opacity-40`}>
           {i < step ? <Check className="h-3 w-3" /> : <span className="font-mono">{i + 1}</span>} {s}</button></li>))}</ol>
       {step === 0 && <TemplateWho who={who} setWho={setWho} />}
@@ -167,7 +160,7 @@ export default function DocsFieldsContent({ win }) {
       {step === 3 && <Review d={d} who={who} fields={fields} keyLabel={keyLabel} />}
       <div className="flex gap-2 pt-3 border-t border-white/10">
         {step > 0 && <button type="button" disabled={busy} onClick={() => setStep(step - 1)} data-testid="tpl-back" className={btnGold}>Back</button>}
-        {step < 3 ? <button type="button" disabled={busy || !whoOk} onClick={next} data-testid="tpl-next" className={`${btnGold} inline-flex items-center gap-1`}>{busy && <Loader2 className="h-3 w-3 animate-spin" />} Next</button>
+        {step < 3 ? <button type="button" disabled={busy || !whoOk} onClick={() => setStep(step + 1)} data-testid="tpl-next" className={`${btnGold} inline-flex items-center gap-1`}>{busy && <Loader2 className="h-3 w-3 animate-spin" />} Next</button>
           : <button type="button" disabled={busy || !whoOk} onClick={save} data-testid="docs-fields-save" className={`${btnGold} inline-flex items-center gap-1`}>{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />} Save template</button>}
       </div>
     </div>

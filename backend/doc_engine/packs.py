@@ -89,7 +89,7 @@ def _merge(original: bytes, cert: bytes) -> bytes:
 
 def in_group(aud: str, required: bool = False) -> dict:
     """Live documents for a group: its main group or one of its extra groups; drafts (not mapped yet) are never sent."""
-    return {"$or": [{"audience": aud}, {"also_audiences": aud}], "status": "active", **({"required": True, "ready": {"$ne": False}} if required else {})}
+    return {"$or": [{"audience": aud}, {"also_audiences": aud}], "status": "active", "draft": {"$ne": True}, **({"required": True} if required else {})}
 
 
 def groups(d: dict) -> list:
@@ -161,7 +161,7 @@ async def pick_people(db, picks: list) -> list:
 
 async def ensure_picked(db, d: dict) -> int:
     """Send the document to each specifically-picked person who doesn't already have it waiting or signed."""
-    if d.get("status", "active") != "active" or d.get("ready") is False or not d.get("extra_people"):
+    if d.get("status", "active") != "active" or d.get("draft") or not d.get("extra_people"):
         return 0
     n = 0
     for p in d["extra_people"]:
@@ -302,7 +302,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         f = await store(file, lid, 1)
         fields = f.pop("_fields")
         doc = {"id": lid, "title": title.strip(), "audience": audience, "kind": kind, "required": required, "status": "active",
-               "version": 1, "min_version": 1, "file": f, "versions": [f], "fields": fields, "ready": False, "extra_people": picks, "also_audiences": [],
+               "version": 1, "min_version": 1, "file": f, "versions": [f], "fields": fields, "ready": False, "draft": True, "extra_people": picks, "also_audiences": [],
                "created_by": actor(user), "created_at": now(), "updated_at": now()}
         await db[LIB].insert_one(dict(doc))
         return {**doc, "sent": 0}
@@ -349,7 +349,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
     async def lib_layout(lid: str, user=Depends(get_user)):
         require_pmc(user, "set up documents")
         d = await lib_or_404(lid)
-        return {"pages": await asyncio.to_thread(layout.page_count, await lib_pdf(d)), "fields": d.get("fields", []), "ready": d.get("ready", True), "title": d["title"], "audience": d["audience"],
+        return {"pages": await asyncio.to_thread(layout.page_count, await lib_pdf(d)), "fields": d.get("fields", []), "ready": d.get("ready", True), "draft": bool(d.get("draft")), "title": d["title"], "audience": d["audience"],
                 "also_audiences": d.get("also_audiences") or [], "extra_people": d.get("extra_people") or [], "required": d["required"], "kind": d["kind"]}
 
     @r.get("/library/{lid}/page/{n}")
@@ -379,8 +379,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
             raise HTTPException(status_code=422, detail="Pick who needs to sign it first")
         fields = [{**f.model_dump(), "label": f.label.strip() or KEYS[f.key]} for f in body.fields]
         fields = [{**f, "order": i} for i, f in enumerate(sorted(fields, key=lambda f: (f["order"] if f["order"] is not None else 999, f["page"], f["y"], f["x"])))]
-        await db[LIB].update_one({"id": lid}, {"$set": {"fields": fields, "ready": True, "fields_by": actor(user), "updated_at": now()}})
-        sent = await ensure_doc(db, {**d, "ready": True})
+        await db[LIB].update_one({"id": lid}, {"$set": {"fields": fields, "ready": True, "draft": False, "fields_by": actor(user), "updated_at": now()}})
+        sent = await ensure_doc(db, {**d, "ready": True, "draft": False})
         return {"ok": True, "fields": fields, "sent": sent}
 
     @r.post("/library/{lid}/detect")
@@ -423,10 +423,17 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
             if upd.get("audience", d["audience"]) == "people" and not upd["extra_people"]:
                 raise HTTPException(status_code=422, detail="Keep at least one person, or archive the document")
             keep = {(p["type"], p["id"]) for p in upd["extra_people"]}
-            for p in d.get("extra_people") or []:  # dropped picks outside the group: cancel what's still waiting
-                if (p["type"], p["id"]) not in keep and not (p["type"] == d["audience"] and d["required"]):
+            nd = {**d, **upd}
+            for p in d.get("extra_people") or []:  # dropped picks outside the groups: cancel what's still waiting
+                if (p["type"], p["id"]) not in keep and not (p["type"] in groups(nd) and nd["required"]):
                     await db[REQ].update_many({"library_id": lid, "person_type": p["type"], "person_id": p["id"], "status": "pending"},
                                               {"$set": {"status": "voided", "voided_at": now(), "void_reason": "Removed from who needs to sign"}})
+        nd = {**d, **upd}
+        picked = {(p["type"], p["id"]) for p in nd.get("extra_people") or []}
+        for g in set(groups(d)) - set(groups(nd)):  # a group taken off: cancel its people's waiting copies (picked people keep theirs)
+            async for x in db[REQ].find({"library_id": lid, "person_type": g, "status": "pending"}, {"_id": 0, "id": 1, "person_id": 1}):
+                if (g, x["person_id"]) not in picked:
+                    await db[REQ].update_one({"id": x["id"]}, {"$set": {"status": "voided", "voided_at": now(), "void_reason": "Group removed from who needs to sign"}})
         await db[LIB].update_one({"id": lid}, {"$set": {**upd, "updated_at": now()}})
         if "title" in upd or "kind" in upd:
             await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {k: upd[k] for k in ("title", "kind") if k in upd}})
@@ -484,9 +491,9 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         d = await lib_or_404(body.library_id)
         if d["status"] != "active":
             raise HTTPException(status_code=409, detail="This document is archived")
-        if d.get("ready") is False:
+        if d.get("draft"):
             raise HTTPException(status_code=409, detail="Map this document first. It goes live when the template is saved.")
-        found = [(a, p) for a in groups(d) for p in await people(db, a, body.person_id)]
+        found = [(a, p) for a in [*groups(d), *{x["type"] for x in d.get("extra_people") or [] if x["id"] == body.person_id}] for p in await people(db, a, body.person_id)]
         aud, p = found[0] if found else (None, None)
         if not p:
             raise HTTPException(status_code=404, detail="Person not found")
