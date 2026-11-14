@@ -15,4 +15,4 @@ export function PageImage({ api, path, n, children, onMouseDown, innerRef, testi
 }
 
 export const boxStyle = (f) => ({ left: `${f.x * 100}%`, top: `${f.y * 100}%`, width: `${f.w * 100}%`, height: `${f.h * 100}%` });
-export const SCRIPT_KEYS = new Set(["signature", "pmc_william", "pmc_heather", "pmc_andrew"]);
+export const SCRIPT_KEYS = new Set(["signature", "initials", "pmc_william", "pmc_heather", "pmc_andrew"]);

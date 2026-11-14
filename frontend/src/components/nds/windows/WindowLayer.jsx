@@ -143,7 +143,7 @@ export const KIND_MAP = {
   fix_duplicate: { Content: FixDuplicateContent, kicker: "// FIX IT WITH ME · DUPLICATE PAYCHECK" },
   fix_guided: { Content: FixGuidedContent, kicker: "// FIX IT WITH ME" },
   docs_center: { Content: DocsCenterContent, kicker: "// DOCUMENTS" },
-  docs_fields: { Content: DocsFieldsContent, kicker: "// DOCUMENTS · SET UP BLANKS" },
+  docs_fields: { Content: DocsFieldsContent, kicker: "// DOCUMENTS · TEMPLATE BUILDER" },
   ops_problems: { Content: OpsProblemsContent, kicker: "// OPERATIONS · PROBLEMS INBOX" },
   re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },
   re_properties: { Content: RePropertiesContent, kicker: "// RESIDENT · PROPERTIES" },

@@ -24,7 +24,7 @@ KEYS = {
     "role_detail": "Title / access level", "platform_id": "Platform ID", "dob_platform_id": "Date of birth / Platform ID",
     "platform_room": "Platform ID / Room & bed", "house": "House & address", "case_manager": "Case manager & contact",
     "dob_ssn4": "Date of birth / SSN last 4", "platform_site": "Platform ID / House", "organization": "Organization", "intake_phase": "Intake date / Program phase", "name_title": "Name & title (e.g. Jane Doe, Ambassador)", "today": "Today's date",
-    "signature": "Their signature", "date_signed": "Date signed", **{k: f"PMC signature: {v[0]}" for k, v in PMC.items()},
+    "signature": "Their signature", "initials": "Their initials", "date_signed": "Date signed", **{k: f"PMC signature: {v[0]}" for k, v in PMC.items()},
     "fill": "Blank they fill in",
 }
 

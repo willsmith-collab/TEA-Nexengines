@@ -7,7 +7,7 @@ import uuid
 from pypdf import PdfReader, PdfWriter
 
 PMC = {"pmc_william": ("William Smith", "smith"), "pmc_heather": ("Heather Alexander", "alexander"), "pmc_andrew": ("Andrew McDonald", "mcdonald")}
-SCRIPT = {"signature", "pmc_william", "pmc_heather", "pmc_andrew"}
+SCRIPT = {"signature", "initials", "pmc_william", "pmc_heather", "pmc_andrew"}
 
 # (pattern in the label, key). First match wins.
 LABEL_KEYS = [

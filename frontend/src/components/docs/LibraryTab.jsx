@@ -25,13 +25,14 @@ function UploadForm({ onDone }) {
     setBusy(true);
     try {
       const d = await docsApi.post("/library", fd);
-      toast.success(!d.ready ? `Added. We found ${d.fields.length} blanks. Check them, and it's sent when you save.` : d.sent ? `Added and sent to ${d.sent} ${d.sent === 1 ? "person" : "people"}` : "Added to the library");
+      toast.success("Added as a draft. Map who signs and the boxes, then save the template to make it live.");
       setF({ ...f, title: "" }); setFile(null); setPicks([]); ref.current.value = ""; onDone(d);
     } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
   };
   return (
     <div data-testid="docs-upload" className="p-4 border border-nex-gold/30 bg-nex-gold/[0.03] rounded-sm space-y-3">
       <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Add a document</div>
+      <p className="text-xs text-nex-muted">After you add it, the Template Builder opens: choose who signs, place the boxes, set the order, then save to make it live.</p>
       <div className="grid sm:grid-cols-2 gap-3">
         <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Name, e.g. House Rules" data-testid="docs-upload-title" className={field} />
         <input ref={ref} type="file" accept=".pdf,.docx,application/pdf" onChange={(e) => { const x = e.target.files[0]; setFile(x); if (x && !f.title) setF((o) => ({ ...o, title: x.name.replace(/\.(pdf|docx)$/i, "") })); }} data-testid="docs-upload-file" className="text-sm text-nex-silver" />
@@ -86,11 +87,11 @@ function Row({ d, reload, canEdit, setup }) {
         {!!extra.length && <div className="text-xs text-nex-silver/80" data-testid={`docs-lib-picked-${d.id}`}>{d.audience === "people" ? "For" : "Also"}: {extra.map((p) => p.name).join(", ")}</div>}
         <div className="text-xs text-nex-muted">{d.kind === "sign" ? "Signature" : "Read only"} · {c.signed || 0} signed · {c.pending || 0} waiting{c.excused ? ` · ${c.excused} excused` : ""} · updated {when(d.updated_at)}</div>
       </div>
-      <Chip tone="blue">{audLabel(d.audience)}</Chip>
+      {[d.audience, ...(d.also_audiences || [])].map((a) => <Chip key={a} tone="blue">{audLabel(a)}</Chip>)}
       {d.lock_access && !archived && <Chip tone="red">Locks access</Chip>}
-      {!archived && d.ready === false && <Chip tone="yellow">Check blanks · not sent yet</Chip>}
+      {!archived && d.ready === false && <Chip tone="yellow">Draft · map it to go live</Chip>}
       {canEdit && !archived && <button type="button" onClick={() => setup(d)} data-testid={`docs-lib-setup-${d.id}`} className={`${btnGold} inline-flex items-center gap-1 ${d.ready === false ? "ring-1 ring-amber-400" : ""}`}>
-        <SquareDashedMousePointer className="h-3 w-3" /> {d.ready === false ? "Check blanks" : `Blanks (${(d.fields || []).length})`}</button>}
+        <SquareDashedMousePointer className="h-3 w-3" /> {d.ready === false ? "Map template" : `Edit template (${(d.fields || []).length})`}</button>}
       {canEdit && !archived && <button type="button" onClick={() => setEditPeople(!editPeople)} data-testid={`docs-lib-people-btn-${d.id}`} className={`${btnGold} inline-flex items-center gap-1`}><Users className="h-3 w-3" /> People ({extra.length})</button>}
       {canEdit && !archived && d.audience !== "people" && <label className="flex items-center gap-1.5 text-xs text-nex-muted"><Switch checked={d.required} disabled={busy} onCheckedChange={act((v) => docsApi.patch(`/library/${d.id}`, { required: v }), "Saved")} data-testid={`docs-lib-required-${d.id}`} /> Required</label>}
       {canEdit && !archived && <label className="flex items-center gap-1.5 text-xs text-nex-muted" title="Everyone this is sent to can't use the portal or back-end site until they sign it (super admins are never locked)">
@@ -111,7 +112,7 @@ export function LibraryTab({ canEdit }) {
   const [showArchived, setShowArchived] = useState(false);
   const [state, load] = useLoad(() => docsApi.get("/library", { include_archived: showArchived }), [showArchived]);
   const { openWindow } = useFloatingWindows();
-  const setup = (d) => openWindow("docs_fields", { title: `Set up blanks · ${d.title}`, libraryId: d.id });
+  const setup = (d) => openWindow("docs_fields", { title: `Template Builder · ${d.title}`, libraryId: d.id });
   useEffect(() => { window.addEventListener("docs:changed", load); return () => window.removeEventListener("docs:changed", load); }, [load]);
   if (state.loading && !state.data) return <Loading testid="docs-lib-loading" />;
   if (state.error) return <ErrorBox testid="docs-lib-error" error={state.error} onRetry={load} />;
