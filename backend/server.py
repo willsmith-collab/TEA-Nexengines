@@ -3321,6 +3321,8 @@ from data_import import build as build_snapshot_router  # noqa: E402
 api.include_router(build_snapshot_router(db, get_current_user))  # /api/admin/snapshot
 from console_admin import build as build_console_router
 api.include_router(build_console_router(db, get_current_user, hash_password, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)), ADMIN_EMAIL.lower(), send_email_safe))  # /api/console/*
+from people_engine import build as build_people_router  # noqa: E402
+api.include_router(build_people_router(db, get_current_user, ADMIN_EMAIL.lower()))  # /api/people/* (staff, partner, vendor profiles)
 from login_pin import build as build_login_pin_router  # noqa: E402
 _login_pin_router = build_login_pin_router(db, get_current_user, hash_password, ADMIN_EMAIL.lower())
 api.include_router(_login_pin_router)  # /api/accounts/login-pin
