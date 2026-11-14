@@ -81,7 +81,7 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
     <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose(done.length > 0)}>
       <DialogContent data-testid={prefix} className="bg-[#0b0f17] border-white/10 text-white max-w-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle data-testid={`${prefix}-title`}>{finished ? "All signed" : step < readStart ? "Fill in the blanks" : reading ? `Read: ${reading.title}` : "Adopt your signature"}</DialogTitle>
+          <DialogTitle data-testid={`${prefix}-title`} className="pr-8">{finished ? "All signed" : step < readStart ? "Fill in the blanks" : reading ? `Read: ${reading.title}` : "Adopt your signature"}</DialogTitle>
           <DialogDescription className="text-white/60">
             {docs.length} document{docs.length === 1 ? "" : "s"} · {finished ? "nothing left to do" : reading ? `Document ${step - readStart + 1} of ${docs.length} · scroll to the end to continue` : step < readStart ? `Question ${step + 1} of ${blanks.length}${docs.length > 1 ? " · you answer each one once, it fills every document" : ""}` : docs.length > 1 ? "your signature goes on every document below" : "your signature goes on this document"}
           </DialogDescription>

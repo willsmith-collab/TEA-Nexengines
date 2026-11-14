@@ -82,8 +82,8 @@ export function SignList({ api, base, prefix = "my-docs", onCount }) {
       <ul className="divide-y divide-white/5 rounded-md border border-white/10">
         {rows.map((x) => (
           <li key={x.id} className="flex items-center hover:bg-white/[0.03]"><button type="button" onClick={() => setOpen(x.id)} data-testid={`${prefix}-row-${x.id}`} className="flex-1 min-w-0 text-left px-4 py-3 flex items-center gap-3">
-            <FileText className="h-4 w-4 shrink-0 text-white/40" /><span className="flex-1 min-w-0 truncate text-white/90">{x.title}</span>
-            {x.status === "pending" && x.locks_access && <span data-testid={`${prefix}-required-${x.id}`} className="shrink-0 text-[10px] font-mono uppercase tracking-[0.12em] px-1.5 py-0.5 border border-red-400/50 text-red-300">Required to continue</span>}
+            <FileText className="h-4 w-4 shrink-0 text-white/40" /><span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3"><span className="min-w-0 truncate text-white/90">{x.title}</span>
+            {x.status === "pending" && x.locks_access && <span data-testid={`${prefix}-required-${x.id}`} className="self-start sm:self-auto shrink-0 text-[10px] font-mono uppercase tracking-[0.12em] px-1.5 py-0.5 border border-red-400/50 text-red-300">Required to continue</span>}</span>
           </button>{x.status === "signed" && <span className="shrink-0 pr-2"><DownloadPdf api={api} base={base} doc={x} compact testid={`${prefix}-download-${x.id}`} /></span>}
             <span className={`shrink-0 pr-4 text-xs ${x.status === "pending" ? "text-[#d4a017]" : "text-emerald-300"}`}>{x.status === "pending" ? (x.kind === "read" ? "To read" : "To sign") : x.status === "excused" ? "Excused" : "Done"}</span></li>
         ))}

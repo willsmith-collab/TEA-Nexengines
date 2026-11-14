@@ -1,0 +1,31 @@
+{
+  "summary": "Retest of the sign wall after the iteration_338 CRITICAL z-index fix. Frontend only. The fix works. A plain staff tester with the staff 'Digital Platform Terms, Privacy & Data Retention' locked saw sign-wall on /admin and finished the profile step. The wizard that auto-opens (sign-wall-wizard) now shows above the wall: computed z-index 9600, elementFromPoint hits the dialog, and it closes with a normal click on X. 'Start signing' opens a visible, clickable wizard, and the wall's pointer-events is 'auto' once dialogs close. Opening the locked row and pressing the submit button (it reads 'Sign', because this doc has no blanks) opens sign-wall-doc-wizard above the wall. Read step (scroll to end) -> typed name -> agree -> Adopt & sign -> done -> Close: the wall went away by itself. Full flow passed at 1920px and at 390px mobile, all with normal clicks and no Escape. The 'Required to continue' badge shows only on the locked row, and that row is first in the list. On the mobile run the API returned the locked doc LAST, so the sort is confirmed. No horizontal overflow at 390. SA sees no wall even with a lock active.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sign wall list at 390px", "issues": ["The locked row's title is cut to 'Digital …' because the 'Required to continue' badge and 'To sign' take most of the row. Suggest moving the badge under the title on small screens (flex-wrap, or put the badge in a second line) so people can read which document is required."]},
+      {"screen": "Sign wizard read step at 390px", "issues": ["The long title 'Read: Digital Platform Terms, Privacy & Data Retention' wraps under the close X and touches it. Add right padding (pr-8) to DialogTitle."]},
+      {"screen": "Sign wizard read step", "issues": ["For a single doc with no blanks, the read step shows a disabled 'Back' button at step 0. Hide it when step === 0, as the blanks step already does."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/lock_toggle_iter339.py", "/app/backend/tests/lock_fixture_iter338.py"],
+  "action_items": [
+    "Optional/minor: on mobile, wrap the 'Required to continue' badge below the title so the title isn't cut short.",
+    "Optional/minor: add right padding to the SignWizard DialogTitle so it doesn't hit the X on mobile; hide the disabled Back button on the first read step."
+  ],
+  "critical_code_review_comments": [
+    "The index.css rule `body:has([data-testid=sign-wall]) .fixed.inset-0.z-50, [role=dialog], [role=alertdialog] {z-index:9600 !important}` works in Chromium. :has() needs Safari 15.4+ and Firefox 121+. Older iOS Safari would bring the bug back. A sturdier fix is to pass explicit z classes to the SignWizard overlay and content.",
+    "The rule raises every z-50 fixed inset-0 element while the wall is mounted. That is intended, but any toast or popover rendered above z-50 elsewhere could still be stacked under 9600 dialogs. No issue was seen.",
+    "The auto-opened wizard covers ALL pending docs (4 here), not only the locked ones. The user still has to work through every document's blanks and read steps before the wall goes away. It's acceptable, but consider opening the auto wizard with only the locks_access docs when it is used inside the wall.",
+    "Badge testid uses the request id (sign-wall-required-<request id>), not the library id."
+  ],
+  "updated_files": ["/app/backend/tests/lock_toggle_iter339.py (new helper: lock/unlock/unlockall/status/tokens)"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of the requested flows (wall shows, auto and Start wizard visible and clickable, row -> Sign -> full sign, auto-unlock at desktop and 390px, badge and sort, SA no wall). Library row Archive layout was not checked in the UI."},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810. Temp staff test.iter338.staff@theexchangealliance.org / 975310 was created with lock_fixture_iter338.py make and removed with rm.",
+  "seed_data_creation": "Temp staff, temp resident, portal token, auto-created doc_requests and doc_profiles: all removed (lock_fixture_iter338.py rm, verified 0 left). Two signed PDFs remain orphaned in object storage: nex-engines/docs/signed/27d1f28a-4710-4c74-8496-f62ae358acc4.pdf and c9b2f248-d7ef-4e76-a386-113d9e42b6a1.pdf. The staff doc was locked for about 3 minutes, so real staff may have seen the wall briefly. lock_access is now false on all docs (count of true = 0).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Flow: cd /app/backend && python3 tests/lock_fixture_iter338.py make && python3 tests/lock_toggle_iter339.py lock && python3 tests/lock_toggle_iter339.py tokens (writes SA and staff bearer tokens to /tmp/iter339_tokens). Set localStorage nex_token=<staff token>, go to /admin, fill sign-wall-profile-field-phone and -job_title, then sign-wall-profile-save. sign-wall-wizard auto-opens. Then open sign-wall-row-* (the locked one is first), click sign-wall-doc-submit, scroll sign-wall-doc-wizard-read-scroll to the bottom, then -read-next, -name, -agree, -submit, -done, -close, and the wall detaches. To re-run, delete the tester's signed doc_request for lib 5f521e6b…, which is re-created as pending. Always run lock_toggle_iter339.py unlockall and lock_fixture_iter338.py rm afterwards. The Library tab sits in the docs_center floating window. I couldn't find a quick UI path to open it from /admin."
+}
