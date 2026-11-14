@@ -25,8 +25,8 @@ function Rule({ r, canEdit, onSaved }) {
       </div>
       <div className="flex flex-wrap gap-2 text-xs">
         <select disabled={!canEdit} value={aud.kind} onChange={(e) => setF({ ...f, audience: { kind: e.target.value, value: "" } })} data-testid={`sms-rule-audience-${r.trigger}`} className={`${field} py-1`}>
-          <option value="all_residents">All residents</option><option value="phase">One phase</option><option value="person">One resident (id)</option><option value="partner">A partner's residents (partner id)</option></select>
-        {aud.kind !== "all_residents" && <input disabled={!canEdit} value={aud.value || ""} onChange={(e) => setF({ ...f, audience: { ...aud, value: e.target.value } })} placeholder={aud.kind === "phase" ? "Phase" : "Id"} data-testid={`sms-rule-audience-value-${r.trigger}`} className={`${field} py-1 w-40`} />}
+          <option value="all_residents">All residents</option><option value="phase">One phase</option><option value="person">One resident (id)</option><option value="partner">A partner's residents (partner id)</option><option value="fin_admin">Financial Admin + super admins</option><option value="pact_owed">Residents who still owe PACT</option></select>
+        {!["all_residents", "fin_admin", "pact_owed"].includes(aud.kind) && <input disabled={!canEdit} value={aud.value || ""} onChange={(e) => setF({ ...f, audience: { ...aud, value: e.target.value } })} placeholder={aud.kind === "phase" ? "Phase" : "Id"} data-testid={`sms-rule-audience-value-${r.trigger}`} className={`${field} py-1 w-40`} />}
         {r.event ? <span className="text-nex-muted self-center">Sends when an NCN is recorded</span> : <>
           <select disabled={!canEdit} value={f.day ?? 0} onChange={(e) => setF({ ...f, day: Number(e.target.value) })} data-testid={`sms-rule-day-${r.trigger}`} className={`${field} py-1`}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
           <input disabled={!canEdit} type="time" value={f.time || ""} onChange={(e) => setF({ ...f, time: e.target.value })} data-testid={`sms-rule-time-${r.trigger}`} className={`${field} py-1`} /></>}

@@ -35,6 +35,8 @@ TRIGGERS = {
                         "message": "Hi {first_name}, reminder: your weekly sit-down session is coming up."},
     "fin_admin_friday": {"label": "Financial Admin · Friday PACT recap", "day": 5, "time": "17:00", "event": False, "staff": True,
                          "message": "Hi {first_name}, {recap}"},
+    "pact_owed": {"label": "PACT still owed · Wednesday nudge", "day": 3, "time": "13:00", "event": False,
+                  "message": "Hi {first_name}, your PACT Fee for the week ending {week} still has ${amount} unpaid. Please pay before Friday."},
     "ncn_notice": {"label": "NCN notice", "day": None, "time": None, "event": True,
                    "message": "Hi {first_name}, a Non-Compliance Notice was recorded on your file. Please see staff."},
 }
@@ -90,8 +92,8 @@ async def people(db) -> List[dict]:
         except Exception:  # noqa: BLE001
             ph = None
         add("resident", r["id"], f"{r.get('first_name', '')} {r.get('last_name', '')}", ph, {"phase": r.get("phase"), "first_name": r.get("first_name") or ""})
-    async for u in db.users.find({"role": {"$nin": ["partner_user", "resident"]}}, {"_id": 0, "id": 1, "name": 1, "mobile_phone_number": 1, "role": 1, "role_id": 1, "status": 1}):
-        add("staff", u["id"], u.get("name"), u.get("mobile_phone_number"), {"role": u.get("role"), "role_id": u.get("role_id"), "status": u.get("status"),
+    async for u in db.users.find({"role": {"$nin": ["partner_user", "resident"]}}, {"_id": 0, "id": 1, "name": 1, "mobile_phone_number": 1, "role": 1, "role_id": 1, "status": 1, "staff_permissions": 1}):
+        add("staff", u["id"], u.get("name"), u.get("mobile_phone_number"), {"role": u.get("role"), "role_id": u.get("role_id"), "status": u.get("status"), "perms": u.get("staff_permissions") or [],
                                                                            "first_name": (u.get("name") or "").split(" ")[0]})
     async for p in db.par_partners.find({"status": {"$ne": "voided"}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "phone": 1}):
         add("partner", p["id"], f"{p.get('first_name', '')} {p.get('last_name', '')}", p.get("phone"))
@@ -116,7 +118,11 @@ async def check_and_tag(db, audit: dict, phone: Optional[str]) -> bool:
 async def audience(db, rule: dict) -> List[dict]:
     if rule.get("trigger") == "fin_admin_friday":  # the Financial Admin role holders + every super admin
         roles = set(await db.sys_roles.distinct("id", {"audience": "staff", "permissions": "financial_admin"}))
-        return [p for p in await people(db) if p["type"] == "staff" and p.get("status") != "disabled" and (p.get("role") == "super_admin" or p.get("role_id") in roles)]
+        return [p for p in await people(db) if p["type"] == "staff" and p.get("status") != "disabled" and (p.get("role") == "super_admin" or p.get("role_id") in roles or "financial_admin" in p["perms"])]
+    if rule.get("trigger") == "pact_owed":
+        from finance_engine.fin_admin import pact_owed  # noqa: PLC0415
+        owed = await pact_owed(db)
+        return [{**p, **owed[p["id"]]} for p in await people(db) if p["type"] == "resident" and p["id"] in owed]
     a = rule.get("audience") or {"kind": "all_residents"}
     res = [p for p in await people(db) if p["type"] == "resident"]
     if a["kind"] == "phase":
@@ -156,7 +162,7 @@ async def run_rule(db, rule: dict, only: Optional[List[str]] = None) -> dict:
         if only and p["id"] not in only:
             continue
         res = await engine.send(recipient_phone=p["phone"], recipient_name=p["name"], recipient_user_id=p["id"], recipient_kind=p["type"],
-                                message_body=msg.replace("{first_name}", p.get("first_name") or "there").replace("{name}", p["name"]),
+                                message_body=msg.replace("{first_name}", p.get("first_name") or "there").replace("{name}", p["name"]).replace("{week}", p.get("week") or "").replace("{amount}", f"{p['amount']:,.2f}" if "amount" in p else ""),
                                 category=rule["trigger"], actor_email="automatic rule")
         n["sent" if res.get("status") in SENT else "skipped"] += 1
     return n
@@ -393,7 +399,7 @@ def build(db, get_user, sms_engine) -> APIRouter:
         sa(user)
         if trigger not in TRIGGERS:
             raise HTTPException(status_code=404, detail="Unknown trigger")
-        if body.audience.get("kind") not in ("all_residents", "phase", "person", "partner", "fin_admin"):
+        if body.audience.get("kind") not in ("all_residents", "phase", "person", "partner", "fin_admin", "pact_owed"):
             raise HTTPException(status_code=422, detail="Pick who gets it")
         if not TRIGGERS[trigger]["event"]:
             if body.day is None or not body.time:

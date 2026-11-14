@@ -14,6 +14,7 @@ RATE, PACT = 15.0, 125.0
 PERM = "financial_admin"
 COLL = "fin_fin_admin_payouts"
 KIND = "fin_admin_pay"
+PACT_MSG = "Hi {first_name}, your PACT Fee for the week ending {week} still has ${amount} unpaid. Please pay before Friday."
 
 
 def r2(v: float) -> float:
@@ -30,10 +31,10 @@ def last_friday(t: Optional[date] = None) -> date:
     return t - timedelta(days=(t.weekday() - 4) % 7)
 
 
-async def board(db, n: int = 12) -> dict:
+async def board(db, n: int = 12, start: Optional[date] = None) -> dict:
     """Last n Fridays: who paid PACT (full / part), who was due and didn't, what she earned and could have earned."""
     from .dues import _residents, in_stay, weeks_for  # noqa: PLC0415
-    fris = [last_friday() - timedelta(weeks=i) for i in range(n)]
+    fris = [(start or last_friday()) - timedelta(weeks=i) for i in range(n)]
     res = [r for r in await _residents(db) if not re.match(r"^TEST", r.get("first_name") or "", re.I) and any(in_stay(r, f) for f in fris)]
     sem = asyncio.Semaphore(8)
 
@@ -135,7 +136,7 @@ def build(db, get_user) -> APIRouter:
         n = (lf - start).days // 7 + 2
         weeks = [w for w in (await board(db, min(n, 60)))["weeks"] if start.isoformat() <= w["week"] <= end.isoformat()][::-1]
         roles = await db.sys_roles.distinct("id", {"audience": "staff", "permissions": PERM})
-        holders = [u.get("name") or u.get("email") async for u in db.users.find({"role_id": {"$in": roles}, "status": {"$ne": "disabled"}}, {"_id": 0, "name": 1, "email": 1})]
+        holders = [u.get("name") or u.get("email") async for u in db.users.find({"$or": [{"role_id": {"$in": roles}}, {"staff_permissions": PERM}], "status": {"$ne": "disabled"}}, {"_id": 0, "name": 1, "email": 1})]
         pdf = statement_pdf(month, weeks, holders)
         return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="financial-admin-pay-{month}.pdf"'})
 
@@ -199,12 +200,29 @@ async def friday_text(db) -> str:
     return head + (f" Still owe ({len(owe)}): {names}. Collect them to earn ${w['missed']:,.2f} more." if owe else " Everyone paid!")
 
 
+def coming_friday(t: Optional[date] = None) -> date:
+    t = t or date.today()
+    return t + timedelta(days=(4 - t.weekday()) % 7)
+
+
+async def pact_owed(db) -> dict:
+    """Wednesday nudge: residents whose PACT for the coming Friday isn't paid yet (incl. those waiting on an employer invoice)."""
+    w = (await board(db, 1, coming_friday()))["weeks"][0]
+    return {x["resident_id"]: {"amount": r2(PACT - x["pact"]), "week": date.fromisoformat(w["week"]).strftime("%a %b %-d")} for x in w["paid"] + w["unpaid"] + w["waiting"] if x["pact"] < PACT - 0.004}
+
+
 async def startup(db) -> None:
     await db[COLL].create_index("week", unique=True, partialFilterExpression={"voided": False})
     await seed_role(db)
     if not await db.sms_rules.find_one({"trigger": "fin_admin_friday"}):  # owner: on, Fridays 5 PM Eastern, Financial Admin + super admins
         await db.sms_rules.insert_one({"trigger": "fin_admin_friday", "enabled": True, "day": 5, "time": "17:00", "message": "Hi {first_name}, {recap}",
                                        "audience": {"kind": "fin_admin"}, "urgent": False, "updated_at": now()})
+    if not await db.sms_rules.find_one({"trigger": "pact_owed"}):  # owner: on, Wednesdays 1 PM Eastern, residents who still owe PACT
+        await db.sms_rules.insert_one({"trigger": "pact_owed", "enabled": True, "day": 3, "time": "13:00", "audience": {"kind": "pact_owed"}, "urgent": False, "updated_at": now(),
+                                       "message": PACT_MSG})
+    if not await db.sys_migrations.find_one({"key": "assign_fin_admin_battle_v1"}):  # owner: Adrienne Battle is the Financial Admin
+        await db.sys_migrations.insert_one({"key": "assign_fin_admin_battle_v1", "at": now()})
+        await db.users.update_one({"email": "a.b.battleconsulting@gmail.com"}, {"$addToSet": {"staff_permissions": PERM}, "$set": {"mobile_phone_number": "+18433537049"}})
 
 
 async def seed_role(db) -> None:
