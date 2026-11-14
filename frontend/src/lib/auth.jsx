@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import { Navigate, useLocation } from "react-router-dom";
+import { SignWall } from "@/components/docs/SignWall";
+import { docsApi } from "@/lib/docsApi";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const TOKEN_KEY = "nex_token";
@@ -107,7 +109,7 @@ export const exitPreview = () => {
 };
 
 export const ProtectedRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -117,7 +119,7 @@ export const ProtectedRoute = ({ children }) => {
     );
   }
   if (!user) return <Navigate to="/admin/login" state={{ from: location }} replace />;
-  return children;
+  return <>{children}<SignWall api={docsApi} base="/me" skip={user.role === "super_admin" || !!user.login_as_by} onSignOut={logout} /></>;
 };
 
 export const formatApiError = (err) => {

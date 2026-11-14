@@ -64,10 +64,14 @@ function Row({ d, reload, canEdit, setup }) {
         <div className="text-xs text-nex-muted">{d.kind === "sign" ? "Signature" : "Read only"} · {c.signed || 0} signed · {c.pending || 0} waiting{c.excused ? ` · ${c.excused} excused` : ""} · updated {when(d.updated_at)}</div>
       </div>
       <Chip tone="blue">{AUD_LABEL[d.audience]}</Chip>
+      {d.lock_access && !archived && <Chip tone="red">Locks access</Chip>}
       {!archived && d.ready === false && <Chip tone="yellow">Check blanks · not sent yet</Chip>}
       {canEdit && !archived && <button type="button" onClick={() => setup(d)} data-testid={`docs-lib-setup-${d.id}`} className={`${btnGold} inline-flex items-center gap-1 ${d.ready === false ? "ring-1 ring-amber-400" : ""}`}>
         <SquareDashedMousePointer className="h-3 w-3" /> {d.ready === false ? "Check blanks" : `Blanks (${(d.fields || []).length})`}</button>}
       {canEdit && !archived && <label className="flex items-center gap-1.5 text-xs text-nex-muted"><Switch checked={d.required} disabled={busy} onCheckedChange={act((v) => docsApi.patch(`/library/${d.id}`, { required: v }), "Saved")} data-testid={`docs-lib-required-${d.id}`} /> Required</label>}
+      {canEdit && !archived && <label className="flex items-center gap-1.5 text-xs text-nex-muted" title="Everyone this is sent to can't use the portal or back-end site until they sign it (super admins are never locked)">
+        <input type="checkbox" checked={!!d.lock_access} disabled={busy} onChange={(e) => act(() => docsApi.patch(`/library/${d.id}`, { lock_access: e.target.checked }), e.target.checked ? "Locked · access is blocked until signed" : "Unlocked")()} data-testid={`docs-lib-lock-${d.id}`} className="accent-red-400 h-3.5 w-3.5" />
+        <span className={d.lock_access ? "text-red-300" : ""}>Lock access until signed</span></label>}
       <button type="button" onClick={() => view(d.id)} data-testid={`docs-lib-view-${d.id}`} className={`${btnGold} inline-flex items-center gap-1`}><Eye className="h-3 w-3" /> View</button>
       {canEdit && !archived && <>
         <input ref={ref} type="file" accept=".pdf,.docx" className="hidden" onChange={(e) => e.target.files[0] && replace(e.target.files[0])} data-testid={`docs-lib-replace-file-${d.id}`} />

@@ -143,6 +143,7 @@ class EditIn(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
     kind: Optional[str] = None
     required: Optional[bool] = None
+    lock_access: Optional[bool] = None
 
 
 class ReasonIn(BaseModel):
@@ -484,10 +485,11 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         await ensure(db, kind, pid)
         rows = await db[REQ].find({"person_type": kind, "person_id": pid, "status": {"$in": ["pending", "signed", "excused"]}},
                                   {"_id": 0, "reminders": 0, "signed_path": 0, "person_email": 0}).sort("sent_at", 1).to_list(200)
-        live = {d["id"] async for d in db[LIB].find({"status": "active"}, {"_id": 0, "id": 1})}
-        rows = [x for x in rows if x["library_id"] in live or x["status"] == "signed"]
+        lib = {d["id"]: d async for d in db[LIB].find({"status": "active"}, {"_id": 0, "id": 1, "lock_access": 1})}
+        rows = [{**x, "locks_access": bool((lib.get(x["library_id"]) or {}).get("lock_access"))} for x in rows if x["library_id"] in lib or x["status"] == "signed"]
         prof = await get_profile(db, kind, pid)
-        return {"documents": rows, "waiting": sum(1 for x in rows if x["status"] == "pending"), "profile_complete": prof["complete"]}
+        return {"documents": rows, "waiting": sum(1 for x in rows if x["status"] == "pending"), "profile_complete": prof["complete"],
+                "locked": sum(1 for x in rows if x["status"] == "pending" and x["locks_access"])}  # pending documents that lock the portal until signed
 
     async def mine_one(kind: str, pid: str, qid: str) -> dict:
         q = await db[REQ].find_one({"id": qid, "person_type": kind, "person_id": pid}, {"_id": 0})
@@ -562,7 +564,10 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
 
         @r.get(f"/{prefix}")
         async def _list(me=Depends(who)):
-            return await mine(*kp(me))
+            out = await mine(*kp(me))
+            if me.get("role") == "super_admin":  # owner: super admins are never locked out
+                out["locked"] = 0
+            return out
 
         @r.get(f"/{prefix}/{{qid}}/file")
         async def _file(qid: str, me=Depends(who)):

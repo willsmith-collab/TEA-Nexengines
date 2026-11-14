@@ -1,3 +1,4 @@
+import { SignWall } from "@/components/docs/SignWall";
 import React, { useEffect, useState } from "react";
 import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -140,6 +141,7 @@ export default function ResidentPortalPage() {
   return (
     <main data-testid="resident-portal" className="min-h-screen bg-[#0b0814] text-white px-4 pt-8 pb-28 sm:py-12">
       <MemoGate token={token} />
+      <SignWall api={residentDocsApi(token)} base="/resident" />
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-start justify-between gap-3">
           <TeaLogo size={48} testid="resident-portal-logo" />

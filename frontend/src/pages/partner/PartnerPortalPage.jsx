@@ -1,3 +1,4 @@
+import { SignWall } from "@/components/docs/SignWall";
 import React, { useEffect, useState } from "react";
 import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate } from "react-router-dom";
@@ -42,6 +43,7 @@ export default function PartnerPortalPage() {
   const logout = () => { localStorage.removeItem(PARTNER_TOKEN_KEY); nav("/partner/login"); };
   return (
     <div data-testid="partner-portal" className="min-h-screen bg-[#07080a] text-white">
+      <SignWall api={partnerDocsApi} base="/partner" onSignOut={logout} />
       <header className="border-b border-white/10 px-5 sm:px-10 py-5 flex flex-wrap items-center gap-4">
         <TeaLogo size={44} testid="portal-brand-logo" />
         <div><div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="portal-wordmark" /> · Partner Portal</div>
