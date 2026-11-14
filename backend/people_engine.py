@@ -156,10 +156,10 @@ def build(db, get_user, owner_email: str) -> APIRouter:
         if on and not reason.strip():
             raise HTTPException(status_code=422, detail="Give a reason for archiving")
         if kind == "staff":
-            if on and (pid == user["id"] or p["is_owner"]):
-                raise HTTPException(status_code=403, detail="You can't archive yourself or the primary owner")
-            if on and p["role"] == "super_admin" and not await db.users.count_documents({"role": "super_admin", "status": {"$ne": "disabled"}, "id": {"$ne": pid}}):
-                raise HTTPException(status_code=409, detail="Can't archive the last active Super Admin")
+            if on and pid == user["id"]:
+                raise HTTPException(status_code=403, detail="You can't archive yourself")
+            if p["role"] == "super_admin" or p["is_owner"]:  # owner and super admins are only managed in SA Controls
+                raise HTTPException(status_code=403, detail="Super Admins are archived from SA Controls, not here")
             await db.users.update_one({"id": pid}, {"$set": {"status": "disabled" if on else "active"}})
         elif kind == "partner":
             await db.par_partners.update_one({"id": pid}, {"$set": {"status": "inactive" if on else "active"}})
@@ -172,6 +172,9 @@ def build(db, get_user, owner_email: str) -> APIRouter:
         if on:  # nothing left waiting for someone who's gone
             await db.doc_requests.update_many({"person_type": kind, "person_id": pid, "status": "pending"},
                                               {"$set": {"status": "voided", "voided_at": now(), "void_reason": "Person archived"}})
+        if not on:  # back in: required documents go out again right away
+            from doc_engine.packs import ensure  # noqa: PLC0415
+            await ensure(db, kind, pid)
         await db[LOG].insert_one({"id": new_id(), "kind": kind, "person_id": pid, "action": "archived" if on else "restored", "reason": reason.strip(), "by": actor(user), "at": now()})
         return await one(kind, pid)
 

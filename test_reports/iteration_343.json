@@ -1,0 +1,51 @@
+{
+  "summary": "Tested the People card (cap_people) end to end. Backend: 26 pytest tests, 25 pass. UI: Playwright as QA Super Admin and as a temporary non-PMC staff user. Everything works except one CRITICAL issue: the primary-owner archive guard does not work. ADMIN_EMAIL is not set in backend/.env, so owner_email falls back to 'william@theexchangealliance.org', while the real owner is will.s@theexchangealliance.com. POST /api/people/staff/<Will id>/archive returned 200 and disabled the owner. I put it back right away: status set to active, the stray people_log entry deleted, and no doc_requests were voided because Will had nothing pending.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/people/staff/{pid}/archive", "issue": "The primary owner (will.s@theexchangealliance.com) can be archived and disabled. is_owner is False because server.py passes ADMIN_EMAIL (default from OWNER_EMAIL='william@theexchangealliance.org'; neither is set in .env) as owner_email. console_admin.py gets the same value, so its 'primary owner' guards for disable, delete, role change and email change are also bypassed on preview. Only the last-Super-Admin rule still protects owner accounts.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/people/{kind}/{pid}/restore", "issue": "The UI says 'Restoring ... any required documents are sent again', but restore does not re-send anything. After archive and restore of a TEST partner, the 7 required partner docs had 0 pending; the voided request stays in 'Other'. Re-sending only happens later, if ensure() runs."},
+      {"endpoint": "POST /api/people/staff/{pid}/archive", "issue": "Staff and partner archive only set status=disabled or inactive. Unlike vendors (cv_sessions revoked), existing staff and partner sessions are not revoked."},
+      {"endpoint": "PUT /api/people/{kind}/{pid}/profile", "issue": "If phone is blank, a bad email shows 'Please fill in: Mobile phone' first. Validation works, but the email-specific message is hidden."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Desk (non-PMC staff)", "issues": ["The People tile is shown to non-PMC staff, like the other cards. POP opens and shows 'Only a PMC lead or Super Admin can open...' (403 handled properly). Consider hiding the tile or showing it as locked."]},
+      {"screen": "People roster", "issues": ["TEST_ staff and partners show up in the roster; there is no is_test filter like the resident side has."]}
+    ]
+  },
+  "passed_features": [
+    "cap_people tile on the Desk for SA; POP opens the people_profiles window",
+    "Roster: Everyone 25, Staff 10, Partners 14, Vendors 1; Archived filter shows an empty state; search; rows show the kind pill, 'N to sign' and 'N signed'",
+    "Profile card: header name, status and kind; 5 tiles with live stats; person-cards-back and person-detail-back work",
+    "Profile edit: email and phone validation errors; save persists and the value shows after save",
+    "Documents: Will's 4 signed docs; View opens a new tab; Download gives 'Staff & Case Manager Code of Conduct & NDA - William O. Smith (signed).pdf'; Send shows partner library docs and creates a pending request; Remind works; header shows a '1 to sign' pill",
+    "Notes: add, list, delete; deleting the same note again gives 404; a blank note gives 422",
+    "Linked residents: Tim Boatright has 11 (Case manager); vendor resident_ids resolve; clicking a row opens Campus Residents for that resident",
+    "Archive: button disabled without a reason (API 422); archive sets partner inactive, staff disabled and vendor inactive, voids pending docs and writes a log entry; restore works; second archive or restore gives 409; you can't archive yourself (403)",
+    "Non-PMC staff gets 403 on all /api/people endpoints; unauthenticated gets 401/403"
+  ],
+  "test_report_links": ["/app/backend/tests/test_people_card.py", "/app/backend/tests/people_fixtures_helper.py", "/app/test_reports/pytest/pytest_people.xml"],
+  "action_items": [
+    "CRITICAL: fix the primary-owner identity used by people_engine and console_admin. Add ADMIN_EMAIL/OWNER_EMAIL=will.s@theexchangealliance.com to backend/.env, or better, keep a stable owner flag or id in the DB instead of relying on an env default.",
+    "Make restore really re-send required docs (call packs.ensure for that person), or change the Archive card text",
+    "Revoke staff and partner sessions on archive (as is already done for vendors)",
+    "Optional: hide or lock the People tile for non-PMC users; filter TEST_ people from the roster"
+  ],
+  "critical_code_review_comments": [
+    "people_engine.build(owner_email=ADMIN_EMAIL.lower()) depends on an env var that is not set on preview, so the owner guard silently fails. Fail fast or read the owner from the DB.",
+    "roster() loads every staff, partner and vendor plus an aggregate on each call. Fine at current size; the search is applied on both server and client.",
+    "send_one in doc_engine takes no person_type and resolves the audience by id. This works because ids are UUIDs."
+  ],
+  "updated_files": ["/app/backend/tests/test_people_card.py", "/app/backend/tests/people_fixtures_helper.py"],
+  "success_rate": {"backend": "96% (25/26)", "frontend": "100% of People flows tested"},
+  "seed_data_creation": "Temporary only, all removed: users test-people-nonpmc-0001 (non-PMC staff, PIN 975310) and test-people-staffarch-0001, par_partners test-people-partner-0001, and one TEST_People Vendor created through POST /api/cv/admin/vendors. Notes, logs, doc_requests and doc_profiles for them were deleted. Incident: the real owner Will (c43d67f2...) was archived by the owner-guard test; status was restored to active and the people_log row deleted. No docs were voided.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && pytest tests/test_people_card.py -p no:xdist -o addopts=''. The module fixture runs people_fixtures_helper.py make/rm. test_cannot_archive_owner NO LONGER calls archive on the owner; it only checks is_owner on GET. NEVER POST archive on will.s@ until the owner fix lands. UI: sign in through fetch /api/auth/sign-in, set localStorage nex_token, go to /admin, press Escape, click nds-cap-pop-cap_people. TEST_Vendor Joe 36ac21d9 from test_credentials.md no longer exists; the only vendor is Tasha Merkel (real). No doc_library doc targets contract_vendor, so the vendor Send list is empty.",
+  "rca of the issue": "Repro: as QA SA, GET /api/people/staff/c43d67f2-541c-4e14-a861-73f9eccd7587 shows is_owner=false. POST .../archive {reason} returns 200 and users.status becomes 'disabled'. Root cause: server.py:56 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', OWNER_EMAIL) where OWNER_EMAIL defaults to 'william@theexchangealliance.org' (only ADMIN_EMAIL_PREVIOUS is in .env). The real owner email is will.s@theexchangealliance.com (db_manager SUPER_ADMIN_EMAILS, cutover.py). Fix: set the env var correctly, or match the owner against a DB-stored primary-owner id."
+}
