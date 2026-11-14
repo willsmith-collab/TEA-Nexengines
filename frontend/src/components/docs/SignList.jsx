@@ -66,7 +66,7 @@ export function SignList({ api, base, prefix = "my-docs", onCount }) {
   useEffect(() => { if (data?.profile_complete && waitingDocs.length && !autoOpened.current) { autoOpened.current = true; setWizard(true); } }, [data, waitingDocs]); // eslint-disable-line react-hooks/rules-of-hooks
   if (err && !data) return <p data-testid={`${prefix}-error`} className="text-sm text-red-300">{err}</p>;
   if (!data) return <div className="py-6 flex justify-center text-white/50"><Loader2 className="h-5 w-5 animate-spin" /></div>;
-  const rows = data.documents;
+  const rows = [...data.documents].sort((a, b) => (b.status === "pending" && b.locks_access ? 1 : 0) - (a.status === "pending" && a.locks_access ? 1 : 0));
   const doc = rows.find((x) => x.id === open);
   if (!data.profile_complete && rows.some((x) => x.status === "pending")) return <ProfileStep api={api} path={`${base}-profile`} prefix={`${prefix}-profile`} onDone={load} />;
   const nextUp = () => { load().then(() => setOpen(null)); };
@@ -83,6 +83,7 @@ export function SignList({ api, base, prefix = "my-docs", onCount }) {
         {rows.map((x) => (
           <li key={x.id} className="flex items-center hover:bg-white/[0.03]"><button type="button" onClick={() => setOpen(x.id)} data-testid={`${prefix}-row-${x.id}`} className="flex-1 min-w-0 text-left px-4 py-3 flex items-center gap-3">
             <FileText className="h-4 w-4 shrink-0 text-white/40" /><span className="flex-1 min-w-0 truncate text-white/90">{x.title}</span>
+            {x.status === "pending" && x.locks_access && <span data-testid={`${prefix}-required-${x.id}`} className="shrink-0 text-[10px] font-mono uppercase tracking-[0.12em] px-1.5 py-0.5 border border-red-400/50 text-red-300">Required to continue</span>}
           </button>{x.status === "signed" && <span className="shrink-0 pr-2"><DownloadPdf api={api} base={base} doc={x} compact testid={`${prefix}-download-${x.id}`} /></span>}
             <span className={`shrink-0 pr-4 text-xs ${x.status === "pending" ? "text-[#d4a017]" : "text-emerald-300"}`}>{x.status === "pending" ? (x.kind === "read" ? "To read" : "To sign") : x.status === "excused" ? "Excused" : "Done"}</span></li>
         ))}

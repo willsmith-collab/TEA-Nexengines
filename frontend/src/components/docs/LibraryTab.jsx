@@ -59,7 +59,7 @@ function Row({ d, reload, canEdit, setup }) {
   const archived = d.status === "archived";
   return (
     <li data-testid={`docs-lib-row-${d.id}`} className={`px-4 py-3 flex flex-wrap items-center gap-3 ${archived ? "opacity-60" : ""}`}>
-      <div className="flex-1 min-w-[220px]">
+      <div className="flex-1 min-w-[220px] basis-full lg:basis-0">
         <div className="text-nex-silver">{d.title} <span className="text-xs text-nex-muted">v{d.version}</span></div>
         <div className="text-xs text-nex-muted">{d.kind === "sign" ? "Signature" : "Read only"} · {c.signed || 0} signed · {c.pending || 0} waiting{c.excused ? ` · ${c.excused} excused` : ""} · updated {when(d.updated_at)}</div>
       </div>

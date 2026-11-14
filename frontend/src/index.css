@@ -557,3 +557,8 @@ body {
 .tea-aurora-b { animation-duration: 18s; animation-direction: reverse; }
 @keyframes tea-spin { to { transform: rotate(360deg); } }
 .tea-spin-slow { animation: tea-spin 24s linear infinite; }
+
+/* Sign wall: the signing pop-ups (Radix dialogs) must sit above the full-screen wall */
+body:has([data-testid="sign-wall"]) .fixed.inset-0.z-50,
+body:has([data-testid="sign-wall"]) [role="dialog"],
+body:has([data-testid="sign-wall"]) [role="alertdialog"] { z-index: 9600 !important; }

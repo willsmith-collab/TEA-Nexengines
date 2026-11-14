@@ -1,0 +1,34 @@
+{
+  "summary": "Tested 'Lock access until signed' (docs library). Backend 7/7 pytest pass: PATCH lock_access as SA persists (and false persists), library rows carry lock_access, /docs/me + /docs/resident return documents[].locks_access and locked=count of pending locked docs, SA /docs/me locked=0, plain staff PATCH -> 403. UI: Library checkbox docs-lib-lock-<id> toggles with toast 'Locked · access is blocked until signed' and the 'Locks access' chip shows. Staff tester on /admin sees sign-wall with sign-wall-count '1 document must be signed…', profile step (sign-wall-profile) saves, the doc opens with details filled in; after signing, the wall goes away on its own in about 4.8s. Resident /portal/resident?token= shows the wall, the confirm-profile step, and the Media Release doc opens with 2 yellow blanks ('Fill in & sign'). SA never sees the wall. One CRITICAL bug: the signing wizard pop-up opens BEHIND the wall, so nobody can sign from inside the wall. Anyone locked is stuck.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignWall + SignWizard (components/docs/SignWall.jsx, SignWizard.jsx, ui/dialog.jsx)", "issue": "SignWall is a portal with z-[9500] and bg 98% opaque. SignWizard is a shadcn/Radix Dialog with overlay+content z-50, so it renders hidden behind the wall. Radix also sets body pointer-events:none while open, and the wall inherits it. Result: once the profile is complete, SignList auto-opens the wizard (autoOpened effect). The user sees the wall list but no click works: Playwright normal click on sign-wall-start timed out, and computed wall pointer-events was 'none'. The only way out is the Escape key, which closes the invisible dialog. After that, opening a doc row and pressing 'Sign' / 'Fill in & sign' (sign-wall-doc-submit) opens the same hidden wizard again. So signing from the wall is impossible, and every locked staff member, partner and resident is stuck. On phones there is no Escape key. I could only confirm the wall unlocks by signing through the API.", "selector": "[data-testid='sign-wall-wizard'], [data-testid='sign-wall-doc-wizard']", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Sign wall list", "issues": ["The wall says '1 document must be signed', but the list and 'Start signing' show all 4 waiting docs. Nothing marks which one is locking access (rows have locks_access but SignList ignores it). Suggest a 'Required to continue' badge on those rows, or sorting them first. Also consider whether the auto-opened wizard should cover only the locked docs."]},
+      {"screen": "Documents > Library row", "issues": ["When the 'Locks access' chip appears, the row overflows and the ARCHIVE button wraps onto a second line (seen on the staff Digital Platform Terms row at 1920px)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_docs_lock_iter338.py", "/app/backend/tests/lock_fixture_iter338.py", "/app/test_reports/pytest/iter338.xml"],
+  "action_items": [
+    "CRITICAL: make SignWizard (and any Dialog opened inside the wall) stack above the SignWall. Options: (a) give the SignWizard DialogOverlay and DialogContent z-[9600] or higher (the overlay sits in ui/dialog.jsx DialogContent, so add an overlayClassName prop or raise both); or (b) lower the wall below the dialog layer (e.g. z-40, as long as the app chrome stays covered). Also check that the read-step image scroll still works. Then retest: lock a doc, sign as a staff tester through the wall UI (Start signing -> blanks -> read -> adopt & sign), and confirm the wall disappears.",
+    "Mark locking documents in the wall's SignList (use documents[].locks_access).",
+    "Minor: Library row layout wraps Archive when the Locks access chip shows."
+  ],
+  "critical_code_review_comments": [
+    "SignWall z-[9500] vs Radix Dialog z-50: any modal launched from the wall (SignWizard in SignList and SignOne) is unusable. This is the root cause above.",
+    "SignWall in ResidentPortalPage has no onSignOut, so a locked resident has no way out of the wall (acceptable, but combined with the bug above they are fully stuck).",
+    "Backend mine(): rows where the library doc is archived are dropped unless signed; locked counts only active libs. Correct.",
+    "edit(): lock_access False is persisted as False (not unset). Fine."
+  ],
+  "updated_files": ["/app/backend/tests/test_docs_lock_iter338.py", "/app/backend/tests/lock_fixture_iter338.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "~70% (library toggle, wall display, profile step, doc fill-in view, auto-unlock and SA exemption pass; in-wall signing is blocked by the z-index bug)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810. Temp staff test.iter338.staff@theexchangealliance.org / 975310 and temp resident test-iter338-resident were created by lock_fixture_iter338.py make and removed by rm.",
+  "seed_data_creation": "Temp staff user, temp is_test resident, its portal token, auto-created doc_requests (15) and doc_profiles (2), and one signed staff request (signed via API). All deleted by 'python3 tests/lock_fixture_iter338.py rm'. The signed PDF object for that one request is left orphaned in object storage. Both locks were set back to false; doc_library lock_access:true count = 0. Real staff and residents were locked for about 1-2 minutes while testing.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python3 tests/lock_fixture_iter338.py make && python -m pytest tests/test_docs_lock_iter338.py -p no:xdist -o addopts='' ; python3 tests/lock_fixture_iter338.py rm. The fixture writes the resident token to /tmp/iter338_token (portal at /portal/resident?token=). Staff lib 5f521e6b-641c-47bc-a3c9-51b191dcfa03, resident lib 7ef88b99-4077-454a-a54a-1dc5bf662d9c. To retest the fix, lock the staff doc, log the tester in (localStorage nex_token), wait for sign-wall, then save the profile via sign-wall-profile-save. The wizard sign-wall-wizard auto-opens: check it is visible and clickable (sign-wall-wizard-next / -read-next / -name / -agree / -submit). Always unlock afterwards. Partner portal wall not UI-tested (no test partner exists).",
+  "rca of the issue": "Repro: lock any doc -> log in as a non-SA recipient -> complete the profile step on the wall. SignList's auto-open effect opens SignWizard (Radix Dialog, z-50, portaled to body). The wall, also portaled to body at z-9500 with a near-opaque background, covers it. Radix's modal sets body{pointer-events:none}, which the wall inherits, so the wall's buttons don't respond either. Mitigation: raise the dialog z-index above 9500 when it is used inside the wall (or globally for SignWizard)."
+}
