@@ -248,6 +248,30 @@ async def start(db, live: str, identifier: str, pin: str, mode: str, by: str) ->
     return run_id
 
 
+async def catch_up(db) -> None:
+    """Backup for the 2 AM cron: if the nightly copy hasn't started by 2:30 AM Eastern, start it (one try per night)."""
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+    from datetime import datetime as _dt, timezone as _tz  # noqa: PLC0415
+    while True:
+        await asyncio.sleep(600)
+        try:
+            if not await mirror_on(db) or not os.environ.get("LIVE_APP_URL"):
+                continue
+            et = _dt.now(ZoneInfo("America/New_York"))
+            if et.hour < 2 or (et.hour == 2 and et.minute < 30):
+                continue
+            since = et.replace(hour=2, minute=0, second=0, microsecond=0).astimezone(_tz.utc).isoformat()
+            if await db[RUNS].find_one({"started_at": {"$gte": since}, "by": {"$in": ["nightly", "nightly-catchup"]}}) or await db[RUNS].find_one({"status": "running"}):
+                continue
+            claim = await db[META].update_one({"key": f"catchup:{et.date()}"}, {"$setOnInsert": {"key": f"catchup:{et.date()}", "at": _now()}}, upsert=True)
+            if claim.upserted_id is None:
+                continue
+            log.warning("nightly mirror didn't arrive by 2:30 AM ET — starting it from the app")
+            await start(db, os.environ["LIVE_APP_URL"], os.environ["LIVE_SYNC_EMAIL"], os.environ["LIVE_SYNC_PIN"], "mirror", "nightly-catchup")
+        except Exception as e:  # noqa: BLE001
+            log.error("nightly mirror catch-up failed: %s", getattr(e, "detail", None) or e)
+
+
 class PullIn(BaseModel):
     live_url: str
     identifier: str

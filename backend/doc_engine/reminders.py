@@ -57,6 +57,9 @@ def build(db, send_email) -> APIRouter:
             return {"accepted": True, "duplicate": True}
 
         async def work():
+            from data_sync import mirror_on  # noqa: PLC0415
+            if await mirror_on(db):  # mirroring preview: live already emails these signers
+                return
             try:
                 log.info("doc reminders sent: %s", await send_due_reminders(db, send_email))
             except Exception as e:  # noqa: BLE001

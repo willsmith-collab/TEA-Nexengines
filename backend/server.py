@@ -3286,6 +3286,12 @@ from sms_panel import build as build_sms_panel  # noqa: E402
 api.include_router(build_sms_panel(db, get_current_user, sms_engine))  # /api/sms
 from data_sync import build as build_data_sync  # noqa: E402
 api.include_router(build_data_sync(db, require_super_admin))  # /api/admin/data-sync
+
+
+@app.on_event("startup")
+async def _mirror_catch_up():
+    from data_sync import catch_up  # noqa: PLC0415
+    asyncio.get_event_loop().create_task(catch_up(db))
 from platform_settings import build as build_platform_settings, seed as seed_platform_settings  # noqa: E402
 api.include_router(build_platform_settings(db, get_current_user))  # /api/platform-settings
 

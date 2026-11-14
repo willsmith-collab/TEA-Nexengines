@@ -436,6 +436,9 @@ def build(db, get_user, sms_engine) -> APIRouter:
             return {"accepted": True, "duplicate": True}
 
         async def work():
+            from data_sync import mirror_on  # noqa: PLC0415
+            if await mirror_on(db):  # a preview that copies live nightly: live sends these texts, so the preview stays quiet
+                return
             now = datetime.now(timezone.utc)
             async for rule in db[RULES].find({"enabled": True}, {"_id": 0}):
                 if TRIGGERS.get(rule["trigger"], {}).get("event"):

@@ -21,7 +21,7 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/weekly-dues"
     method: POST
   - name: live-mirror
-    description: "Nightly 2 AM Eastern: preview copies live data so it mirrors live (no-op unless turned on)"
+    description: "Nightly 2 AM Eastern: preview copies live data so it mirrors live (no-op unless turned on) "
     cron: "0 2 * * *"
     timezone: "America/New_York"
     # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
