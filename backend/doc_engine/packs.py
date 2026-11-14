@@ -231,6 +231,7 @@ class FieldBox(BaseModel):
 
 class FieldsIn(BaseModel):
     fields: list[FieldBox] = Field(max_length=120)
+    resign: bool = False
 
 
 class ProfileIn(BaseModel):
@@ -380,8 +381,15 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         fields = [{**f.model_dump(), "label": f.label.strip() or KEYS[f.key]} for f in body.fields]
         fields = [{**f, "order": i} for i, f in enumerate(sorted(fields, key=lambda f: (f["order"] if f["order"] is not None else 999, f["page"], f["y"], f["x"])))]
         await db[LIB].update_one({"id": lid}, {"$set": {"fields": fields, "ready": True, "draft": False, "fields_by": actor(user), "updated_at": now()}})
+        redo = 0
+        if body.resign:  # boxes were wrong: retire signed copies (kept on file as "replaced") so everyone signs the corrected one
+            async for x in db[REQ].find({"library_id": lid, "status": "signed"}, {"_id": 0}):
+                await db[REQ].update_one({"id": x["id"]}, {"$set": {"status": "replaced", "replaced_at": now(), "replaced_by": actor(user)}})
+                await db[REQ].insert_one({k: x[k] for k in ("library_id", "title", "kind", "person_type", "person_id", "person_name", "person_email")} | {
+                    "id": new_id(), "version": d["version"], "min_version": d.get("min_version", 1), "status": "pending", "sent_at": now(), "sent_by": actor(user), "reminders": []})
+                redo += 1
         sent = await ensure_doc(db, {**d, "ready": True, "draft": False})
-        return {"ok": True, "fields": fields, "sent": sent}
+        return {"ok": True, "fields": fields, "sent": sent + redo, "resent": redo}
 
     @r.post("/library/{lid}/detect")
     async def redetect(lid: str, user=Depends(get_user)):

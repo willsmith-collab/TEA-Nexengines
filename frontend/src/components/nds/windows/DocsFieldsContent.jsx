@@ -70,7 +70,8 @@ function Inspector({ f, keys, update, remove }) {
   );
 }
 
-const TOOLS = [["full_name", "Name"], ["date_signed", "Date"], ["signature", "Signature"], ["initials", "Initials"], ["fill", "Custom text"]];
+const TOOLS = [["full_name", "Name"], ["date_signed", "Date"], ["signature", "Signer's signature"], ["initials", "Initials"], ["fill", "Custom text"],
+  ["pmc_william", "PMC · Will Smith"], ["pmc_heather", "PMC · Heather Alexander"], ["pmc_andrew", "PMC · Andrew McDonald"]];
 const STEPS = ["Who signs", "Fields", "Order", "Save"];
 const byOrder = (fs) => [...fs].sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.page - b.page || a.y - b.y || a.x - b.x);
 
@@ -84,7 +85,7 @@ function Fields({ d, lid, fields, setFields, keys, keyLabel, redetect }) {
         {d.pages.map((_, n) => <Page key={n} n={n} lid={lid} fields={fields} setFields={setFields} sel={sel} setSel={setSel} keyLabel={keyLabel} tool={tool} />)}
       </div>
       <aside className="lg:w-72 shrink-0 space-y-4">
-        <div className="space-y-1.5"><div className="text-xs text-nex-muted">Pick a box type, then drag across the page to place it</div>
+        <div className="space-y-1.5"><div className="text-xs text-nex-muted">Pick a box type, then drag across the page to place it. Use a PMC box for each PMC line; those sign themselves.</div>
           <div className="flex flex-wrap gap-1.5" data-testid="tpl-tools">{TOOLS.map(([k, v]) => (
             <button key={k} type="button" onClick={() => setTool(k)} aria-pressed={tool === k} data-testid={`tpl-tool-${k}`}
               className={`px-2.5 py-1 text-xs rounded-sm border ${tool === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>{v}</button>))}</div></div>
@@ -101,7 +102,7 @@ function Fields({ d, lid, fields, setFields, keys, keyLabel, redetect }) {
   );
 }
 
-function Review({ d, who, fields, keyLabel }) {
+function Review({ d, who, fields, keyLabel, resign, setResign }) {
   const signs = fields.some((f) => f.key === "signature" || f.key === "initials");
   const typed = fields.filter((f) => f.key === "fill").length;
   return (
@@ -110,6 +111,8 @@ function Review({ d, who, fields, keyLabel }) {
       <div><span className="text-nex-muted">Sent: </span>{who.groups.length && who.required ? "automatically to everyone in those groups, and to anyone new" : who.groups.length ? "only when you send it to someone" : "to the people picked"}</div>
       <div><span className="text-nex-muted">Boxes: </span>{fields.length} ({typed} they type) · in order: {fields.map((f) => (f.key === "fill" ? f.label || "Custom text" : keyLabel(f.key))).join(" → ") || "none"}</div>
       {d.kind === "sign" && !signs && <p className="text-xs text-amber-300" data-testid="tpl-review-nosig">No Signature or Initials box. Their signature will only go on the certificate page.</p>}
+      {!d.draft && <label className="flex items-start gap-2 text-sm text-nex-silver"><input type="checkbox" checked={resign} onChange={(e) => setResign(e.target.checked)} data-testid="tpl-review-resign" className="mt-1 accent-amber-400" />
+        <span>Ask everyone who already signed to sign again with these boxes<span className="block text-xs text-nex-muted">Use this when a box was wrong. Their old copy is kept on file as replaced.</span></span></label>}
       <p className="text-xs text-nex-muted">When you save, this becomes a template. Anyone it's assigned to is walked through these boxes in this order, then signs.</p>
     </div>
   );
@@ -123,6 +126,7 @@ export default function DocsFieldsContent({ win }) {
   const [fields, setFields] = useState([]);
   const [who, setWho] = useState({ groups: [], picks: [], required: true });
   const [step, setStep] = useState(0);
+  const [resign, setResign] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const load = () => Promise.all([docsApi.get(`/library/${lid}/layout`), docsApi.get("/keys")]).then(([a, b]) => {
@@ -138,8 +142,9 @@ export default function DocsFieldsContent({ win }) {
     setBusy(true);
     try {
       await docsApi.patch(`/library/${lid}`, { audience: who.groups[0] || "people", also_audiences: who.groups.slice(1), required: who.groups.length ? who.required : true, extra_people: who.picks.map(({ type, id }) => ({ type, id })) });
-      const r = await docsApi.put(`/library/${lid}/fields`, { fields: fields.map(({ auto, ...f }, i) => ({ ...f, order: i })) });
-      toast.success(r.sent ? `Template saved and live. Sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}.` : "Template saved. It's live.");
+      const r = await docsApi.put(`/library/${lid}/fields`, { fields: fields.map(({ auto, ...f }, i) => ({ ...f, order: i })), resign });
+      setResign(false);
+      toast.success(r.resent ? `Template saved. ${r.resent} ${r.resent === 1 ? "person" : "people"} asked to sign again.` : r.sent ? `Template saved and live. Sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}.` : "Template saved. It's live.");
       setD({ ...d, ready: true, draft: false, fields: r.fields }); window.dispatchEvent(new CustomEvent("docs:changed"));
     } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
   };
@@ -157,7 +162,7 @@ export default function DocsFieldsContent({ win }) {
       {step === 0 && <TemplateWho who={who} setWho={setWho} />}
       {step === 1 && <Fields d={d} lid={lid} fields={fields} setFields={setFields} keys={keys} keyLabel={keyLabel} redetect={redetect} />}
       {step === 2 && <TemplateOrder fields={fields} setFields={setFields} keyLabel={keyLabel} />}
-      {step === 3 && <Review d={d} who={who} fields={fields} keyLabel={keyLabel} />}
+      {step === 3 && <Review d={d} who={who} fields={fields} keyLabel={keyLabel} resign={resign} setResign={setResign} />}
       <div className="flex gap-2 pt-3 border-t border-white/10">
         {step > 0 && <button type="button" disabled={busy} onClick={() => setStep(step - 1)} data-testid="tpl-back" className={btnGold}>Back</button>}
         {step < 3 ? <button type="button" disabled={busy || !whoOk} onClick={() => setStep(step + 1)} data-testid="tpl-next" className={`${btnGold} inline-flex items-center gap-1`}>{busy && <Loader2 className="h-3 w-3 animate-spin" />} Next</button>
