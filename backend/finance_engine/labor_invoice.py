@@ -201,7 +201,7 @@ def build(db, get_user) -> APIRouter:
         if len(res) != len(rids):
             raise HTTPException(status_code=422, detail="One or more residents were not found")
         wk = pay_friday(body.period_end, False)  # 2 invoices in one week only from 2 different employers (2nd job)
-        same = [i["id"] async for i in db[C["invoices"]].find({"vendor_id": v["id"], "pay_date": wk, "kind": "resident_labor", "status": {"$ne": "voided"}, "voided": {"$ne": True}}, {"_id": 0, "id": 1})]
+        same = [i["id"] async for i in db[C["invoices"]].find({"vendor_id": v["id"], "pay_date": wk, "kind": "resident_labor", "status": {"$ne": "voided"}, "voided": {"$ne": True}, "archived": {"$ne": True}}, {"_id": 0, "id": 1})]
         if same:
             dup = await db[C["invoice_lines"]].find_one({"invoice_id": {"$in": same}, "resident_id": {"$in": rids}}, {"_id": 0, "resident_id": 1})
             if dup:

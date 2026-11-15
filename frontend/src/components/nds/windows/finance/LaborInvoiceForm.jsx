@@ -39,7 +39,7 @@ export default function LaborInvoiceForm({ onDone, onCancel, prefill }) {
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    finApi.get("/vendors", { active: true, type: "labor" }).then((d) => setVendors(d.vendors)).catch(() => {});
+    finApi.get("/vendors", prefill?.resident ? { active: true, limit: 1000 } : { active: true, type: "labor" }).then((d) => { setVendors(d.vendors); if (prefill?.vendor_id && !d.vendors.some((v) => v.id === prefill.vendor_id)) pickVendor(""); }).catch(() => {});
     finApi.get("/residents", { status: "all" }).then((d) => setAll(byStatus(d.residents))).catch(() => {});
     if (prefill?.resident) pickVendor(prefill.vendor_id || "");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

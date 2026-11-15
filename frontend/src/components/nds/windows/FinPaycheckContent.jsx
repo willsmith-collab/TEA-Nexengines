@@ -83,8 +83,8 @@ export default function FinPaycheckContent({ win }) {
             residents={all.filter((r) => matchFilters(r, filters))} onOpen={setSelected} onRefresh={load} dateOf={(r) => state.data.latest[r.id]?.pay_period_end}
             nameExtra={(r) => <div className="flex items-center gap-2">
               <EmployerPick resident={r} vendors={vendors} needed={needEmp[r.id]} onSaved={onEmployer} onVendorAdded={(v) => setVendors((l) => [...l, v].sort((a, b) => a.name.localeCompare(b.name)))} />
-              <button type="button" onClick={() => invoiceFor(r)} data-testid={`fin-paycheck-invoice-${r.id}`} title="Create an employer invoice for this week"
-                className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-sky-400/50 text-sky-200 hover:bg-sky-500/10"><FileText className="h-3.5 w-3.5" /><span className="hidden sm:inline">Invoice</span></button></div>}
+              <button type="button" onClick={() => invoiceFor(r)} data-testid={`fin-paycheck-invoice-${r.id}`} title="Create an employer invoice for this week" aria-label="Employer invoice"
+                className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-sky-400/50 text-sky-200 hover:bg-sky-500/10"><FileText className="h-3.5 w-3.5" /><span className="hidden 2xl:inline">Invoice</span></button></div>}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
               <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />

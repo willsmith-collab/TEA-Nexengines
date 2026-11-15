@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the Paycheck Intake employer 'Invoice' button and the 2nd-job rule end to end (backend pytest 9/9, UI via Playwright as QA SA). I used a temporary active resident TEST_EmpInv QA (id test-empinv-0001, main employer HILTON GROUNDS). Results: the Invoice button is on every roster row. It opens the window 'Employer invoice · TEST_EmpInv QA · paid 2026-11-20', prefilled with employer = HILTON GROUNDS, period 2026-11-08→2026-11-14, invoice date 2026-11-14, one line (labor-row) with the employer's rates 12.5/13.5, and no add-resident select. Switching to Core Linen shows the '2nd job' tag and the note 'Their main employer stays HILTON GROUNDS'. The bill rate reprefills to 14. Submitting gave the toast 'Invoice #B52BA7F8 created · $112.00', the window closed and the roster refreshed with the week invoice chip. The roster employer stayed HILTON GROUNDS and the DB line has second_job=true. Submitting the same employer again in the same week shows the 409 toast with the '2nd job' message and the window stays open. A resident with no main employer starts with an empty employer and never shows a 2nd job tag. Regression: the Invoices tab 'Resident labor invoice' still has the Vendor label and the add-resident select and works as before. API: the same employer in the same pay week returns 409 (also when the period is shifted but pays the same Friday). A different employer returns 201 with second_job=true. The same employer the next week returns 201. After a void the same employer can be invoiced again. No main employer means second_job=false. Cleanup: all 6 invoices I created are voided, every LIFE LLC margin txn is reversed by a correction, and the temp resident and its expected-paycheck rows were deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/labor-invoices", "issue": "The duplicate check skips voided invoices but not archived ones (it filters status!=voided and voided!=True only). An archived invoice for the same employer/week still blocks a new one. Confirm this is intended."},
+      {"endpoint": "POST /api/fin/labor-invoices", "issue": "The duplicate check is read-then-insert with no unique guard, so two fast double-submits could both pass. Low risk because the button disables while busy."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LaborInvoiceForm (from Paycheck Intake Invoice button)", "issue": "If the resident's main employer is not an active vendor of type 'labor', the Employer select shows 'Select vendor…' while the form state still holds that employer's id. The line row shows (because vendor_id is set) and the rates are blank. If the user types rates and submits, the invoice is silently billed to that employer even though the dropdown looks empty. Repro: Christopher Scott Hyder (main employer JW Masonry, fin_vendors.type='vendor'): Invoice opens with labor-vendor value '' and labor-row present. Fix: add the main employer as an option when it is missing from the list (or load all active vendors), or clear vendor_id when it is not in the options.", "selector": "[data-testid=labor-vendor]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paycheck Intake roster (default 860px window)", "issues": ["Right-side row controls overlap: 'Open resident', the Employed checkbox and label, the last paycheck date, the week invoice chip (e.g. 'B52BA7F8 …') and the 'Log paycheck' button draw on top of each other and become unreadable. The new Invoice button next to the employer select takes ~75px more and makes this worse. Consider a wider default window, wrapping the right cluster, or icon-only buttons below lg."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_employer_invoice_2nd_job.py", "/app/test_reports/pytest/emp_inv.xml"],
+  "action_items": [
+    "LaborInvoiceForm: handle a prefilled main employer that is not in the active labor-vendor list (show it as an option or clear vendor_id) so the dropdown never looks empty while a hidden vendor is used",
+    "Fix the overlapping controls on the Paycheck Intake row right side at the default 860px window width",
+    "Optional: decide whether archived invoices should count toward the same employer/week duplicate rule"
+  ],
+  "critical_code_review_comments": [
+    "LaborInvoiceForm: a controlled select whose value is not among the options is the root cause of the JW Masonry bug: vendors are fetched with type=labor, but roster employers can be any vendor type.",
+    "LaborInvoiceForm: when the employer is cleared, the resident row disappears from view because the rows list renders only when vendor_id is set. This is OK, but the empty state message 'Select a resident above' makes no sense in prefill mode.",
+    "labor_invoice.create: second_job is computed per line from fin_employer_id and is correct. The 409 message is clear.",
+    "FinPaycheckContent.invoiceFor: the period is computed from wk.start (Saturday) with toISOString on a T12:00 local date. It was correct in testing (Sun 11-08 → Sat 11-14, paid Fri 11-20)."
+  ],
+  "updated_files": ["/app/backend/tests/test_employer_invoice_2nd_job.py"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "90% (all requested flows pass; 1 medium edge-case bug + 1 layout issue)"},
+  "seed_data_creation": "Temporary resident test-empinv-0001 (TEST_EmpInv QA) was inserted and then deleted. Voided TEST invoices kept as audit trail: 04ECA938, 707CB86D, 8E86AED5, 8AA4484C, DE983C5A, B52BA7F8 (all voided with reason 'TEST cleanup'/'TEST void'). Their LIFE LLC margin txns are reversed by corrections.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_employer_invoice_2nd_job.py -v -n 0. The module fixture upserts the temp resident test-empinv-0001 with main employer HILTON GROUNDS (04a53adc…), voids every invoice it creates, then deletes the resident and its fin_expected_paychecks. Each run leaves about 6 voided invoices. UI: sign in through fetch /api/auth/sign-in, set localStorage nex_token, go to /admin, press Escape, click nds-cap-pop-cap_fin_res_actions, then the 'Pop' button on the Paycheck Intake card. Invoices tab: nds-cap-pop-cap_fin_05 → fin-inv-new-labor. Roster week is Sat 2026-11-14 → Fri 2026-11-20. JW Masonry (main employer of Christopher Scott Hyder) is type 'vendor', not 'labor': use it to retest the select bug and do NOT submit for that real resident."
+}
