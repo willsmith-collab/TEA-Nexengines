@@ -197,9 +197,15 @@ def build(db, get_user) -> APIRouter:
         rids = [x.resident_id for x in rows]
         if len(set(rids)) != len(rids):
             raise HTTPException(status_code=422, detail="Each resident can only appear once")
-        res = {x["id"]: x async for x in db[RESIDENTS].find({"id": {"$in": rids}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
+        res = {x["id"]: x async for x in db[RESIDENTS].find({"id": {"$in": rids}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "fin_employer_id": 1})}
         if len(res) != len(rids):
             raise HTTPException(status_code=422, detail="One or more residents were not found")
+        wk = pay_friday(body.period_end, False)  # 2 invoices in one week only from 2 different employers (2nd job)
+        same = [i["id"] async for i in db[C["invoices"]].find({"vendor_id": v["id"], "pay_date": wk, "kind": "resident_labor", "status": {"$ne": "voided"}, "voided": {"$ne": True}}, {"_id": 0, "id": 1})]
+        if same:
+            dup = await db[C["invoice_lines"]].find_one({"invoice_id": {"$in": same}, "resident_id": {"$in": rids}}, {"_id": 0, "resident_id": 1})
+            if dup:
+                raise HTTPException(status_code=409, detail=f"{_name(res[dup['resident_id']])} already has a {v['name']} invoice for the week paid {wk}. A second invoice that week must be from a different employer (2nd job).")
         ts, iid = now(), new_id()
         num = new_id().replace("-", "")[:8].upper()
         lines = []
@@ -212,7 +218,8 @@ def build(db, get_user) -> APIRouter:
             lines.append({"id": new_id(), "invoice_id": iid, "resident_id": x.resident_id, "resident_name": nm, "description": desc,
                           "quantity": 1, "unit_amount": bill, "line_total": bill, "bucket": "payroll", "bill_rate": rate,
                           "reg_hours": x.reg_hours, "ot_hours": x.ot_hours, "line_bill": bill,
-                          "pay_rate": pay_rate, "line_pay": pay, "exact_pay": x.exact_pay is not None, "agency_overhead": round(bill - pay, 2), "engine_recommendation": ENGINE, "created_at": ts})
+                          "pay_rate": pay_rate, "line_pay": pay, "exact_pay": x.exact_pay is not None, "agency_overhead": round(bill - pay, 2), "engine_recommendation": ENGINE, "created_at": ts,
+                          "second_job": bool(res[x.resident_id].get("fin_employer_id")) and res[x.resident_id]["fin_employer_id"] != v["id"]})
         total = round(sum(ln["line_bill"] for ln in lines), 2)
         total_pay = round(sum(ln["line_pay"] for ln in lines), 2)
         inv = {"id": iid, "vendor_id": v["id"], "flow": "receivable", "kind": "resident_labor", "cycle": idt.strftime("%B %Y"),

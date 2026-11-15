@@ -29,8 +29,9 @@ function LaborLine({ r, onChange, onRemove }) {
   );
 }
 
-export default function LaborInvoiceForm({ onDone, onCancel }) {
-  const [start, end] = lastWeek();
+export default function LaborInvoiceForm({ onDone, onCancel, prefill }) {
+  const [start, end] = prefill?.period_end ? [prefill.period_start, prefill.period_end] : lastWeek();
+  const main = prefill?.mainEmployerId || "";
   const [vendors, setVendors] = useState([]);
   const [all, setAll] = useState([]);
   const [f, setF] = useState({ vendor_id: "", period_start: start, period_end: end, invoice_date: end });
@@ -40,13 +41,20 @@ export default function LaborInvoiceForm({ onDone, onCancel }) {
   useEffect(() => {
     finApi.get("/vendors", { active: true, type: "labor" }).then((d) => setVendors(d.vendors)).catch(() => {});
     finApi.get("/residents", { status: "all" }).then((d) => setAll(byStatus(d.residents))).catch(() => {});
-  }, []);
+    if (prefill?.resident) pickVendor(prefill.vendor_id || "");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pickVendor = async (vid) => {
     setF((x) => ({ ...x, vendor_id: vid }));
-    if (!vid) return;
-    try { const d = await finApi.get("/labor-invoices/prefill", { vendor_id: vid }); setDef({ pay: d.pay_rate ? String(d.pay_rate) : "", bill: d.bill_rate ? String(d.bill_rate) : "" }); }
-    catch (e) { toast.error(finErr(e)); }
+    const r = prefill?.resident;
+    if (!vid) { if (r) setRows([{ id: r.id, name: r.name, reg: "", ot: "", pay: "", bill: "" }]); return; }
+    try {
+      const d = await finApi.get("/labor-invoices/prefill", { vendor_id: vid });
+      const rates = { pay: d.pay_rate ? String(d.pay_rate) : "", bill: d.bill_rate ? String(d.bill_rate) : "" };
+      setDef(rates);
+      if (r) setRows((x) => [{ id: r.id, name: r.name, reg: x[0]?.reg || "", ot: x[0]?.ot || "", exact: x[0]?.exact, ...rates }]);
+    } catch (e) { toast.error(finErr(e)); }
   };
+  const second = !!(main && f.vendor_id && f.vendor_id !== main);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const addRes = (id) => { const r = all.find((x) => x.id === id); if (r) setRows((x) => [...x, { id, name: `${r.first_name} ${r.last_name}${isArchived(r) ? " (Archived)" : ""}`, reg: "", ot: "", pay: def.pay, bill: def.bill }]); };
   const bill = rows.reduce((s, r) => s + amt(r, r.bill), 0);
@@ -65,17 +73,18 @@ export default function LaborInvoiceForm({ onDone, onCancel }) {
     <form onSubmit={submit} data-testid="labor-inv-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
       <div className="font-serif text-nex-silver">Resident Labor Invoice</div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        {L("Vendor", <select required value={f.vendor_id} onChange={(e) => pickVendor(e.target.value)} data-testid="labor-vendor" className={`${field} w-full`}>
+        {L(<>{prefill?.resident ? "Employer" : "Vendor"}{second && <span className="ml-2 px-1.5 py-0.5 border border-amber-400/60 text-amber-200 rounded-sm" data-testid="labor-second-job">2nd job</span>}</>, <select required value={f.vendor_id} onChange={(e) => pickVendor(e.target.value)} data-testid="labor-vendor" className={`${field} w-full`}>
           <option value="">Select vendor…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>)}
         {L("Pay period start", <input type="date" required value={f.period_start} onChange={set("period_start")} data-testid="labor-start" className={`${field} w-full`} />)}
         {L("Pay period end", <input type="date" required value={f.period_end} onChange={set("period_end")} data-testid="labor-end" className={`${field} w-full`} />)}
         {L("Invoice date", <input type="date" required value={f.invoice_date} onChange={set("invoice_date")} data-testid="labor-date" className={`${field} w-full`} />)}
       </div>
+      {second && <p className="text-[11px] text-amber-200" data-testid="labor-second-job-note">2nd job: this invoice is from a different employer. Their main employer stays {prefill.mainEmployerName || "the same"}.</p>}
       {f.vendor_id && <>
-        <select value="" onChange={(e) => addRes(e.target.value)} data-testid="labor-add-resident" className={`${field} w-full`}>
+        {!prefill?.resident && <select value="" onChange={(e) => addRes(e.target.value)} data-testid="labor-add-resident" className={`${field} w-full`}>
           <option value="">+ Select a resident to add a line…</option>
           {[["Current residents", false], ["Archived residents", true]].map(([label, arch]) => (
-            <optgroup key={label} label={label}>{all.filter((r) => isArchived(r) === arch && !rows.some((x) => x.id === r.id)).map((r) => <option key={r.id} value={r.id}>{r.first_name} {r.last_name}{arch ? " (Archived)" : ""}</option>)}</optgroup>))}</select>
+            <optgroup key={label} label={label}>{all.filter((r) => isArchived(r) === arch && !rows.some((x) => x.id === r.id)).map((r) => <option key={r.id} value={r.id}>{r.first_name} {r.last_name}{arch ? " (Archived)" : ""}</option>)}</optgroup>))}</select>}
         <ul className="divide-y divide-white/5" data-testid="labor-rows">
           {rows.map((r) => <LaborLine key={r.id} r={r} onChange={(x) => setRows((y) => y.map((z) => (z.id === r.id ? x : z)))} onRemove={() => setRows((y) => y.filter((z) => z.id !== r.id))} />)}
           {!rows.length && <li className="py-2 text-xs text-nex-muted" data-testid="labor-empty">No lines yet. Select a resident above.</li>}

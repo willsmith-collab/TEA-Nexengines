@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect } from "react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
-import { History, Plus, Wallet } from "lucide-react";
+import { FileText, History, Plus, Wallet } from "lucide-react";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import LegacyMissing from "@/components/nds/windows/finance/LegacyMissing";
 import LegacyPaycheckSweep from "@/components/nds/windows/finance/LegacyPaycheckSweep";
@@ -60,6 +60,12 @@ export default function FinPaycheckContent({ win }) {
   const onEmployer = (id, d) => { setEmpOf((m) => ({ ...m, [id]: d.employer })); setEmpOverride((m) => ({ ...m, [id]: d.employed })); setNeedEmp((m) => ({ ...m, [id]: false })); };
   const askEmployer = (id) => setNeedEmp((m) => ({ ...m, [id]: true }));
   const wk = state.data?.week || {};
+  const shift = (d, n) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  const invoiceFor = (r) => {  // work week Sun→Sat that is paid on this roster week's Friday
+    const end = wk.start;
+    openWindow("fin_labor_invoice", { title: `Employer invoice · ${r.first_name} ${r.last_name} · paid ${wk.end}`, prefill: { vendor_id: r.employer?.id || "", mainEmployerId: r.employer?.id || "", mainEmployerName: r.employer?.name || "",
+      period_start: shift(end, -6), period_end: end, invoice_date: end, resident: { id: r.id, name: `${r.first_name} ${r.last_name}` } } });
+  };
   return (
     <div data-testid="fin-paycheck-content" className="flex flex-col h-full">
       {state.loading && !state.data ? <Loading testid="fin-paycheck-loading" label="Loading paychecks…" />
@@ -75,7 +81,10 @@ export default function FinPaycheckContent({ win }) {
           <PaycheckFilters value={filters} onChange={setFilters} residents={all} week={state.data.week} onWeek={setWeekStart} busy={state.loading} />
           <FinRoster prefix="fin-paycheck" icon={Wallet} view={view} setView={setView} counts={state.data.counts}
             residents={all.filter((r) => matchFilters(r, filters))} onOpen={setSelected} onRefresh={load} dateOf={(r) => state.data.latest[r.id]?.pay_period_end}
-            nameExtra={(r) => <EmployerPick resident={r} vendors={vendors} needed={needEmp[r.id]} onSaved={onEmployer} onVendorAdded={(v) => setVendors((l) => [...l, v].sort((a, b) => a.name.localeCompare(b.name)))} />}
+            nameExtra={(r) => <div className="flex items-center gap-2">
+              <EmployerPick resident={r} vendors={vendors} needed={needEmp[r.id]} onSaved={onEmployer} onVendorAdded={(v) => setVendors((l) => [...l, v].sort((a, b) => a.name.localeCompare(b.name)))} />
+              <button type="button" onClick={() => invoiceFor(r)} data-testid={`fin-paycheck-invoice-${r.id}`} title="Create an employer invoice for this week"
+                className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-sky-400/50 text-sky-200 hover:bg-sky-500/10"><FileText className="h-3.5 w-3.5" /><span className="hidden sm:inline">Invoice</span></button></div>}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
               <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />
