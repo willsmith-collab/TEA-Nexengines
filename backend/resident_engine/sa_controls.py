@@ -134,7 +134,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/staff")
     async def staff(user=Depends(get_user)):
         require_sa(user, "manage staff access")
-        rows = await db.users.find({"role": {"$in": ["staff", "partner", "super_admin"]}},
+        rows = await db.users.find({"role": {"$in": ["staff", "partner", "super_admin"]}, "status": {"$ne": "disabled"}},
                                    {"_id": 0, "id": 1, "name": 1, "email": 1, "role": 1, "staff_permissions": 1,
                                     "mobile_phone_number": 1}).sort("name", 1).to_list(2000)
         return {"staff": [{**u, "staff_permissions": sorted(STAFF_PERMS) if u["role"] == "super_admin"

@@ -52,7 +52,7 @@ def build(db, get_user, owner_email: str) -> APIRouter:
                     "partner_type": x.get("type"), "archived": x.get("status") == "inactive", "status": x.get("status") or "active", "created_at": x.get("created_at")}
         return {"kind": kind, "id": x["id"], "name": x.get("name") or "Contract Vendor", "email": x.get("email"),
                 "phone": decrypt(x["mobile_phone_enc"]) if x.get("mobile_phone_enc") else "", "subtitle": x.get("company") or "Contract Vendor",
-                "archived": x.get("status") != "active", "status": x.get("status") or "active", "created_at": x.get("created_at")}
+                "archived": x.get("status") == "inactive", "status": x.get("status") or "active", "created_at": x.get("created_at")}
 
     async def source(kind: str, flt: dict) -> list:
         if kind == "staff":
@@ -99,7 +99,11 @@ def build(db, get_user, owner_email: str) -> APIRouter:
 
     @r.get("/{kind}/{pid}/documents")
     async def documents(kind: str, pid: str, _=Depends(pmc)):
-        await one(kind, pid)
+        if kind == "resident":
+            if not await db.re_residents.find_one({"id": pid}, {"_id": 1}):
+                raise HTTPException(status_code=404, detail="Resident not found")
+        else:
+            await one(kind, pid)
         rows = await db.doc_requests.find({"person_type": kind, "person_id": pid}, {"_id": 0, "reminders": 0, "signed_path": 0}).sort("sent_at", -1).to_list(500)
         lib = [d async for d in db.doc_library.find({"status": "active", "draft": {"$ne": True}, "$or": [{"audience": kind}, {"also_audiences": kind}]},
                                                      {"_id": 0, "id": 1, "title": 1, "kind": 1})]

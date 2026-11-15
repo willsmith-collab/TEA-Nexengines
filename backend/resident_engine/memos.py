@@ -251,7 +251,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
     @r.get("/portal/memo-staff")
     async def portal_staff(token: str):
         await resident_for_token(db, token)
-        rows = await db.users.find({"role": {"$in": ["staff", "super_admin", "admin"]}, "email": {"$nin": list(TEST_EMAILS)}, "disabled": {"$ne": True}},
+        rows = await db.users.find({"role": {"$in": ["staff", "super_admin", "admin"]}, "email": {"$nin": list(TEST_EMAILS)}, "disabled": {"$ne": True}, "status": {"$ne": "disabled"}},
                                    {"_id": 0, "id": 1, "name": 1, "title": 1}).sort("name", 1).to_list(200)
         return {"staff": rows}
 
