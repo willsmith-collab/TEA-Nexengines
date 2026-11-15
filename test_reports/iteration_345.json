@@ -1,0 +1,38 @@
+{
+  "summary": "Accounts page (/admin/users) Documents + Archive/Restore tested end to end as QA SA using only TEST_ records (TEST staff created through 'Add member' in the UI; TEST partner/vendor/resident inserted via fixture), all removed afterwards. Backend pytest 9/9 pass. UI: every row in Staff (11), Partners (14), Residents (46), Vendors has acct-docs-{id}; Documents modal shows Waiting to sign / Signed groups, View (opens new tab with blob PDF), Download (file 'Title - Name (signed).pdf'), Remind (toast 'Reminder sent'), Send select (worked for a TEST resident: toast 'Sent. It's in their To sign list.'). Archive: not shown on the 3 super_admin rows (incl. self), 8/11 staff rows have it; confirm disabled until a reason is given; residents get the 6-option reason dropdown. Row disappears after archive, Show archived (N) toggle shows it with status disabled/inactive/archived + Restore, Restore brings it back, for all 4 tabs. Hiding: archived staff gone from /api/docs/people, /api/sch/meta staff, /api/re/sa/staff, /api/re/portal/memo-staff; archived partner/vendor gone from /api/docs/people (partner also from sch meta partners); archived resident gone from docs people. POST /api/people/staff/{SA}/archive -> 403 for all 3 SAs; empty reason 422; double archive 409; vendor status pending/invited -> archived=false and stays in the active roster. 2 functional gaps found (below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/residents/{rid}/archive (used by the Accounts Archive button for residents)", "issue": "The waiting documents are NOT cancelled. The doc_requests row stayed 'pending' after archive, but the Accounts archive modal tells the user 'documents still waiting for them are cancelled'. Staff/partner/vendor archive (people_engine.set_archived) does void them. So the modal text is wrong for residents, and archived residents keep open doc requests."},
+      {"endpoint": "POST /api/re/portal/memos", "issue": "An archived (status disabled) staff member is hidden from GET /re/portal/memo-staff, but a resident can still send them a memo by id. Reproduced: 201 returned. The `to` lookup in resident_engine/memos.py (around line 262) only checks disabled != True. Add status != 'disabled'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentsTab header", "issue": "It reads '45 residents · 89 with an active portal link'. The portal-link count includes archived residents, so it is larger than the resident count.", "selector": "[data-testid=console-residents-tab] p", "priority": "LOW"},
+      {"component": "ResidentsTab archived row", "issue": "'Make leader' (ResidentLeaderControls) still shows on archived resident rows.", "selector": "[data-testid^=resident-row-]", "priority": "LOW"},
+      {"component": "PartnersTab / StaffTab / ContractVendorsTab archived view", "issue": "When Show archived is on and nothing is archived, Partners shows 'No partner accounts yet' (misleading), and Staff/Vendors show an empty table with no message.", "selector": "partners-show-archived, staff-show-archived, cv-show-archived", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Accounts > Staff & admins (1920px)", "issues": ["The actions column (Set login & PIN, Preview, Move to, Documents, Archive, Edit) makes the table wider than max-w-6xl. The table scrolls sideways and the Name/email column is cut off when the Archive/Restore button is in view. Consider an overflow menu for the row actions."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_accounts_docs_archive.py", "/app/backend/tests/ui_accounts_fixture.py", "/app/test_reports/pytest/pytest_accounts_docs_archive.xml"],
+  "action_items": [
+    "Resident archive from Accounts: void the pending doc_requests (person_type resident), the same way people_engine.set_archived does. Or change the modal copy for residents.",
+    "memos.py portal_new_memo: reject staff with status 'disabled'.",
+    "Optional: exclude archived residents from the 'active portal link' count, hide Make leader on archived rows, add proper empty-state text for the archived views."
+  ],
+  "critical_code_review_comments": [
+    "doc_engine/packs.people('contract_vendor') only counts status=='active' vendors. Vendors with status pending/invited are not archived (correct), but they are still left out of /docs/people and auto-send. Confirm this is intended.",
+    "AccountActions ArchiveButton sends {reason} on restore for non-residents. That is harmless.",
+    "The memo-staff list excludes TEST_EMAILS. A TEST_ staff email not on that list does appear, which is fine for testing."
+  ],
+  "updated_files": ["/app/backend/tests/test_accounts_docs_archive.py", "/app/backend/tests/ui_accounts_fixture.py"],
+  "success_rate": {"backend": "100% (9/9 pytest) + 2 minor gaps from manual checks", "frontend": "100% of requested flows pass; 3 low-priority UI nits"},
+  "seed_data_creation": "None left behind. Temp TEST_Acct* and TEST_UiAcct* staff/partner/vendor/resident, their doc_requests/people_log, and 1 re_memos row (id 1f3ead93…) were all deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_accounts_docs_archive.py -v -n 0. It is self-contained: it creates a TEST staff via POST /api/console/users, upserts the TEST partner/vendor/resident, and cleans up. UI: python3 tests/ui_accounts_fixture.py make|rm|show (rm also deletes the UI-created staff test.uiacct.staff@theexchangealliance.org). Sign in with fetch /api/auth/sign-in {identifier, pin}, set localStorage nex_token, open /admin/users, tabs console-tab-{staff,partners,residents,vendors}. Heather Alexander (27026dd8…) has signed staff docs and Kevin Lamar Harris (045eda4c…) has signed resident docs, so both work for the View/Download checks (read-only)."
+}

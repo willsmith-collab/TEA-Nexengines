@@ -44,7 +44,7 @@ export const ContractVendorsTab = () => {
                   <Btn tone="muted" data-testid={`cv-edit-${v.id}`} onClick={() => setEdit(v)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}
-            {rows && !rows.length && <tr><td colSpan={7} className="p-4 text-white/40" data-testid="cv-empty">No Contract Vendors yet.</td></tr>}
+            {rows && !rows.filter((v) => gone(v) === arch).length && <tr><td colSpan={7} className="p-4 text-white/40" data-testid="cv-empty">{arch ? "No archived vendors." : "No Contract Vendors yet."}</td></tr>}
           </tbody>
         </table>
       </div>

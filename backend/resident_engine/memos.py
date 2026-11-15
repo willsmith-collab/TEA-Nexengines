@@ -258,7 +258,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
     @r.post("/portal/memos", status_code=201)
     async def portal_new_memo(body: ResidentMemoIn, token: str):
         res = await resident_for_token(db, token)
-        to = await db.users.find_one({"id": body.staff_id, "email": {"$nin": list(TEST_EMAILS)}, "role": {"$in": ["staff", "super_admin", "admin"]}, "disabled": {"$ne": True}}, {"_id": 0, "id": 1, "name": 1})
+        to = await db.users.find_one({"id": body.staff_id, "email": {"$nin": list(TEST_EMAILS)}, "role": {"$in": ["staff", "super_admin", "admin"]}, "disabled": {"$ne": True}, "status": {"$ne": "disabled"}}, {"_id": 0, "id": 1, "name": 1})
         if not to:
             raise HTTPException(status_code=404, detail="Pick a staff member")
         first = _reply_from_portal(res, body.body)

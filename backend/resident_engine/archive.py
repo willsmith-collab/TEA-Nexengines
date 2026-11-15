@@ -1,6 +1,6 @@
 """Resident archive (simplified from the old site): archive hides a resident everywhere, frees their bed, cancels upcoming
 appointments, closes open homework and turns off portal sign-in (portal + PIN login require status "active").
-Money, notes, conduct, documents and history are never touched. Unarchive only flips status back to active."""
+Money, notes, conduct, signed documents and history are never touched; waiting documents are cancelled. Unarchive only flips status back to active."""
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -58,7 +58,9 @@ async def cascade(db, rid: str, user: dict, reason: str) -> dict:
     hw = await db[C["homework_tasks"]].update_many(
         {"resident_id": rid, "status": {"$in": ["assigned", "pending_resident_response", "overdue"]}},
         {"$set": {"status": "closed", "closed_at": ts, "closed_by": who, "auto_closed_on_archive": True, "closed_reason": note}})
-    return {"beds_released": rooms.modified_count, "appointments_cancelled": solo.modified_count,
+    docs = await db.doc_requests.update_many({"person_type": "resident", "person_id": rid, "status": "pending"},
+                                             {"$set": {"status": "voided", "voided_at": ts, "void_reason": "Resident archived"}})
+    return {"documents_cancelled": docs.modified_count, "beds_released": rooms.modified_count, "appointments_cancelled": solo.modified_count,
             "group_sessions_left": group.modified_count, "homework_closed": hw.modified_count}
 
 

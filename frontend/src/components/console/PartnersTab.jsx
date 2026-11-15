@@ -39,7 +39,7 @@ export const PartnersTab = ({ meta }) => {
                 <td className="p-3 text-right"><div className="flex flex-wrap justify-end gap-y-1 max-w-[520px] ml-auto"><LoginPinButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} login={p.email} source="console_users_partner" className="mr-2" /><PreviewAsButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} className="mr-2" /><LoginAsButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} className="mr-2" /><PartnerCardsButton partner={p} onDone={load} /><MovePersonButton kind="partner" id={p.id} onDone={load} className="mr-2" /><DocsButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} /><ArchiveButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} archived={gone(p)} onDone={load} /><Btn tone="muted" className="mr-2" data-testid={`partner-edit-${p.id}`} onClick={() => setEdit(p.id)}><Pencil size={12} /> Edit</Btn></div></td>
               </tr>
             ))}
-            {!shown.length && <tr><td colSpan={6} className="p-6 text-center text-white/40">No partner accounts yet</td></tr>}
+            {!shown.length && <tr><td colSpan={6} className="p-6 text-center text-white/40">{arch ? "No archived partners" : "No partner accounts yet"}</td></tr>}
           </tbody>
         </table>
       </div>

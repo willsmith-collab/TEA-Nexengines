@@ -40,9 +40,10 @@ export const StaffTab = ({ meta }) => {
                 <td className="p-3"><Pill v={u.status} testId={`staff-status-${u.id}`} /></td>
                 <td className="p-3 text-[11px] text-white/60 font-mono max-w-[220px]">{u.role === "super_admin" ? "all" : u.staff_permissions.join(", ") || "—"}</td>
                 <td className="p-3"><PinStatus row={u} testId={`staff-pin-${u.id}`} /></td>
-                <td className="p-3 text-right whitespace-nowrap"><LoginPinButton kind="staff" id={u.id} name={u.name} login={u.email} source="console_users_staff" className="mr-2" /><PreviewAsButton kind="staff" id={u.id} name={u.name} className="mr-2" /><MovePersonButton kind="staff" id={u.id} onDone={load} className="mr-2" /><DocsButton kind="staff" id={u.id} name={u.name} />{u.role !== "super_admin" && u.id !== me?.id && <ArchiveButton kind="staff" id={u.id} name={u.name} archived={gone(u)} onDone={load} />}<Btn tone="muted" data-testid={`staff-edit-${u.id}`} onClick={() => setEdit(u)}><Pencil size={12} /> Edit</Btn></td>
+                <td className="p-3 text-right"><div className="flex flex-wrap justify-end gap-y-1 max-w-[520px] ml-auto"><LoginPinButton kind="staff" id={u.id} name={u.name} login={u.email} source="console_users_staff" className="mr-2" /><PreviewAsButton kind="staff" id={u.id} name={u.name} className="mr-2" /><MovePersonButton kind="staff" id={u.id} onDone={load} className="mr-2" /><DocsButton kind="staff" id={u.id} name={u.name} />{u.role !== "super_admin" && u.id !== me?.id && <ArchiveButton kind="staff" id={u.id} name={u.name} archived={gone(u)} onDone={load} />}<Btn tone="muted" data-testid={`staff-edit-${u.id}`} onClick={() => setEdit(u)}><Pencil size={12} /> Edit</Btn></div></td>
               </tr>
             ))}
+            {!shown.length && <tr><td colSpan={6} className="p-6 text-center text-white/40" data-testid="staff-empty">{arch ? "No archived staff" : "No staff accounts"}</td></tr>}
           </tbody>
         </table>
       </div>
