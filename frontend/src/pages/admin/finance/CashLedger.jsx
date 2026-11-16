@@ -93,9 +93,9 @@ const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged, onC
   });
   const total = rows.filter((x) => picked.includes(x.id)).reduce((a, x) => a + x.amount, 0);
   const rp = { onUndo, onRemove, people, onTagged, onClear };
-  const pick = (x) => picking && { on: picked.includes(x.id), ok: x.amount < 0 && !x.batch_id && !NOT_BILL.includes(x.kind), toggle: () => setPicked((p) => (p.includes(x.id) ? p.filter((i) => i !== x.id) : [...p, x.id])) };
+  const pick = (x) => picking && { on: picked.includes(x.id), ok: (picking === "deposit" ? x.amount > 0 : x.amount < 0) && !x.batch_id && !NOT_BILL.includes(x.kind), toggle: () => setPicked((p) => (p.includes(x.id) ? p.filter((i) => i !== x.id) : [...p, x.id])) };
   const undoBatch = async (b) => {
-    if (!window.confirm(`Undo the reimbursement check "${b.memo}"? Its ${b.count} bills go back to separate lines. Nothing else changes.`)) return;
+    if (!window.confirm(`Undo the ${b.kind === "deposit" ? "deposit" : "reimbursement check"} "${b.memo}"? Its ${b.count} lines go back to separate lines. Nothing else changes.`)) return;
     try { await apiClient.delete(`/fin/cash/batches/${b.id}`); toast.success("Batch undone"); onBatched(); } catch (e) { toast.error(formatApiError(e)); }
   };
   const clearBatch = async (b, on) => {
@@ -111,8 +111,10 @@ const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged, onC
         <span className="text-emerald-300">Cleared balance <span data-testid={`${testid}-cleared-balance`}>{fmtUsd(data.reconcile.cleared_balance)}</span></span>
         <span className={data.reconcile.not_cleared_count ? "text-amber-200" : "text-nex-muted"}>Not cleared <span data-testid={`${testid}-not-cleared`}>{fmtUsd(data.reconcile.not_cleared_total)}</span> · {data.reconcile.not_cleared_count} item{data.reconcile.not_cleared_count === 1 ? "" : "s"}</span>
       </div>}
-      {batching && !picking && <button type="button" onClick={() => setPicking(true)} data-testid="register-batch-start" className="mb-1 px-2 py-0.5 text-[10px] font-mono uppercase border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10 rounded-sm">+ Reimbursement batch</button>}
-      {picking && <BatchForm accountId={data.account?.id} picked={picked} total={total} onCancel={() => { setPicking(false); setPicked([]); }} onDone={() => { setPicking(false); setPicked([]); onBatched(); }} />}
+      {batching && !picking && <div className="flex gap-2 mb-1">
+        <button type="button" onClick={() => setPicking("check")} data-testid="register-batch-start" className="px-2 py-0.5 text-[10px] font-mono uppercase border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10 rounded-sm">+ Reimbursement batch</button>
+        <button type="button" onClick={() => setPicking("deposit")} data-testid="register-deposit-batch-start" className="px-2 py-0.5 text-[10px] font-mono uppercase border border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/10 rounded-sm">+ Deposit batch</button></div>}
+      {picking && <BatchForm key={picking} kind={picking} accountId={data.account?.id} picked={picked} total={total} onCancel={() => { setPicking(false); setPicked([]); }} onDone={() => { setPicking(false); setPicked([]); onBatched(); }} />}
       <div className={`${picking ? "max-h-96" : "max-h-56"} overflow-y-auto border border-nex-border/40`}>
         {rows.length === 0 && <div className="p-3 text-xs text-nex-muted">No postings yet. Automatic postings start Nov 1, 2026.</div>}
         {items.map((it) => (it.b
