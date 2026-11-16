@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Wallet, Calculator } from "lucide-react";
 import { fmtUsd } from "./FinanceLayout";
 import { MinistryCard } from "./MinistryCard";
+import { BatchForm, BatchLine } from "./RegisterBatch";
 import { BANK_CARD, canEditCard } from "@/lib/placement";
 
 const OPERATING = "acct-tea-first-reliance-1403";
@@ -55,39 +56,72 @@ const TagResident = ({ x, people, onSaved }) => {
   );
 };
 
-const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged, onClear }) => (
-  <div data-testid={testid}>
-    <div className="flex justify-between items-baseline mb-1">
-      <span className="mono-label">{title}{data?.account?.opening_balance?.locked && <span className="text-emerald-400 normal-case tracking-normal ml-2" data-testid={`${testid}-opening-locked`}>· opening {fmtUsd(data.account.opening_balance.amount)} locked {data.account.opening_balance.as_of}</span>}</span>
-      <span className="serif-head text-xl" data-testid={`${testid}-balance`}>{fmtUsd(data?.account?.balance || 0)}</span>
-    </div>
-    {data?.reconcile && <div className="flex flex-wrap justify-between gap-2 mb-1 text-[11px] font-mono" data-testid={`${testid}-reconcile`}>
-      <span className="text-emerald-300">Cleared balance <span data-testid={`${testid}-cleared-balance`}>{fmtUsd(data.reconcile.cleared_balance)}</span></span>
-      <span className={data.reconcile.not_cleared_count ? "text-amber-200" : "text-nex-muted"}>Not cleared <span data-testid={`${testid}-not-cleared`}>{fmtUsd(data.reconcile.not_cleared_total)}</span> · {data.reconcile.not_cleared_count} item{data.reconcile.not_cleared_count === 1 ? "" : "s"}</span>
-    </div>}
-    <div className="max-h-56 overflow-y-auto border border-nex-border/40">
-      {(data?.rows || []).length === 0 && <div className="p-3 text-xs text-nex-muted">No postings yet. Automatic postings start Nov 1, 2026.</div>}
-      {(data?.rows || []).map((x) => (
-        <div key={x.id} className="flex justify-between gap-3 px-3 py-2 border-b border-nex-border/30 text-xs">
-          <span><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span>{x.residents?.length > 0 && <span data-testid={`register-resident-${x.id}`} className="block text-sky-200">Resident · {x.residents.length > 3 ? `${x.residents.slice(0, 3).map((r) => r.name).join(", ")} +${x.residents.length - 3} more` : x.residents.map((r) => r.name).join(", ")}</span>}
-            {onRemove && people && !FIXED.includes(x.kind) && <TagResident x={x} people={people} onSaved={onTagged} />}</span>
-          <span className="flex items-start gap-2 shrink-0">
-            {onRemove && !FIXED.includes(x.kind) && <button type="button" onClick={() => onRemove(x)} data-testid={`register-remove-correction-${x.id}`}
-              className="px-2 py-0.5 text-[10px] font-mono uppercase border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors rounded-sm">Remove — Correction</button>}
-            {onUndo && x.kind === "petty_replenish" && x.amount > 0 && <button type="button" onClick={() => onUndo(x)} data-testid={`petty-undo-replenish-${x.ref}`}
-              className="px-2 py-0.5 text-[10px] font-mono uppercase border border-red-400/40 text-red-300 hover:bg-red-500/10 transition-colors rounded-sm">Undo replenish</button>}
-            <span className={`tabular-nums ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
-            <label className={`flex flex-col items-center gap-0.5 ${onClear && !FIXED_OPEN.includes(x.kind) ? "cursor-pointer" : "opacity-60"}`} title={x.cleared ? `Cleared${x.cleared_by ? ` · ${x.cleared_by}` : ""}${x.cleared_at ? ` · ${x.cleared_at.slice(0, 10)}` : ""}` : "Not cleared yet"}>
-              <input type="checkbox" checked={!!x.cleared} disabled={!onClear || FIXED_OPEN.includes(x.kind)} onChange={(e) => onClear(x, e.target.checked)}
-                data-testid={`register-cleared-${x.id}`} className="h-4 w-4 accent-emerald-400 cursor-pointer" />
-              <span className={`text-[8px] font-mono uppercase ${x.cleared ? "text-emerald-300" : "text-nex-muted"}`}>{x.cleared ? "Cleared" : "Clear"}</span>
-            </label>
-          </span>
-        </div>
-      ))}
-    </div>
+const Row = ({ x, onUndo, onRemove, people, onTagged, onClear, pick }) => (
+  <div className="flex justify-between gap-3 px-3 py-2 border-b border-nex-border/30 text-xs">
+    {pick && <input type="checkbox" checked={pick.on} disabled={!pick.ok} onChange={pick.toggle} data-testid={`register-batch-pick-${x.id}`} className="h-4 w-4 mt-0.5 accent-amber-400 shrink-0" title={pick.ok ? "Add to the check" : "Only money-out lines not already in a batch"} />}
+    <span className="flex-1 min-w-0"><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span>{x.residents?.length > 0 && <span data-testid={`register-resident-${x.id}`} className="block text-sky-200">Resident · {x.residents.length > 3 ? `${x.residents.slice(0, 3).map((r) => r.name).join(", ")} +${x.residents.length - 3} more` : x.residents.map((r) => r.name).join(", ")}</span>}
+      {onRemove && people && !FIXED.includes(x.kind) && <TagResident x={x} people={people} onSaved={onTagged} />}</span>
+    <span className="flex items-start gap-2 shrink-0">
+      {onRemove && !FIXED.includes(x.kind) && !x.batch_id && <button type="button" onClick={() => onRemove(x)} data-testid={`register-remove-correction-${x.id}`}
+        className="px-2 py-0.5 text-[10px] font-mono uppercase border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors rounded-sm">Remove — Correction</button>}
+      {onUndo && x.kind === "petty_replenish" && x.amount > 0 && <button type="button" onClick={() => onUndo(x)} data-testid={`petty-undo-replenish-${x.ref}`}
+        className="px-2 py-0.5 text-[10px] font-mono uppercase border border-red-400/40 text-red-300 hover:bg-red-500/10 transition-colors rounded-sm">Undo replenish</button>}
+      <span className={`tabular-nums ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
+      <label className={`flex flex-col items-center gap-0.5 ${onClear && !FIXED_OPEN.includes(x.kind) ? "cursor-pointer" : "opacity-60"}`} title={x.cleared ? `Cleared${x.cleared_by ? ` · ${x.cleared_by}` : ""}${x.cleared_at ? ` · ${x.cleared_at.slice(0, 10)}` : ""}` : "Not cleared yet"}>
+        <input type="checkbox" checked={!!x.cleared} disabled={!onClear || FIXED_OPEN.includes(x.kind)} onChange={(e) => onClear(x, e.target.checked)}
+          data-testid={`register-cleared-${x.id}`} className="h-4 w-4 accent-emerald-400 cursor-pointer" />
+        <span className={`text-[8px] font-mono uppercase ${x.cleared ? "text-emerald-300" : "text-nex-muted"}`}>{x.cleared ? "Cleared" : "Clear"}</span>
+      </label>
+    </span>
   </div>
 );
+
+const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged, onClear, batching, onBatched }) => {
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState([]);
+  const [open, setOpen] = useState({});
+  const rows = data?.rows || [];
+  const batches = Object.fromEntries((data?.batches || []).map((b) => [b.id, b]));
+  const seen = new Set();
+  const items = [];
+  rows.forEach((x) => {
+    const b = x.batch_id && batches[x.batch_id];
+    if (!b) { items.push({ x }); return; }
+    if (seen.has(b.id)) return;
+    seen.add(b.id); items.push({ b, rows: rows.filter((y) => y.batch_id === b.id) });
+  });
+  const total = rows.filter((x) => picked.includes(x.id)).reduce((a, x) => a + x.amount, 0);
+  const rp = { onUndo, onRemove, people, onTagged, onClear };
+  const pick = (x) => picking && { on: picked.includes(x.id), ok: x.amount < 0 && !x.batch_id, toggle: () => setPicked((p) => (p.includes(x.id) ? p.filter((i) => i !== x.id) : [...p, x.id])) };
+  const undoBatch = async (b) => {
+    if (!window.confirm(`Undo the reimbursement check "${b.memo}"? Its ${b.count} bills go back to separate lines. Nothing else changes.`)) return;
+    try { await apiClient.delete(`/fin/cash/batches/${b.id}`); toast.success("Batch undone"); onBatched(); } catch (e) { toast.error(formatApiError(e)); }
+  };
+  const clearBatch = async (b, on) => {
+    try { await apiClient.post(`/fin/cash/batches/${b.id}/cleared`, { cleared: on }); onBatched(); } catch (e) { toast.error(formatApiError(e)); }
+  };
+  return (
+    <div data-testid={testid}>
+      <div className="flex justify-between items-baseline mb-1">
+        <span className="mono-label">{title}{data?.account?.opening_balance?.locked && <span className="text-emerald-400 normal-case tracking-normal ml-2" data-testid={`${testid}-opening-locked`}>· opening {fmtUsd(data.account.opening_balance.amount)} locked {data.account.opening_balance.as_of}</span>}</span>
+        <span className="serif-head text-xl" data-testid={`${testid}-balance`}>{fmtUsd(data?.account?.balance || 0)}</span>
+      </div>
+      {data?.reconcile && <div className="flex flex-wrap justify-between gap-2 mb-1 text-[11px] font-mono" data-testid={`${testid}-reconcile`}>
+        <span className="text-emerald-300">Cleared balance <span data-testid={`${testid}-cleared-balance`}>{fmtUsd(data.reconcile.cleared_balance)}</span></span>
+        <span className={data.reconcile.not_cleared_count ? "text-amber-200" : "text-nex-muted"}>Not cleared <span data-testid={`${testid}-not-cleared`}>{fmtUsd(data.reconcile.not_cleared_total)}</span> · {data.reconcile.not_cleared_count} item{data.reconcile.not_cleared_count === 1 ? "" : "s"}</span>
+      </div>}
+      {batching && !picking && <button type="button" onClick={() => setPicking(true)} data-testid="register-batch-start" className="mb-1 px-2 py-0.5 text-[10px] font-mono uppercase border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10 rounded-sm">+ Reimbursement batch</button>}
+      {picking && <BatchForm accountId={data.account?.id} picked={picked} total={total} onCancel={() => { setPicking(false); setPicked([]); }} onDone={() => { setPicking(false); setPicked([]); onBatched(); }} />}
+      <div className={`${picking ? "max-h-96" : "max-h-56"} overflow-y-auto border border-nex-border/40`}>
+        {rows.length === 0 && <div className="p-3 text-xs text-nex-muted">No postings yet. Automatic postings start Nov 1, 2026.</div>}
+        {items.map((it) => (it.b
+          ? <BatchLine key={it.b.id} b={it.b} rows={it.rows} open={!!open[it.b.id]} toggle={() => setOpen((o) => ({ ...o, [it.b.id]: !o[it.b.id] }))} onClear={onClear ? clearBatch : null} onUndo={batching ? undoBatch : null}>
+              {it.rows.map((x) => <Row key={x.id} x={x} {...rp} />)}</BatchLine>
+          : <Row key={it.x.id} x={it.x} {...rp} pick={pick(it.x)} />))}
+      </div>
+    </div>
+  );
+};
 
 export const CashLedgerCard = ({ onChange }) => {
   const { user } = useAuth();
@@ -160,7 +194,7 @@ export const CashLedgerCard = ({ onChange }) => {
         </div>
       )}
       <div className="grid lg:grid-cols-3 gap-5">
-        <Register onRemove={isSa ? remove : null} people={people} onTagged={load} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" onClear={ck} />
+        <Register onRemove={isSa ? remove : null} people={people} onTagged={load} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" onClear={ck} batching={isSa} onBatched={load} />
         {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" onRemove={isSa ? remove : null} people={people} onTagged={load} onClear={ck} />}
         <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} people={people} onTagged={load} onClear={ck} />
       </div>

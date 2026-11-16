@@ -349,7 +349,8 @@ def build(db, get_user) -> APIRouter:
         recon = {"cleared_balance": cl_run, "not_cleared_total": r2(sum(y["amount"] for y in pending)), "not_cleared_count": len(pending)}
         rows = rows[::-1][:300]
         await _with_residents(db, rows)
-        return {"account": acct, "rows": rows, "reconcile": recon}
+        from .cash_batches import batches_for  # noqa: PLC0415
+        return {"account": acct, "rows": rows, "reconcile": recon, "batches": await batches_for(db, account_id)}
 
     @r.post("/register/{row_id}/cleared")
     async def set_cleared(row_id: str, body: ClearedIn, user=Depends(get_user)):
@@ -408,6 +409,8 @@ def build(db, get_user) -> APIRouter:
         """Super admin: take any register line off (with its reversal / sibling lines) and undo the record it came from."""
         if user.get("role") != "super_admin" or user.get("preview_by") or user.get("login_as_by"):
             raise HTTPException(status_code=403, detail="Only a super admin can remove an entry")
+        if (await db[REG].find_one({"id": row_id}, {"_id": 0, "batch_id": 1}) or {}).get("batch_id"):
+            raise HTTPException(status_code=409, detail="This line is in a reimbursement batch. Undo the batch first.")
         from .register_remove import remove_entry  # noqa: PLC0415
         return await remove_entry(db, row_id, user, (body.reason or "").strip() or "correction entry")
 
