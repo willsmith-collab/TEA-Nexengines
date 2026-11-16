@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from .common import new_id
 
 REG, BATCH = "fin_cash_register", "fin_cash_batches"
+TRANSFERS = ("petty_replenish", "imprest_open", "cash_back", "payroll_float", "closeout_funding", "opening_balance", "opening_deposit")  # not bills
 
 
 class BatchIn(BaseModel):
@@ -43,19 +44,24 @@ def build(db, get_user) -> APIRouter:
     async def create(body: BatchIn, user=Depends(get_user)):
         _sa(user)
         ids = list(dict.fromkeys(body.row_ids))
+        if len(ids) < 2:
+            raise HTTPException(status_code=422, detail="Pick at least 2 different bills")
         rows = await db[REG].find({"id": {"$in": ids}, "account_id": body.account_id, "archived": {"$ne": True}}, {"_id": 0}).to_list(len(ids))
         if len(rows) != len(ids):
             raise HTTPException(status_code=422, detail="Some lines weren't found on this account")
-        if any(x["amount"] >= 0 for x in rows):
-            raise HTTPException(status_code=422, detail="Only money-out lines can go in a reimbursement batch")
+        if any(x["amount"] >= 0 or x["kind"] in TRANSFERS for x in rows):
+            raise HTTPException(status_code=422, detail="Only money-out bills can go in a reimbursement batch (not transfers or cash-backs)")
         if any(x.get("batch_id") for x in rows):
             raise HTTPException(status_code=409, detail="One of those lines is already in a batch")
         total = round(sum(x["amount"] for x in rows), 2)
         b = {"id": new_id(), "account_id": body.account_id, "row_ids": ids, "memo": body.memo.strip(), "check_number": body.check_number.strip(),
              "date": body.date or max(x["date"] for x in rows), "total": total, "count": len(ids), "by": _who(user),
              "at": datetime.now(timezone.utc).isoformat(), "undone_at": None}
+        got = await db[REG].update_many({"id": {"$in": ids}, "batch_id": {"$exists": False}}, {"$set": {"batch_id": b["id"]}})
+        if got.modified_count != len(ids):  # someone batched one of them at the same moment
+            await db[REG].update_many({"batch_id": b["id"]}, {"$unset": {"batch_id": ""}})
+            raise HTTPException(status_code=409, detail="One of those lines is already in a batch")
         await db[BATCH].insert_one(dict(b))
-        await db[REG].update_many({"id": {"$in": ids}}, {"$set": {"batch_id": b["id"]}})
         return b
 
     @r.delete("/{bid}")

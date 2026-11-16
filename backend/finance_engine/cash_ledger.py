@@ -417,6 +417,8 @@ def build(db, get_user) -> APIRouter:
     @r.post("/petty/replenish/{ref}/undo")
     async def undo_replenish(ref: str, user=Depends(get_user)):
         """Super admin: reverse a replenishment recorded by mistake. Both rows are removed from the registers and both balances go back."""
+        if await db[REG].find_one({"ref": ref, "batch_id": {"$exists": True}}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="This replenishment is in a reimbursement batch. Undo the batch first.")
         if user.get("role") != "super_admin" or user.get("preview_by") or user.get("login_as_by"):
             raise HTTPException(status_code=403, detail="Only a super admin can undo a replenishment")
         rows = await db[REG].find({"kind": "petty_replenish", "ref": ref, "archived": {"$ne": True}}, {"_id": 0}).to_list(5)

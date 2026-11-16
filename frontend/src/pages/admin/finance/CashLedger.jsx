@@ -76,6 +76,7 @@ const Row = ({ x, onUndo, onRemove, people, onTagged, onClear, pick }) => (
   </div>
 );
 
+const NOT_BILL = ["petty_replenish", "imprest_open", "cash_back", "payroll_float", "closeout_funding", "opening_balance", "opening_deposit"];
 const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged, onClear, batching, onBatched }) => {
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState([]);
@@ -92,7 +93,7 @@ const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged, onC
   });
   const total = rows.filter((x) => picked.includes(x.id)).reduce((a, x) => a + x.amount, 0);
   const rp = { onUndo, onRemove, people, onTagged, onClear };
-  const pick = (x) => picking && { on: picked.includes(x.id), ok: x.amount < 0 && !x.batch_id, toggle: () => setPicked((p) => (p.includes(x.id) ? p.filter((i) => i !== x.id) : [...p, x.id])) };
+  const pick = (x) => picking && { on: picked.includes(x.id), ok: x.amount < 0 && !x.batch_id && !NOT_BILL.includes(x.kind), toggle: () => setPicked((p) => (p.includes(x.id) ? p.filter((i) => i !== x.id) : [...p, x.id])) };
   const undoBatch = async (b) => {
     if (!window.confirm(`Undo the reimbursement check "${b.memo}"? Its ${b.count} bills go back to separate lines. Nothing else changes.`)) return;
     try { await apiClient.delete(`/fin/cash/batches/${b.id}`); toast.success("Batch undone"); onBatched(); } catch (e) { toast.error(formatApiError(e)); }

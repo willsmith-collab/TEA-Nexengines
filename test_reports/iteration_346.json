@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the Reimbursement Batch feature on the ...1403 register (acct-tea-first-reliance-1403) as QA SA, backend and UI. Backend pytest: 9 of 10 pass. Create 201 (count, total = sum, date = latest bill, memo and check #), GET register returns batches, balance and reconcile unchanged, 409 for an already-batched row, remove-correction on a batched row gives 409 'Undo the batch first', 422 for a money-in row, a row from another account, 1 row, or a 1-char memo, 403 for a staff user (create and undo), cleared on/off marks every covered row, undo returns 200, the rows lose batch_id, and a second undo or cleared call gives 404. FAIL: duplicate row_ids are accepted. UI at /admin/finance/bank: the '+ Reimbursement batch' button shows. The form has memo, check #, date, the picked count and total. 43 pick boxes, 28 enabled, all money-out; money-in boxes are disabled. Save stays disabled with 0 or 1 picked or a 1-char memo. After saving, 2 rows collapse into one line 'Reimbursement check #1234', with the memo, '2 bills' and the total -$1,229.65 (= -1,179.65 + -50.00). The balance is unchanged at -$133.05. Expanding shows both rows with their own amounts. The batch cleared checkbox moved the cleared balance from $10,985.33 to $9,755.68 and back. Undo asks for confirmation, then the rows come back as separate lines. All test batches were undone, cleared flags restored and the temp staff user deleted. DB check: 0 active batches, 0 rows with batch_id.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/cash/batches", "issue": "Sending the same id twice (row_ids [X, X]) passes the min_length=2 check. The ids are de-duped after validation, so a 1-bill batch is created (201, count 1). Check len(ids) < 2 after dict.fromkeys and return 422."},
+      {"endpoint": "POST /api/fin/cash/petty/replenish/{ref}/undo (and other paths that archive register rows)", "issue": "Only remove-correction checks batch_id. undo_replenish archives the 1403 'Petty Cash replenish' row even if it is in a batch. These rows can be picked, as seen in the UI. The batch is left with a missing row while its stored total and count stay stale. Add the same 409 guard, or recompute or undo the batch when one of its rows is archived."},
+      {"endpoint": "POST /api/fin/cash/batches", "issue": "Race condition: the batch_id check and update_many are not atomic. Two requests at the same time can batch the same row twice. Filter the update on batch_id not existing and compare modified_count."},
+      {"endpoint": "POST /api/fin/cash/batches/{id}/cleared", "issue": "There is no role check (any signed-in user can clear or unclear a batch). This matches the per-row /register/{id}/cleared endpoint, so confirm it is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Register pick checkbox", "issue": "Transfer lines such as 'Petty Cash replenish' can be picked as reimbursement bills because any negative line is allowed. Consider limiting picks to expense or bill kinds.", "selector": "[data-testid^=register-batch-pick-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Cash ledger > batch form", "issues": ["The check date uses the browser's native date input, not the shadcn calendar. This matches the other inputs on the page.", "The batch line shows the running balance of its newest row. When the batched bills are on different dates, that number can be confusing."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_cash_batches_iter346.py", "/app/test_reports/pytest/pytest_cash_batches.xml"],
+  "action_items": [
+    "cash_batches.create: after ids = list(dict.fromkeys(...)), raise 422 if len(ids) < 2.",
+    "Add a batch_id guard (409 'Undo the batch first') to undo_replenish and to any other flow that archives fin_cash_register rows, or keep batches consistent when this happens.",
+    "Optional: make batch creation atomic ({'id': {'$in': ids}, 'batch_id': {'$exists': False}} and check modified_count). Optional: limit pickable kinds to expenses."
+  ],
+  "critical_code_review_comments": [
+    "BatchIn.date only checks the format with a regex, so 2026-13-45 is accepted. Parse it with date.fromisoformat.",
+    "The register returns only the newest 300 rows, but batches_for returns every active batch. A batch with bills older than row 300 shows only part of its rows while its total and count include all of them.",
+    "batch.total and batch.count are stored at creation and are never recomputed."
+  ],
+  "updated_files": ["/app/backend/tests/test_cash_batches_iter346.py"],
+  "success_rate": {"backend": "90% (9/10)", "frontend": "100%"},
+  "seed_data_creation": "A temporary staff user, test-batch-staff-0001 (test.batchstaff@theexchangealliance.org, PIN 975311), is created and deleted by the pytest fixture for the 403 test. Test batches were undone, and the cleared fields of the rows used were restored.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the tests with: export REACT_APP_BACKEND_URL=...; pytest tests/test_cash_batches_iter346.py (the env var is not set in the shell by default). In the UI, sign in by setting localStorage 'nex_token' to the token from POST /api/auth/sign-in. /admin/login shows a role chooser first. The cash ledger is at /admin/finance/bank. After the dupe-id fix, test_422_one_row_and_short_memo_and_dupe_ids should pass.",
+  "rca of the issue": "Duplicate ids: Pydantic min_length=2 runs on the raw list. create() de-dupes with dict.fromkeys afterwards and does not check the length again. Reproduce: POST {account_id, row_ids:[X,X], memo:'TEST_dupe'} returns 201 with count 1."
+}
