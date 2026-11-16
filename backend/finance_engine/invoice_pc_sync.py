@@ -148,6 +148,7 @@ async def sync(db, rid: str | None = None, dry: bool = False) -> dict:
             await db[pc].update_one({"id": p["id"], "invoice_line_id": {"$in": [None, ""]}}, {"$set": {"invoice_id": inv["id"], "invoice_line_id": ln["id"]}})
     vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({}, {"_id": 0, "id": 1, "name": 1})}
     known = set(await db[RESIDENTS].distinct("id", {"id": {"$in": list({ln["resident_id"] for ln, _ in make})}}))
+    from .paychecks_owed import default_split  # noqa: PLC0415
     made = []
     for ln, inv in make:
         if ln["resident_id"] not in known:
@@ -155,9 +156,12 @@ async def sync(db, rid: str | None = None, dry: bool = False) -> dict:
         ts, pid, g = now(), new_id(), round(ln["line_pay"], 2)
         if not (await db[lc].update_one({"id": ln["id"], "paycheck_id": ln.get("paycheck_id")}, {"$set": {"paycheck_id": pid, "paycheck_linked_by": "invoice_pc_sync"}})).modified_count:
             continue
-        rent = round(min(RENT, g), 2)
-        cm = round(min(CM, g - rent), 2)
-        split = {"rent": rent, "case_management": cm, "savings": 0.0, "checking": round(g - rent - cm, 2), "tithe": 0.0}  # the rest is the resident's Cash in Hand
+        if g < CM + RENT - 0.005:  # short check: Safety Floor, 35% Rent + 35% PACT Fee paid in full
+            split = default_split(g, ln["resident_id"])
+        else:
+            rent = round(min(RENT, g), 2)
+            cm = round(min(CM, g - rent), 2)
+            split = {"rent": rent, "case_management": cm, "savings": 0.0, "checking": round(g - rent - cm, 2), "tithe": 0.0}  # the rest is the resident's Cash in Hand
         vn = vendors.get(inv.get("vendor_id"), "Employer")
         what = f"Auto-logged from labor invoice {inv['invoice_number']} · ledger only, no cash movement"
         await db[pc].insert_one({
@@ -211,3 +215,49 @@ async def rest_to_cash(db, rid: str | None = None) -> int:
     if n:
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "invoice_paycheck_rest_to_cash", "at": now(), "by": SYS["name"], "paychecks": n, "resident_id": rid})
     return n
+
+
+async def floor_fix(db, dry: bool = False, rids_only: list | None = None) -> dict:
+    """One time (owner): short paychecks from Nov 1 on that were split Rent-then-PACT get the Safety Floor — 35% Rent + 35% PACT
+    Fee paid in full, the rest Cash in Hand. Only the differences post (ledger correction); hand-edited splits are left alone."""
+    from .cash_ledger import START  # noqa: PLC0415
+    from .dues import FLOOR_GROSS  # noqa: PLC0415
+    from .paychecks import apply_correction  # noqa: PLC0415
+    from .paychecks_owed import default_split  # noqa: PLC0415
+    q = {"status": "verified", "archived": {"$ne": True}, "source": "employer_paycheck", "gross_amount": {"$gt": 0, "$lt": FLOOR_GROSS - 0.005},
+         "pay_period_end": {"$gte": "2026-10-25"}, "split_edited_at": None, "legacy_import": {"$ne": True}, "legacy_mirror_id": None,
+         **({"resident_id": {"$in": rids_only}} if rids_only is not None else {})}
+    fixed, rids = [], set()
+    async for p in db[C["paychecks"]].find(q, {"_id": 0}):
+        sp, g = p.get("split") or {}, p["gross_amount"]
+        if p.get("pay_period_end", "") < START and (p.get("invoice_week") or "") < START:
+            continue
+        f = default_split(g, p["resident_id"])
+        if (sp.get("rent") or 0) + (sp.get("case_management") or 0) >= CM + RENT - 0.005:
+            continue  # full Rent + PACT Fee was paid: nothing in arrears, leave it
+        if abs((sp.get("rent") or 0) - f["rent"]) <= 0.02 and abs((sp.get("case_management") or 0) - f["case_management"]) <= 0.02:
+            continue
+        rest = round(g - f["rent"] - f["case_management"] - (sp.get("savings") or 0) - (sp.get("loan") or 0) - (sp.get("tithe") or 0), 2)
+        if rest < 0:
+            continue  # savings / LoC took part of it: leave for staff
+        new = {"split": {"tithe": sp.get("tithe") or 0, "rent": f["rent"], "case_management": f["case_management"], "savings": sp.get("savings") or 0, "loan": sp.get("loan") or 0, "checking": rest}}
+        fixed.append({"paycheck": p["id"], "resident": p["resident_id"], "gross": g, "was": [sp.get("rent"), sp.get("case_management")], "now": [f["rent"], f["case_management"]]})
+        if not dry:
+            await apply_correction(db, SYS, p, new, "Safety Floor: short paycheck pays 35% Rent + 35% PACT Fee in full, the rest to Cash in Hand")
+            rids.add(p["resident_id"])
+    if not dry and rids:
+        from .funding import evaluate  # noqa: PLC0415
+        for rid in rids:
+            await evaluate(db, SYS, rid, "Safety Floor applied to short paychecks")
+    return {"fixed": fixed}
+
+
+async def floor_fix_long(db) -> None:
+    """Owner (one time): put Darrin Long's short paychecks on the Safety Floor; staff fix everyone else by hand."""
+    key = "floor_fix_long_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    await db.sys_migrations.insert_one({"key": key, "started_at": now()})
+    rids = await db[RESIDENTS].distinct("id", {"first_name": {"$regex": "^darrin$", "$options": "i"}, "last_name": {"$regex": "^long$", "$options": "i"}})
+    out = await floor_fix(db, rids_only=rids) if rids else {"fixed": []}
+    await db.sys_migrations.update_one({"key": key}, {"$set": {"done_at": now(), "residents": rids, "fixed": out["fixed"]}})

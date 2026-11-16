@@ -168,8 +168,12 @@ async def _paid(db, rid: str | None = None) -> dict:
         if end:
             worked[x["resident_id"]].append((_d(i.get("period_start")) or end, end))
             groups[(x["resident_id"], pay_week(i))].append((x.get("line_pay") or 0, i))
+    from .cash_ledger import START  # noqa: PLC0415
     for (r, w), items in groups.items():
-        v, need = out[r][w], {"cm": CM, "rent": RENT}
+        v, need, g = out[r][w], {"cm": CM, "rent": RENT}, round(sum(a for a, _ in items), 2)
+        if w and w >= date.fromisoformat(START) and 0 < g < CM + RENT - 0.005:  # Safety Floor: a short week's 35% Rent + 35% PACT Fee is paid in full
+            need = {"cm": round(0.35 * g, 2), "rent": round(0.35 * g, 2)}
+            v["gross"] = g
         v["source"] = "invoice"
         for amt, i in sorted(items, key=lambda z: -z[0]):
             left, done, got, pend = amt, i["status"] == "paid", {}, {}

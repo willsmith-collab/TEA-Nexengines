@@ -26,6 +26,11 @@ def pay_week(inv: dict) -> Optional[date]:
 
 
 def split_line(amount: float) -> tuple:
+    """(PACT Fee, Rent) an invoice line pays; under the Safety Floor both are 35% and count as paid in full."""
+    if 0 < (amount or 0) < CM + RENT - 0.005:  # short: Safety Floor
+        from .paychecks_owed import default_split  # noqa: PLC0415
+        sp = default_split(amount)
+        return sp["case_management"], sp["rent"]
     cm = round(min(amount, CM), 2)
     return cm, round(min(amount - cm, RENT), 2)
 
