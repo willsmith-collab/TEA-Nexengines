@@ -1,0 +1,18 @@
+{
+  "summary": "Frontend test of the new schedule pill on Finance > Paycheck Intake (/admin/w/fin_paychecks) as QA SA. Everything passed. Week Sat 2026-11-14: Amy 'Schedule · 6.5h', Charisse 40h, David 12h and Evelyn (not employed) 32.5h are green. Angelia Glover and Chandler are red 'No schedule'. Not-employed residents with no shifts get no pill. The UI shows 29 pills, matching the 29 residents that the API reports as employed or having work_hours. The pill sits right after the Invoice button. The previous-week arrow (2026-11-07) updates the pills: Angelia turns green at 16h, Amy 35.5h, David 36h, Evelyn 7h. 'This week' switches back correctly. Layout at 1920 and 1366: the pill never overlaps the Invoice button or the Employed checkbox, no pill text is clipped, and the window has no horizontal overflow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Paycheck Intake at 1366px", "issues": ["Long names like 'Christopher Scott Hyder' end right at the edge of the employer select (no overlap, just tight). This was already the case before the pill.", "The floating 'Ally OS' button covers the Log paycheck button of the bottom visible row. This was already the case before the pill."]}]
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": ["SchedulePill uses a truthy check on r.work_hours. If the backend ever returns work_hours 0 for an employed resident, the pill is correctly red. If it returns 0 for a resident who is not employed, there is no pill. Both are fine."],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Paycheck Intake is at /admin/w/fin_paychecks. Sign in through POST /api/auth/sign-in and put the token in localStorage nex_token. Pill testid: fin-paycheck-schedule-{id}. Green = emerald class, red = red-* class. Week controls: fin-paycheck-week-prev / fin-paycheck-week-current. The Employed toggle was not clicked, to avoid changing data."
+}
