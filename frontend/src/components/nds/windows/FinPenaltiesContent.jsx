@@ -4,7 +4,7 @@ import { finApi } from "@/lib/financeApi";
 import { ErrorBox, FinRoster, Loading, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import { PillFilter } from "@/components/nds/windows/finance/PillFilter";
 import FinPenaltiesDetail from "@/components/nds/windows/finance/FinPenaltiesDetail";
-import { C2CPills, PortalPill, TextPill } from "@/components/nds/windows/finance/C2CPills";
+import { C2CPills, PortalPill, redCount, TextPill } from "@/components/nds/windows/finance/C2CPills";
 
 export default function FinPenaltiesContent() {
   const [view, setView] = useView("penalties_view");
@@ -39,7 +39,7 @@ export default function FinPenaltiesContent() {
           <FinRoster prefix="fin-penalties" icon={Gavel} view={view} setView={setView} counts={state.data.counts}
             residents={state.data.residents} onOpen={setSelected} onRefresh={load}
             nameExtra={(r) => <div className="flex items-center gap-2 max-w-[760px]"><div className="hidden md:block"><C2CPills r={r} a={areas[r.id]} open={state.data.open[r.id] || 0} onNcn={setSelected} show={show} /></div>{areas[r.id] && on("portal") && <PortalPill r={r} seen={areas[r.id].portal_seen} />}{on("sms") && <TextPill r={r} onSent={() => { load(); loadAreas(); }} />}</div>} owedOf={(r) => Math.max(-(r.balances?.penalty || 0), 0)}
-            renderRight={() => null} />
+            worstOf={(r) => redCount(r, areas[r.id], state.data.open[r.id] || 0, show)} renderRight={() => null} />
         </>)}
     </div>
   );

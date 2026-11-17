@@ -48,10 +48,10 @@ export function useLoad(fetcher, deps) {
 }
 
 /** Resident roster shared by finance cards: search + Active/Archived/All + right-side slot per row. */
-export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction, dateOf, owedOf, nameExtra }) {
+export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction, dateOf, owedOf, nameExtra, worstOf }) {
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState("urgent");
-  const get = { name: (r) => `${r.first_name} ${r.last_name}`, ...(dateOf ? { date: dateOf } : {}), ...(owedOf ? { owed: owedOf } : {}) };
+  const [sort, setSort] = useState(worstOf ? "worst" : "urgent");
+  const get = { name: (r) => `${r.first_name} ${r.last_name}`, ...(dateOf ? { date: dateOf } : {}), ...(owedOf ? { owed: owedOf } : {}), ...(worstOf ? { worst: worstOf } : {}) };
   const list = sortRows(residents, get, sort, q);
   return (
     <>

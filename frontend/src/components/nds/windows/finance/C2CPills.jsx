@@ -18,6 +18,16 @@ const TIP = { employed: "Marked employed with an employer", schedule: "Work shif
   rent_pact: "Rent and PACT Fee not behind", checkin: "Weekly check-in in the last 7 days", session: "Case manager session in the last 7 days",
   documents: "Every required document signed", baseline: "C2C baseline completed", ncn: "No open NCN" };
 
+const status = (r, a, open) => ({ employed: r.employed && !!r.employer, schedule: !!r.work_hours, paycheck: r.paycheck_this_week || (r.week_invoices || []).length > 0, ncn: !open, ...(a || {}) });
+const portalOk = (seen) => !!seen && Math.floor((Date.now() - Date.parse(seen)) / 3.6e6) <= 24;
+
+/** How many pills are red for this resident (only the shown ones when a filter is on); used for the worst-to-best sort. */
+export function redCount(r, a, open, show) {
+  const v = status(r, a, open);
+  const on = (k) => !show?.length || show.includes(k);
+  return AREAS.filter(([k]) => on(k) && !v[k]).length + (a && on("portal") && !portalOk(a.portal_seen) ? 1 : 0);
+}
+
 /** Every C2C compliance area for one resident: green met, red not. */
 export function C2CPills({ r, a, open, onNcn, show }) {
   const { openWindow } = useFloatingWindows();
@@ -37,7 +47,7 @@ export function C2CPills({ r, a, open, onNcn, show }) {
     baseline: () => file("roadmap", "baseline"),
     ncn: () => onNcn(r),
   };
-  const v = { employed: r.employed && !!r.employer, schedule: !!r.work_hours, paycheck: r.paycheck_this_week || (r.week_invoices || []).length > 0, ncn: !open, ...(a || {}) };
+  const v = status(r, a, open);
   return (
     <div className="flex flex-wrap gap-1" data-testid={`c2c-pills-${r.id}`}>
       {AREAS.filter(([k]) => !show?.length || show.includes(k)).map(([k, label]) => {

@@ -1,7 +1,7 @@
 import React from "react";
 import { Search } from "lucide-react";
 
-const ALL = [["urgent", "Most urgent"], ["az", "Name A–Z"], ["za", "Name Z–A"], ["new", "Newest"], ["old", "Oldest"], ["owed", "Most owed"]];
+const ALL = [["worst", "Worst to best"], ["urgent", "Most urgent"], ["az", "Name A–Z"], ["za", "Name Z–A"], ["new", "Newest"], ["old", "Oldest"], ["owed", "Most owed"]];
 const ts = (v) => (v ? new Date(v).getTime() || 0 : 0);
 
 /** Search by name + sort. get: { name(r), date?(r), owed?(r) }; "urgent" keeps the list's own most-urgent order. */
@@ -14,12 +14,13 @@ export function sortRows(rows, get, sort, q) {
     new: (a, b) => ts(get.date(b)) - ts(get.date(a)),
     old: (a, b) => (ts(get.date(a)) || Infinity) - (ts(get.date(b)) || Infinity),
     owed: (a, b) => (get.owed(b) || 0) - (get.owed(a) || 0),
+    worst: (a, b) => (get.worst(b) || 0) - (get.worst(a) || 0) || (get.name(a) || "").localeCompare(get.name(b) || ""),
   }[sort];
   return by ? out.sort(by) : out;
 }
 
 export function ListTools({ prefix, q, setQ, sort, setSort, get, placeholder = "Search by name", className = "" }) {
-  const tabs = ALL.filter(([k]) => (k !== "new" && k !== "old") || get.date).filter(([k]) => k !== "owed" || get.owed);
+  const tabs = ALL.filter(([k]) => (k !== "new" && k !== "old") || get.date).filter(([k]) => k !== "owed" || get.owed).filter(([k]) => (k === "worst" ? !!get.worst : k !== "urgent" || !get.worst));
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`} data-testid={`${prefix}-list-tools`}>
       <label className="relative">
