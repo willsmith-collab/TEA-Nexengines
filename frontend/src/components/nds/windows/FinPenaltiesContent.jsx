@@ -3,7 +3,7 @@ import { Gavel } from "lucide-react";
 import { finApi, money } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPenaltiesDetail from "@/components/nds/windows/finance/FinPenaltiesDetail";
-import { C2CPills, TextPill } from "@/components/nds/windows/finance/C2CPills";
+import { C2CPills, PortalPill, TextPill } from "@/components/nds/windows/finance/C2CPills";
 
 export default function FinPenaltiesContent() {
   const [view, setView] = useView("penalties_view");
@@ -33,7 +33,7 @@ export default function FinPenaltiesContent() {
         : (
           <FinRoster prefix="fin-penalties" icon={Gavel} view={view} setView={setView} counts={state.data.counts}
             residents={state.data.residents} onOpen={setSelected} onRefresh={load}
-            nameExtra={(r) => <div className="flex items-center gap-2 max-w-[760px]"><div className="hidden md:block"><C2CPills r={r} a={areas[r.id]} open={state.data.open[r.id] || 0} onNcn={setSelected} /></div><TextPill r={r} onSent={() => { load(); loadAreas(); }} /></div>} owedOf={(r) => Math.max(-(r.balances?.penalty || 0), 0)}
+            nameExtra={(r) => <div className="flex items-center gap-2 max-w-[760px]"><div className="hidden md:block"><C2CPills r={r} a={areas[r.id]} open={state.data.open[r.id] || 0} onNcn={setSelected} /></div>{areas[r.id] && <PortalPill r={r} seen={areas[r.id].portal_seen} />}<TextPill r={r} onSent={() => { load(); loadAreas(); }} /></div>} owedOf={(r) => Math.max(-(r.balances?.penalty || 0), 0)}
             renderRight={(r) => {
               const owed = Math.max(-r.balances.penalty, 0);
               const n = state.data.open[r.id] || 0;

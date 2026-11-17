@@ -1,0 +1,38 @@
+{
+  "summary": "Tested all 4 features from iter 350, backend and frontend. Backend pytest: 10 of 10 passed. (1) portal_seen on GET /api/fin/penalties/c2c is null when there is no sys_presence row, and the ISO time is correct for rows 5h and 30h old. (2) SMS NCN: ncn:true texts the resident, issues a $10 restitution penalty with status paid, posts a $10 loan debit (LOC balance 10.00) and returns ncn_penalty_id. ncn:false creates no penalty. Plain staff gets 403. (3) Labor invoice exact_pay 400: line_bill = line_pay = 400, agency_overhead 0, total 400, agency_margin 0, description '{name} · exact amount', bill_rate 0 accepted, and the paycheck auto-logs at 400. An hours line with bill_rate 0 returns 422. An hours line keeps bill/pay/margin as 260/195/65. Frontend: the NCN board shows c2c-portal pills on every row (50 rows). The test resident read 'PORTAL 5H AGO' with data-ok=yes. Other rows showed red 'Portal never' or 'Portal 113h ago'. The SMS dialog has the NCN checkbox. Ticking it changes the button to 'Send text + NCN' and the toast confirms the NCN. In LaborInvoiceForm, typing an exact amount disables the Pay and Bill rate inputs and shows 'Bill to vendor $400.00' and 'Agency keeps $0.00'. The invoice was created. On the resident file Paychecks card, the 'Invoice-backed · #F17FC97F' pill is a button. It opens invoice-preview-dialog with vendor, status, line (Bill 400 / Resident pay 400 / Agency 0), total and balance. The dialog has no inputs; only the close button. Escape closes it. All test data was a temporary TEST_ resident (phone 843-555-0188), a TEST_ vendor and a temporary staff user, deleted afterwards (checked: nothing left).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/penalties/c2c/{rid}/text (ncn:true)", "issue": "The NCN and the $10 LOC charge are given even when the text was not delivered. The gateway returned status 'invalid_phone', but the $10 penalty was still posted. The resident is charged without ever getting the notice. Suggest: skip _give_ncn, or warn clearly, when the send status is not sent/queued. Or confirm this is intended."},
+      {"endpoint": "POST /api/fin/penalties/c2c/{rid}/text (ncn:true) for non-case-manager staff", "issue": "The plain staff test user got 403 'Read only on this card' from the card-level guard. The NCN-specific 403 ('Only Super Admins and case managers can give an NCN') was never reached. Testing that branch needs a staff user with write access to the card but without case_manager; this was not done."},
+      {"endpoint": "POST /api/fin/labor-invoices (exact_pay with hours/bill_rate also sent)", "issue": "The form keeps the disabled pay/bill values and sends them with exact_pay. The line then stores reg_hours=10 and bill_rate=20 next to line_bill=400. The vendor PDF row would read 'Reg Hrs 10 · Bill Rate $20.00 · Line Bill $400.00', which does not add up. Consider sending bill_rate=0 and dropping hours when exact is used, or showing 'exact' in the PDF."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "SMS + NCN toast", "issue": "The toast shows the raw gateway status, e.g. 'Text invalid_phone · NCN given, $10.00 added...'. It should be a friendly message saying the text failed but the NCN was still given.", "affected_selectors": ["[data-testid=c2c-sms-send]"]},
+      {"flow": "NCN board 'No NCN' pill after an SMS NCN", "issue": "The pill stays green (data-ok=yes) after an NCN is given by SMS. The penalty is marked paid at once (it goes straight to the LOC), and the pill only counts open NCNs. This matches incident NCNs but may surprise users.", "affected_selectors": ["[data-testid^=c2c-ncn-]"]}
+    ],
+    "design_issues": [
+      {"screen": "NCN board", "issues": ["The portal pill sits inside the 'hidden md:block' pill wrapper, so it does not show on mobile.", "Ages over a few days show as large hour counts ('Portal 347h ago'). Consider showing days past 48h."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ncn_sms_portal_exact_iter350.py", "/app/backend/tests/ui_iter350_fixture.py", "/app/test_reports/pytest/pytest_iter350.xml"],
+  "action_items": [
+    "Decide whether an NCN should be posted when the SMS send status is not 'sent' (currently charged even on invalid_phone/failed)",
+    "Make the SMS toast friendly instead of showing the raw status string",
+    "Exact-amount lines: send bill_rate 0 and drop hours (or label 'exact' on the PDF) so the PDF row adds up"
+  ],
+  "critical_code_review_comments": [
+    "c2c_compliance.text_resident: _give_ncn runs after eng.send no matter what the send status is.",
+    "LaborInvoiceForm submit sends pay_rate/bill_rate from the disabled inputs when exact is set, so the stored bill_rate does not match line_bill.",
+    "PortalPill ages are computed on the client with Date.now(), so they are fine, but the age does not refresh unless the board reloads."
+  ],
+  "updated_files": ["/app/backend/tests/test_ncn_sms_portal_exact_iter350.py", "/app/backend/tests/ui_iter350_fixture.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "A temporary TEST_NCN QA350 resident (7e57ead0-0000-4000-8000-00000000a350, phone 843-555-0188), TEST_Vendor QA350 (7e57ead0-0000-4000-8000-0000000v0350) and staff test-ncn-staff-0350 were created and fully removed, including derived fin_*/sms_* rows and the sys_presence row. TEST_Leader QA (a001) and TEST_VendorWorker do NOT exist in this preview DB; the credentials file is out of date.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use `python3 /app/backend/tests/ui_iter350_fixture.py make` to create the temporary resident, vendor and 5h presence row, and `rm` to remove them. The vendor needs active:true and type:'labor' to show in LaborInvoiceForm. UI login: fetch /api/auth/sign-in in the page, then localStorage nex_token. NCN board is /admin/w/fin_penalties. Labor form is /admin/w/fin_labor_invoice. For the resident file, set localStorage nex_popout_<k> = {payload:{focus:{residentId, tab:'financial'}}}, open /admin/w/campus_residents?k=<k>, then click financial-card-paychecks. The SMS gateway is real; a 555 number returns status invalid_phone. Run pytest with -n 0."
+}

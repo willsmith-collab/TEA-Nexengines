@@ -52,6 +52,8 @@ async def text_resident(db, rid: str, message: str, user: dict, cc: list | None 
     out = await eng.send(recipient_phone=phone, recipient_name=f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(), message_body=message.strip(),
                          recipient_user_id=rid, recipient_kind="resident", category="staff_direct", actor_email=user.get("email"),
                          related_entity={"type": "ncn_board", "id": rid}, trigger="ncn_board_text")
+    if ncn and (out or {}).get("status") not in ("sent", "queued"):
+        raise HTTPException(status_code=502, detail=f"The text didn't go through ({str((out or {}).get('status') or 'unknown').replace('_', ' ')}) · no NCN was given and nothing was charged")
     rname = f"{res.get('first_name', '')} {res.get('last_name', '')}".strip()
     copied = []
     async for u in db.users.find({"id": {"$in": cc or []}, "role": {"$in": ["staff", "super_admin"]}, "status": {"$ne": "disabled"}},

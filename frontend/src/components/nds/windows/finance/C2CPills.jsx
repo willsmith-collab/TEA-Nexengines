@@ -49,18 +49,17 @@ export function C2CPills({ r, a, open, onNcn }) {
               className={`${cls} ${v[k] ? "hover:bg-emerald-500/25" : "hover:bg-red-500/25"}`}>{label}</button>
           : <span key={k} title={`${tip} · you don't have access to open this area`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"} data-locked="yes" className={`${cls} cursor-not-allowed opacity-80`}>{label}</span>;
       })}
-      {a && <PortalPill r={r} seen={a.portal_seen} />}
     </div>
   );
 }
 
 /** Hours since the resident was last in their portal: red after 24h or never. */
-function PortalPill({ r, seen }) {
+export function PortalPill({ r, seen }) {
   const h = seen ? Math.max(0, Math.floor((Date.now() - Date.parse(seen)) / 3.6e6)) : null;
   const ok = h !== null && h <= 24;
   const tone = ok ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
   return <span data-testid={`c2c-portal-${r.id}`} data-ok={ok ? "yes" : "no"} title={seen ? `Last in their portal ${new Date(seen).toLocaleString()}` : "Never signed in to their portal"}
-    className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap ${tone}`}>Portal {h === null ? "never" : `${h}h ago`}</span>;
+    className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap ${tone}`}>Portal {h === null ? "never" : `${h}h ago${h > 48 ? ` (${Math.floor(h / 24)}d)` : ""}`}</span>;
 }
 
 /** Text the resident straight from the board. */
@@ -76,7 +75,8 @@ export function TextPill({ r, onSent }) {
     setBusy(true);
     try {
       const d = await finApi.post(`/penalties/c2c/${r.id}/text`, { message: msg, cc_staff_ids: cc, ncn });
-      toast.success(`${d.status === "sent" ? `Text sent to ${r.first_name}` : `Text ${d.status}`}${d.ncn_penalty_id ? " · NCN given, $10.00 added to their line of credit" : ""}${d.copied?.length ? ` · copied ${d.copied.join(", ")}` : ""}`);
+      const ok = ["sent", "queued"].includes(d.status);
+      toast[ok ? "success" : "error"](`${ok ? `Text sent to ${r.first_name}` : `Text to ${r.first_name} didn't go through (${String(d.status).replace(/_/g, " ")})`}${d.ncn_penalty_id ? " · NCN given, $10.00 added to their line of credit" : ""}${d.copied?.length ? ` · copied ${d.copied.join(", ")}` : ""}`);
       setOpen(false); setMsg(""); setCc([]); setNcn(false);
       if (d.ncn_penalty_id) onSent?.();
     }

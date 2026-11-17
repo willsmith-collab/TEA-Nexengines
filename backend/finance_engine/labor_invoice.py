@@ -124,7 +124,7 @@ def _pdf(inv: dict, vendor: dict, lines: List[dict], seal: str, generated: str, 
         y -= 18
         if y < 90:
             c.showPage(); chrome(); y = H - 90; c.setFont("Helvetica", 9); c.setFillColor(INK)
-        vals = [str(i), ln["resident_name"], _hrs(ln["reg_hours"]), _hrs(ln["ot_hours"]), f"${ln['bill_rate']:,.2f}", f"${ln['line_bill']:,.2f}"]
+        vals = [str(i), ln["resident_name"], _hrs(ln["reg_hours"]), _hrs(ln["ot_hours"]), "Exact" if ln.get("exact_pay") else f"${ln['bill_rate']:,.2f}", f"${ln['line_bill']:,.2f}"]
         for (x, _, a), v in zip(cols, vals):
             (c.drawRightString if a == "r" else c.drawString)(x, y, v)
     y -= 26
@@ -218,6 +218,8 @@ def build(db, get_user) -> APIRouter:
             rate, pay_rate = round(x.bill_rate, 2), round(x.pay_rate, 2)
             if x.exact_pay is not None:  # exact amount: the whole amount is the resident's, nothing to the agency
                 bill = pay = round(x.exact_pay, 2)
+                rate = pay_rate = 0.0
+                x.reg_hours = x.ot_hours = 0
             else:
                 bill = round(x.reg_hours * rate + x.ot_hours * rate * OT_X, 2)
                 pay = round(x.reg_hours * pay_rate + x.ot_hours * pay_rate * OT_X, 2)
