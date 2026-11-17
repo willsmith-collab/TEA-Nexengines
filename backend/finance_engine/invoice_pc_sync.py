@@ -118,10 +118,12 @@ async def relink_by_name(db, rid: str | None = None, dry: bool = False) -> list:
 async def drop_orphans(db, rid: str | None = None) -> int:
     """A paycheck this sync auto-logged whose line now has its real paycheck is voided and its ledger rows reversed."""
     lc, pc = C["invoice_lines"], C["paychecks"]
-    held = set(await db[lc].distinct("paycheck_id", {"paycheck_id": {"$nin": [None, ""]}}))
+    dead = await db[C["invoices"]].distinct("id", {"status": "voided"})  # a voided invoice takes its auto-logged paycheck with it
+    held = set(await db[lc].distinct("paycheck_id", {"paycheck_id": {"$nin": [None, ""]}, "invoice_id": {"$nin": dead}}))
     n = 0
     async for p in db[pc].find({**({"resident_id": rid} if rid else {}), "auto_logged_by_sync": True, "status": "verified", "id": {"$nin": list(held)}}, {"_id": 0}):
-        note = "Duplicate — the invoice line was re-linked to its real old-portal paycheck"
+        note = ("Invoice voided — its paycheck goes with it" if p.get("invoice_id") in dead
+                else "Duplicate — the invoice line was re-linked to its real old-portal paycheck")
         if not (await db[pc].update_one({"id": p["id"], "status": "verified"}, {"$set": {"status": "voided", "voided_by": SYS, "voided_at": now(), "updated_at": now()},
                                                                                 "$push": {"history": history_entry(SYS, "verified", "voided", note)}})).modified_count:
             continue

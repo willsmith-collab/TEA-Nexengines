@@ -5,7 +5,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import LaborInvoiceForm from "@/components/nds/windows/finance/LaborInvoiceForm";
 
 /** No invoice for this paycheck yet: create the employer invoice first (its paycheck is logged from it automatically). */
-function NeedInvoice({ residentId, f, onMade }) {
+function NeedInvoice({ residentId, f, onMade, second }) {
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState(null);
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -22,7 +22,7 @@ function NeedInvoice({ residentId, f, onMade }) {
     onDone={made} onCancel={() => setOpen(false)} />;
   return (
     <div data-testid="fin-paycheck-need-invoice" className="p-3 border border-amber-400/40 rounded-sm bg-amber-500/[0.05] space-y-2">
-      <p className="text-sm text-amber-100">Every paycheck must come from an invoice. There's no invoice for this resident and week yet, so create it first.</p>
+      <p className="text-sm text-amber-100">{second ? "2nd job: create the invoice for the other employer. The paycheck is logged from it." : "Every paycheck must come from an invoice. There's no invoice for this resident and week yet, so create it first."}</p>
       <p className="text-[11px] text-nex-muted">Don't know the employer? Pick <span className="text-nex-silver">LIFE LLC / OUTSIDE SOURCE INCOME</span> in the invoice.</p>
       <button type="button" disabled={!who} onClick={() => setOpen(true)} data-testid="fin-paycheck-create-invoice" className={btnGold}>{who ? "Create invoice" : "Loading…"}</button>
     </div>
@@ -95,8 +95,11 @@ export default function PaycheckForm(props) {
   const [owed, setOwed] = useState(props.invoices?.length ? props.invoices : null);
   useEffect(() => {  // opened without the board's week invoices: find this resident's invoice pay still to log
     if (owed) return;
-    finApi.get("/paychecks-owed").then((d) => setOwed((d.owed || []).filter((o) => o.resident_id === props.residentId).map((o) => ({ ...o, amount: o.line_pay, pay_date: o.period_end, logged: false }))))
-      .catch(() => setOwed([]));
+    Promise.all([finApi.get("/paychecks-owed"), finApi.get("/residents", { status: "all" })]).then(([d, rs]) => {
+      const open = (d.owed || []).filter((o) => o.resident_id === props.residentId).map((o) => ({ ...o, amount: o.line_pay, pay_date: o.period_end, logged: false }));
+      const week = ((rs.residents || []).find((x) => x.id === props.residentId)?.week_invoices || []).filter((w) => !open.some((o) => o.line_id === w.line_id));
+      setOwed([...open, ...week]);
+    }).catch(() => setOwed([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!owed) return <div className="p-4 text-xs text-nex-muted" data-testid="fin-paycheck-form-loading">Checking for invoices…</div>;
   return <PaycheckFormInner {...props} invoices={owed} />;
@@ -147,12 +150,20 @@ function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCance
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   const ro = !!line;
+  const [second, setSecond] = useState(false);
+  const done = invoices.filter((x) => x.logged);
   const needInv = !line && f.source !== "cash_payment" && !f.legacy_backfill;
 
   if (needInv) return (  // outside the paycheck <form>: the invoice form is its own form
     <div data-testid="fin-paycheck-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
       {invoices.length > 0 && <InvoicePicker invoices={invoices} line={line} onPick={pick} onClear={clear} />}
-      <NeedInvoice residentId={residentId} f={f} onMade={onDone} />
+      {done.length > 0 && !second ? (
+        <div data-testid="fin-paycheck-already-logged" className="p-3 border border-emerald-400/40 rounded-sm bg-emerald-500/[0.05] space-y-2">
+          <p className="text-sm text-emerald-100">This week's paycheck is already logged from invoice {done.map((x) => `#${x.invoice_number} (${x.vendor_name} · ${money(x.amount)})`).join(", ")}.</p>
+          <p className="text-[11px] text-nex-muted">Only add another invoice if they also worked a 2nd job for a different employer this week.</p>
+          <button type="button" onClick={() => setSecond(true)} data-testid="fin-paycheck-add-second-job" className={btnGold}>Add a 2nd-job invoice</button>
+        </div>
+      ) : <NeedInvoice residentId={residentId} f={f} onMade={onDone} second={second} />}
       <div className="flex items-center gap-2 text-[11px] text-nex-muted">Taking a cash payment instead?
         <button type="button" onClick={() => setF((x) => autoSplit({ ...x, source: "cash_payment" }))} data-testid="fin-paycheck-form-cash-instead" className="underline hover:text-nex-gold">Record a cash payment</button>
         {onCancel && <button type="button" onClick={onCancel} data-testid="fin-paycheck-form-cancel-need" className="ml-auto underline">Cancel</button>}</div>
