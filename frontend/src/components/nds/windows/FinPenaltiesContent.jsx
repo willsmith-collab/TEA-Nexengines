@@ -16,7 +16,14 @@ export default function FinPenaltiesContent() {
     }), [view]);
   const ids = (state.data?.residents || []).map((x) => x.id).join(",");
   const [areas, setAreas] = React.useState({});
-  React.useEffect(() => { if (ids) finApi.get("/penalties/c2c", { rids: ids }).then((d) => setAreas(d.areas)).catch(() => {}); }, [ids]);
+  const loadAreas = React.useCallback(() => { if (ids) finApi.get("/penalties/c2c", { rids: ids }).then((d) => setAreas(d.areas)).catch(() => {}); }, [ids]);
+  React.useEffect(() => { loadAreas(); }, [loadAreas]);
+  React.useEffect(() => {  // something got fixed in another window: refresh the pills
+    const again = () => { load(); loadAreas(); };
+    const evs = ["fin:paycheck-logged", "docs:changed", "focus"];
+    evs.forEach((ev) => window.addEventListener(ev, again));
+    return () => evs.forEach((ev) => window.removeEventListener(ev, again));
+  }, [load, loadAreas]);
 
   if (selected) return <FinPenaltiesDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
   return (
@@ -26,7 +33,7 @@ export default function FinPenaltiesContent() {
         : (
           <FinRoster prefix="fin-penalties" icon={Gavel} view={view} setView={setView} counts={state.data.counts}
             residents={state.data.residents} onOpen={setSelected} onRefresh={load}
-            nameExtra={(r) => <div className="flex items-center gap-2 max-w-[760px]"><div className="hidden md:block"><C2CPills r={r} a={areas[r.id]} open={state.data.open[r.id] || 0} /></div><TextPill r={r} /></div>} owedOf={(r) => Math.max(-(r.balances?.penalty || 0), 0)}
+            nameExtra={(r) => <div className="flex items-center gap-2 max-w-[760px]"><div className="hidden md:block"><C2CPills r={r} a={areas[r.id]} open={state.data.open[r.id] || 0} onNcn={setSelected} /></div><TextPill r={r} /></div>} owedOf={(r) => Math.max(-(r.balances?.penalty || 0), 0)}
             renderRight={(r) => {
               const owed = Math.max(-r.balances.penalty, 0);
               const n = state.data.open[r.id] || 0;

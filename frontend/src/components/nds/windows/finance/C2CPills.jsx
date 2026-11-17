@@ -3,6 +3,9 @@ import { MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useFloatingWindows } from "@/lib/floatingWindows";
+
+const satOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7) + 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  // Monday of this Sat→Fri week
 
 const AREAS = [["employed", "Employed"], ["schedule", "Schedule"], ["paycheck", "Paycheck"], ["rent_pact", "Rent & PACT"], ["checkin", "Check-in"],
   ["session", "CM session"], ["documents", "Docs"], ["baseline", "Baseline"], ["ncn", "No NCN"]];
@@ -11,13 +14,27 @@ const TIP = { employed: "Marked employed with an employer", schedule: "Work shif
   documents: "Every required document signed", baseline: "C2C baseline completed", ncn: "No open NCN" };
 
 /** Every C2C compliance area for one resident: green met, red not. */
-export function C2CPills({ r, a, open }) {
+export function C2CPills({ r, a, open, onNcn }) {
+  const { openWindow } = useFloatingWindows();
+  const name = `${r.first_name} ${r.last_name}`;
+  const file = (tab, label) => openWindow("campus_residents", { title: `Campus Residents · ${name}`, focus: { residentId: r.id, tab }, nonce: `${label}-${Date.now()}` });
+  const go = {
+    employed: () => openWindow("fin_paychecks", { title: "Paycheck Intake" }),
+    schedule: () => openWindow("res_work_schedule", { title: `Work schedule · ${name}`, residentId: r.id, startWeek: satOf() }),
+    paycheck: () => openWindow("fin_paycheck_form", { title: `Log paycheck · ${name}`, residentId: r.id }),
+    rent_pact: () => file("financial", "rent"),
+    checkin: () => file("checkins", "checkin"),
+    session: () => openWindow("re_session", { title: `Sit-Down Session · ${name}`, residentId: r.id, name }),
+    documents: () => file("documents", "docs"),
+    baseline: () => file("roadmap", "baseline"),
+    ncn: () => onNcn(r),
+  };
   const v = { employed: r.employed && !!r.employer, schedule: !!r.work_hours, paycheck: r.paycheck_this_week || (r.week_invoices || []).length > 0, ncn: !open, ...(a || {}) };
   return (
     <div className="flex flex-wrap gap-1" data-testid={`c2c-pills-${r.id}`}>
       {AREAS.map(([k, label]) => (
-        <span key={k} title={`${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"}`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
-          className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap ${v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10"}`}>{label}</span>))}
+        <button type="button" key={k} onClick={(e) => { e.stopPropagation(); go[k](); }} title={`${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"} · open to fix`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
+          className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/25" : "border-red-400/60 text-red-300 bg-red-500/10 hover:bg-red-500/25"}`}>{label}</button>))}
     </div>
   );
 }

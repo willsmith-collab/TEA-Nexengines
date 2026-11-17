@@ -16,7 +16,7 @@ async def compliance(db, rids: list) -> dict:
     today = datetime.now(ET).date()
     since = (today - timedelta(days=6)).isoformat()
     checkin = set(await db["re_checkin_answers"].distinct("resident_id", {"resident_id": {"$in": rids}, "submitted_at": {"$gte": since}}))
-    session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since}}))
+    session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since}, "status": {"$in": ["submitted", "reviewed"]}}))
     unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "status": "pending"}))
     baseline = set(await db["c2c_baseline_records"].distinct("resident_id", {"resident_id": {"$in": rids}}))
     dues = await asyncio.gather(*(weeks_for(db, rid) for rid in rids), return_exceptions=True)
