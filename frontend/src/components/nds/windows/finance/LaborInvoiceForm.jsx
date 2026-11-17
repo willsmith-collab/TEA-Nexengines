@@ -20,7 +20,7 @@ function LaborLine({ r, onChange, onRemove }) {
         <button type="button" onClick={onRemove} aria-label={`Remove ${r.name}`} data-testid={`labor-remove-${r.id}`} className="ml-auto text-nex-muted hover:text-red-300"><X className="h-3.5 w-3.5" /></button></div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {COLS.map(([k, label]) => <label key={k} className="space-y-0.5 block"><span className="nds-label-dim text-[9px]">{label}</span>
-          <input type="number" min="0" step="0.01" value={r[k] ?? ""} placeholder={k === "exact" ? "hours × rate" : ""} disabled={k !== "exact" && exact(r)} onChange={(e) => onChange({ ...r, [k]: e.target.value })} data-testid={`labor-${k}-${r.id}`} className={`${field} w-full text-right disabled:opacity-40`} /></label>)}
+          <input type="number" min="0" step="0.01" value={k !== "exact" && exact(r) ? "" : r[k] ?? ""} placeholder={k === "exact" ? "hours × rate" : exact(r) ? "—" : ""} disabled={k !== "exact" && exact(r)} onChange={(e) => onChange({ ...r, [k]: e.target.value })} data-testid={`labor-${k}-${r.id}`} className={`${field} w-full text-right disabled:opacity-40`} /></label>)}
       </div>
       <div className="flex flex-wrap gap-x-4 font-mono text-[11px]">
         <span className="text-nex-gold" data-testid={`labor-line-${r.id}`}>Bill to vendor {money(billOf(r))}</span>

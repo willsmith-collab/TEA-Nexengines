@@ -1,0 +1,38 @@
+{
+  "summary": "Retest of the iter 350 fixes. Backend pytest (test_iter351_ncn_fail_exact.py): 4 of 6 passed. (1) SMS + NCN when the send fails: the backend logic is right. ncn:true with a 555 number (invalid_phone) returns 502, and no fin_penalties or fin_transactions rows are made (LOC balance 0). On localhost:8001 the body is the expected JSON {'detail':\"The text didn't go through (invalid phone) · no NCN was given and nothing was charged\"}. Through the public URL, however, Cloudflare swaps the 502 body for its own HTML error page. In the UI the toast reads 'The origin web server returned an invalid or incomplete response to Cloudflare. This typically indicates the origin is overloaded or misconfigured.' The dialog stays open. ncn:false still returns 200 {status:'invalid_phone'}, and the toast correctly reads \"Text to TEST_NCN didn't go through (invalid phone)\" (error type). (2) Portal pill at 390px: all 50 c2c-portal pills are visible and sit next to the SMS pill. Nothing is clipped and there is no horizontal scroll. Days show past 48h, e.g. 'PORTAL 113H AGO (4D)', 'PORTAL 70H AGO (2D)'. The test resident shows 'PORTAL 5H AGO' with data-ok=yes. (3) Exact pay: the backend stores reg/ot/pay_rate/bill_rate = 0 even when 10/2/15/20 are sent with exact_pay 400. line_bill = line_pay = 400 and agency is 0. The vendor's default rates are not overwritten. The stored labor PDF (GET /api/fin/invoices/{iid}/document) row reads 'TEST_NCN QA351 | — | — | Exact | $400.00'. The generic PDF (GET /api/fin/invoices/{iid}/pdf, invoice_pdf.py) still shows '0 | $0.00/hr | $400.00' for that line, with no 'Exact' label. UI: typing an exact amount disables reg/ot/pay/bill. The POST body sends reg_hours 0, ot_hours 0, pay_rate 0, bill_rate 0, exact_pay 400; it returns 201 and the toast reads 'Invoice #… created · $400.00'. Hours lines are unchanged (260/195). (4) Regression: the 'Invoice-backed · #F83D4AC2' pill on the resident Paychecks card opens invoice-preview-dialog. The dialog is read-only (0 inputs, 1 Close button), shows the 'exact amount' line Bill 400 / Resident pay 400 / Agency 0, and closes on Escape.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/penalties/c2c/{rid}/text (ncn:true, send failed)", "issue": "Uses HTTP 502. Cloudflare in front of the app replaces 5xx bodies with an HTML page, so the friendly detail never reaches the client. The user sees Cloudflare's 'origin web server returned an invalid or incomplete response' message, which looks like a server outage. Use a 4xx code instead (e.g. 409 or 422; 424 also works) so the JSON detail gets through. The no-charge logic itself works.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/invoices/{iid}/pdf (finance_engine/invoice_pdf.py)", "issue": "For exact_pay lines the generic invoice PDF still shows Hours 0 and Cost/Hour '$0.00/hr'. Only the stored labor PDF (/document, labor_invoice._pdf) shows 'Exact'. The review request named /pdf, so apply the same 'Exact' label (and '—' hours) in invoice_pdf.py when line.exact_pay is true."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "SMS dialog with NCN ticked, text fails", "issue": "The toast shows Cloudflare's generic 502 text instead of \"The text didn't go through (invalid phone) · no NCN was given and nothing was charged\". The cause is the 502 status (see backend). The dialog stays open, which is fine.", "affected_selectors": ["[data-testid=c2c-sms-send]"]}
+    ],
+    "design_issues": [
+      {"screen": "LaborInvoiceForm", "issues": ["When an exact amount is typed, the disabled reg/ot/pay/bill inputs still show their old values (10/2/15/20, dimmed), but 0 is sent. Consider clearing them or showing a placeholder so users don't think the hours were recorded."]},
+      {"screen": "NCN board desktop", "issues": ["On some rows the 'No NCN' pill wraps onto a second line while other rows fit on one, so row heights are uneven (cosmetic)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter351_ncn_fail_exact.py", "/app/test_reports/pytest/pytest_iter351.xml"],
+  "action_items": [
+    "c2c_compliance.text_resident: change the failed-send status from 502 to a 4xx (e.g. 409 or 422) so Cloudflare does not replace the JSON detail; then the existing finErr toast will show the friendly message",
+    "invoice_pdf.py: label exact_pay lines as 'Exact' (hours '—') instead of '0 · $0.00/hr'"
+  ],
+  "critical_code_review_comments": [
+    "text_resident with ncn:true sends the 'NCN … $10 added to your line of credit' text before _give_ncn runs. If _give_ncn then raises, the resident was told they were charged when they were not. Consider wrapping it, or giving the NCN only after confirming the send.",
+    "With ncn:true and a failed send, CC staff copies are skipped (raise happens before the CC loop). This is probably intended, but note it.",
+    "Any other backend path that returns 502/503 with a user-facing detail will hit the same Cloudflare body swap; prefer 4xx for business errors."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter351_ncn_fail_exact.py"],
+  "success_rate": {"backend": "67% (4/6; 2 failing = Cloudflare-swallowed 502 detail, generic /pdf lacks 'Exact')", "frontend": "80% (4/5 flows; NCN failure toast shows Cloudflare text)"},
+  "seed_data_creation": "Temporary TEST_NCN QA351 resident (…a351, phone 843-555-0189) and TEST_Vendor QA351 from the pytest fixture; TEST_NCN QA352 (…a352) for the localhost vs public check; TEST_NCN QA350 + TEST_Vendor QA350 via ui_iter350_fixture.py for UI. All deleted, including derived fin_*/sms_* rows and invoices; a search across all collections found nothing left.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `pytest tests/test_iter351_ncn_fail_exact.py -n 0` (it creates and removes its own data). Use ui_iter350_fixture.py make/rm for UI data. Through the public URL, 5xx bodies are replaced by Cloudflare HTML; check backend details on localhost:8001 if needed. The stored labor PDF is /api/fin/invoices/{iid}/document; the generic one is /pdf. SMS gateway is real; 555 numbers return invalid_phone.",
+  "rca of the issue": "Repro: as SA, POST /api/fin/penalties/c2c/{rid}/text {ncn:true} for a resident with a 555 number. On localhost:8001 it returns 502 application/json with the friendly detail. Through the public URL it returns 502 text/html with server: cloudflare (Cloudflare error page). Axios gets HTML, and the toast shows Cloudflare's text. Fix: return a 4xx."
+}

@@ -1536,3 +1536,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-11-17: NCN SMS dialog can copy staff (GET /api/fin/penalties/c2c/staff; cc_staff_ids on text -> each staff gets 'Copy · X texted Y: msg'). Self-tested UI; real send not tested. Not deployed.
 - 2026-11-17: NCN C2C pills only open if user has the target card (CARDS map in C2CPills.jsx: employed/paycheck cap_fin_02; schedule/rent/baseline cap_00; checkin/session cap_re_checkin|cap_00; docs cap_re_docs|cap_doc_center|cap_00; ncn cap_fin_04); otherwise color shown, locked. Verified with a temp staff (cap_fin_04 only): 392 locked, NCN pill opens.
 - 2026-11-17: Every paycheck must come from an invoice: POST /fin/paychecks 422 for employer_paycheck/outside_income (cash_payment & legacy_backfill allowed); resident portal log already 410. PaycheckForm: loads owed + week invoices when opened bare; if week already logged -> 'already logged' panel + 'Add a 2nd-job invoice'; else NeedInvoice -> LaborInvoiceForm prefilled (Sun→Sat work week paid on that Friday; hint LIFE LLC / OUTSIDE SOURCE INCOME). labor-invoices create runs invoice_pc_sync for its residents (paycheck auto-logged). drop_orphans voids auto-logged paychecks of voided invoices. StaffLogPaycheck non-backfill opens fin_paycheck_form. Outside income option removed. Tested iteration_348/349 + self-check. Not deployed.
+
+## 2026-11-17 — Invoice preview, portal pill, SMS NCN, exact-amount invoices
+- Paycheck "Invoice-backed" pill opens a read-only invoice preview (InvoicePreview.jsx, GET /api/fin/invoices/{id}).
+- NCN board: "Portal Nh ago" pill per resident (from sys_presence), red when >24h or never; days shown past 48h. API: /fin/penalties/c2c returns areas[rid].portal_seen.
+- NCN board SMS: "Give an NCN" checkbox → $10 restitution straight to LOC (SA/case manager only). If the text fails, 422 and nothing is charged.
+- Labor invoices with an exact amount: bill = resident pay = exact amount, agency share $0; hours/rates stored as 0; PDFs show "Exact".
+- Tested: iteration_350, iteration_351 (502→422 fix and generic PDF "Exact" applied after).

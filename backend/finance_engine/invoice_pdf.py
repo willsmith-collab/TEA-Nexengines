@@ -27,10 +27,13 @@ def resident_rows(lines: list, names: dict, resident_ids: list) -> list:
     for ln in lines:
         desc = ln.get("description") or ""
         reg, ot = ln.get("reg_hours"), ln.get("ot_hours")
-        if reg is None and (m := HRS.search(desc)):
+        exact = bool(ln.get("exact_pay"))  # exact amount: no hours or rate, the item reads "exact amount"
+        if exact:
+            reg = ot = None
+        elif reg is None and (m := HRS.search(desc)):
             reg, ot = float(m.group(1)), float(m.group(2) or 0)
         total = round(float(ln.get("line_total") or 0), 2)
-        rate = ln.get("bill_rate")
+        rate = None if exact else ln.get("bill_rate")
         if rate is None and reg:
             rate = round(total / (reg + OT_X * (ot or 0)), 2)
         name = ln.get("resident_name") or names.get(ln.get("resident_id")) or desc.split(" · ")[0]
