@@ -1,0 +1,39 @@
+{
+  "summary": "Tested backend and frontend for the 'one place at a time' rule. Backend: 14 of 15 pytest checks pass. Covered: the roster folds PMC partner records into the staff row; clashes flagged by email (any letter case) and by linked_accounts; @partner.desk shadow emails ignored; Pastor Tim Carter flagged against William O. Smith (super_admin b498...); keep-one archives the other record(s) (staff disabled, partner set inactive and its partner_user logins disabled, pending docs voided, people_log written); keep-one returns 403 if it would archive a Super Admin or yourself, and 404 if the person is in only one group; move retires the source (moved_out_at, audit has source_retired_at); moving an active resident returns 409 and a super_admin staff returns 403; retire_past_moves called directly returns 1, then 0. After a backend restart nothing new was retired (System people_log=1, users moved_out=1, unretired audits=0 before and after). One failure: moving back to a kind whose record was retired gets past the link check but is then blocked with 409 'A staff account with that email already exists', because the retired record keeps the email. Frontend (1920x1080, QA SA, /admin/w/people_profiles): all 3 PMC leads show the 'PMC partner record' pill and their partner rows are not listed separately; Heather's pill opens her Partner PersonDetail; Pastor Tim shows 'ALSO STAFF · PICK ONE' and William O. Smith shows 'ALSO PARTNER · PICK ONE'; the dialog opens with 2 radio options, Save disabled until a pick, Cancel closes it (no mutation on real people). With a TEST_ clash pair: Keep as Partner shows toast 'TEST_UIOP Clash kept as Partner · Staff record archived', the staff row leaves Active and appears under Archived. The MovePerson dialog says 'Their partner record is archived, and both stay linked'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/people/move", "issue": "You can't move someone back to a kind they were moved out of (e.g. staff→partner→staff). The link check is passed (retired records are skipped), but the email check (db.users.find_one({email}) / db.par_partners.find_one({email})) also counts retired records, so it returns 409 'A staff account with that email already exists'. Fix: when the existing same-email record is retired/linked, reactivate it (clear moved_out_at, set status active) instead of inserting, or limit the uniqueness check to active records."},
+      {"endpoint": "POST /api/people/keep-one", "issue": "The docstring and the dialog say the archived record 'stays linked'. But when the clash comes only from a shared email, keep_one/retire never writes linked_accounts between the kept and archived records, so nothing actually links them."},
+      {"endpoint": "POST /api/people/keep-one", "issue": "Edge case: if body is a folded PMC partner row (kind=partner, type pmc_lead), fold() drops it from 'rest', so drop = every other row in the cluster, including the staff record (blocked only if super_admin). The UI can't send this, but the API can. Suggest rejecting pmc_lead rows with 422."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MovePerson MoveForm", "issue": "taken(k) disables a target kind if any linked record exists, retired or not. So the UI never allows moving back to a retired kind, even though the backend link check now allows it.", "selector": "[data-testid=move-to-staff]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "People roster", "issues": ["Rows with the 'PMC partner record' pill or the red clash pill push the Kind/signed pills left, so the pill columns don't line up across rows (minor).", "The Pastor Tim keep-one dialog offers 'Keep as Partner' even though the other record is a Super Admin. Picking it only fails with a 403 after Save. Consider disabling that option with a hint."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_people_one_place_iter354.py", "/app/backend/tests/ui_people_one_place_fixture.py", "/app/test_reports/pytest/iter354.xml"],
+  "action_items": [
+    "Allow a move back to a retired kind: reactivate the retired same-email record, or make the email uniqueness check skip retired (moved_out_at) records",
+    "MoveForm: only disable a target if its linked record is active (the /links response already returns status)",
+    "keep-one: write linked_accounts between the kept and archived records, or change the 'stays linked' text",
+    "keep-one: reject kind=partner pmc_lead ids that are folded under staff"
+  ],
+  "critical_code_review_comments": [
+    "people_moves.retire_past_moves updates sys_audit by (at, from.id) rather than the audit's id. This works, but id is more precise.",
+    "roster() calls clusters(), which reloads every source even when a kind filter is set. This costs an extra full scan and is fine at the current size.",
+    "Staff row 'subtitle' for Will SA shows 'Super Admin', and the clash dialog shows 'William O. Smith · Super Admin', which is clear."
+  ],
+  "updated_files": ["/app/backend/tests/test_people_one_place_iter354.py", "/app/backend/tests/ui_people_one_place_fixture.py"],
+  "success_rate": {"backend": "93% (14/15)", "frontend": "100%"},
+  "seed_data_creation": "Only temporary TEST_ records (test-op-*, test-ui-op-*), all removed afterwards (0 left). No real people were changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sign in via page.request POST /api/auth/sign-in (QA SA), then set localStorage nex_token. People window: /admin/w/people_profiles. Move dialog: /admin/users → console-tab-partners → move-person-{id}. Use `python3 tests/ui_people_one_place_fixture.py make|rm` for a TEST_ clash pair. The pytest file seeds and cleans its own data through pymongo. Real ids: Will SA b498275a (clashes with Pastor Tim efb77a12); PMC staff/partner pairs: c43d67f2/1c1c07dd, 27026dd8/5cc57601, 073dc3c9/88a40d67.",
+  "rca of the issue": "Move-back 409: move() checks email uniqueness against all users/par_partners docs, and retire() keeps the old doc (status disabled/inactive, same email). So the doc retired by the first move blocks the second move."
+}

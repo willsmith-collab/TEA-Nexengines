@@ -1551,3 +1551,14 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-17 — NCN board sort
 - "Worst to best" (most red pills first, counting only pills shown by the filter; ties A–Z) replaces "Most urgent" on the NCN board and is the default. Tested iteration_353.
+
+## 2026-11-17 — One place at a time (People)
+- Moves (people_moves.py) now retire the old staff/partner record (archived, linked); moving an active resident needs Archive first; Super Admins cannot be moved.
+- Startup catch-up retire_past_moves retires sources of earlier moves (fixes Carrie Bolden on prod after deploy).
+- People directory: PMC partner rows fold into the staff card (PMC partner record pill); other clashes flagged "Also X · pick one" → POST /api/people/keep-one archives the others.
+- Tested iteration_354 (backend 14/15, frontend 100
+## 2026-11-17 — One place at a time (People)
+- Moves (people_moves.py) now retire the old staff/partner record (archived, linked); moving an active resident needs Archive first; Super Admins cannot be moved.
+- Startup catch-up retire_past_moves retires sources of earlier moves (fixes Carrie Bolden on prod after deploy).
+- People directory: PMC partner rows fold into the staff card ("PMC partner record" pill); other clashes flagged "Also X · pick one" → POST /api/people/keep-one archives the others.
+- Tested iteration_354 (backend 14/15, frontend 100%). Open minor: move back to a retired kind blocked by email check; email-only keep-one doesn't write linked_accounts; dialog offers keeping a non-SA record vs a Super Admin (403 after save); pmc_lead keep-one via API.
