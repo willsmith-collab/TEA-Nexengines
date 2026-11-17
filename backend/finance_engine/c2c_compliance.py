@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from .common import C, RESIDENTS
 
 ET = ZoneInfo("America/New_York")
+NCN_AMOUNT = 10.0
 
 
 async def compliance(db, rids: list) -> dict:
@@ -19,15 +20,17 @@ async def compliance(db, rids: list) -> dict:
     session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since}, "status": {"$in": ["submitted", "reviewed"]}}))
     unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "status": "pending"}))
     baseline = set(await db["c2c_baseline_records"].distinct("resident_id", {"resident_id": {"$in": rids}}))
+    seen = {d["key"][9:]: d.get("last_seen") async for d in db["sys_presence"].find({"key": {"$in": [f"resident:{x}" for x in rids]}}, {"_id": 0, "key": 1, "last_seen": 1})}
     dues = await asyncio.gather(*(weeks_for(db, rid) for rid in rids), return_exceptions=True)
     out = {}
     for rid, d in zip(rids, dues):
         ok = isinstance(d, dict) and (d.get("rent_behind") or 0) <= 0.005 and (d.get("cm_behind") or 0) <= 0.005
-        out[rid] = {"rent_pact": ok, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "baseline": rid in baseline}
+        out[rid] = {"rent_pact": ok, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "baseline": rid in baseline,
+                   "portal_seen": datetime.fromtimestamp(seen[rid], ET).isoformat() if seen.get(rid) else None}
     return out
 
 
-async def text_resident(db, rid: str, message: str, user: dict, cc: list | None = None) -> dict:
+async def text_resident(db, rid: str, message: str, user: dict, cc: list | None = None, ncn: bool = False) -> dict:
     from resident_engine.common import decrypt  # noqa: PLC0415
     from sms_engine import SmsNotificationEngine  # noqa: PLC0415
     from sms_panel import PREFS, normalize_e164  # noqa: PLC0415
@@ -43,6 +46,9 @@ async def text_resident(db, rid: str, message: str, user: dict, cc: list | None 
     eng = SmsNotificationEngine(db)
     if not eng.enabled or not eng.has_credentials():
         raise HTTPException(status_code=503, detail="Texting isn't set up yet")
+    note = message.strip()
+    if ncn:
+        message = f"NCN (Non Compliance Notice): {message.strip()} · ${NCN_AMOUNT:,.2f} restitution has been added to your line of credit."
     out = await eng.send(recipient_phone=phone, recipient_name=f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(), message_body=message.strip(),
                          recipient_user_id=rid, recipient_kind="resident", category="staff_direct", actor_email=user.get("email"),
                          related_entity={"type": "ncn_board", "id": rid}, trigger="ncn_board_text")
@@ -56,4 +62,17 @@ async def text_resident(db, rid: str, message: str, user: dict, cc: list | None 
                        message_body=f"Copy · {user.get('name') or 'Staff'} texted {rname}: {message.strip()}", category="staff_direct",
                        actor_email=user.get("email"), related_entity={"type": "ncn_board", "id": rid}, trigger="ncn_board_text_cc")
         copied.append(u.get("name") or u["email"])
-    return {"status": (out or {}).get("status", "sent"), "sent_at": date.today().isoformat(), "copied": copied}
+    pen = await _give_ncn(db, user, rid, note) if ncn else None
+    return {"status": (out or {}).get("status", "sent"), "sent_at": date.today().isoformat(), "copied": copied, "ncn_penalty_id": pen}
+
+
+async def _give_ncn(db, user: dict, rid: str, message: str) -> str:
+    """$10 NCN restitution straight onto the resident's line of credit (same as an incident NCN)."""
+    from .loans import straight_to_loc  # noqa: PLC0415
+    from .penalties import PenaltyIn, issue  # noqa: PLC0415
+    label = f"NCN · texted from NCN board · {message.strip()[:200]}"
+    pen = await issue(db, user, PenaltyIn(resident_id=rid, penalty_type="restitution", amount=NCN_AMOUNT, reason=label, reference_type="ncn_board_text"))
+    t = await db[C["transactions"]].find_one({"id": pen["ledger_txn_id"]}, {"_id": 0})
+    if t:
+        await straight_to_loc(db, user, {**t, "description": label}, "NCN restitution")
+    return pen["id"]

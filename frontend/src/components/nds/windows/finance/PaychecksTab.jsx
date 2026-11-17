@@ -13,6 +13,7 @@ import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { NoCashToggle } from "./NoCashToggle";
+import { InvoicePreview } from "./InvoicePreview";
 
 function WaterfallAlert({ pc, onChanged }) {
   const [note, setNote] = useState("");
@@ -36,6 +37,7 @@ function WaterfallAlert({ pc, onChanged }) {
 export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditing = false }) {
   const [flagging, setFlagging] = useState(false);
   const [editing, setEditing] = useState(startEditing);
+  const [invOpen, setInvOpen] = useState(false);
   const { openWindow } = useFloatingWindows();
   const editInCampus = () => openWindow("campus_residents", { title: "Campus Residents", focus: { residentId: pc.resident_id, tab: "financial", paycheckId: pc.id } });
   const [voiding, setVoiding] = useState(false);
@@ -65,11 +67,12 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         {pc.legacy_import && <Chip tone="grey" data-testid={`fin-paycheck-item-imported-${pc.id}`}>Imported</Chip>}
         {pc.received && <span data-testid={`fin-paycheck-item-received-${pc.id}`} className="font-mono text-[10px] text-sky-200">Paid by {[pc.received.check ? `check ${money(pc.received.check)} → bank` : "", pc.received.cash ? `cash ${money(pc.received.cash)} → Petty Cash` : ""].filter(Boolean).join(" + ")}</span>}
         {pc.source_info?.kind === "invoice" && (
-          <span title={pc.source_info.label || ""} data-testid={`fin-paycheck-item-invoice-${pc.id}`}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/10 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase">
+          <button type="button" disabled={!pc.invoice_id} onClick={() => setInvOpen(true)} title={`${pc.source_info.label || ""}${pc.invoice_id ? " · click to view the invoice" : ""}`} data-testid={`fin-paycheck-item-invoice-${pc.id}`}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/10 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase hover:bg-emerald-500/25 transition-colors disabled:cursor-default">
             <FileCheck2 className="h-3 w-3" /> Invoice-backed{pc.source_info.invoice_short_id ? ` · #${pc.source_info.invoice_short_id}` : ""}
-          </span>
+          </button>
         )}
+        {pc.invoice_id && <InvoicePreview id={pc.invoice_id} open={invOpen} onOpenChange={setInvOpen} />}
         <span className="ml-auto font-mono text-sm text-nex-gold">{money(pc.gross_amount)}</span>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">

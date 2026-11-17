@@ -34,7 +34,7 @@ class HoursIn(BaseModel):
     reg_hours: float = Field(ge=0, le=168)
     ot_hours: float = Field(default=0, ge=0, le=168)
     pay_rate: float = Field(default=0, ge=0, le=500)
-    bill_rate: float = Field(gt=0, le=500)
+    bill_rate: float = Field(ge=0, le=500)
     exact_pay: Optional[float] = Field(default=None, ge=0, le=100000)  # typed resident pay: replaces hours × pay rate
 
 
@@ -194,6 +194,10 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Enter hours or an exact pay amount for at least one resident")
         if any(x.exact_pay is None and x.pay_rate <= 0 for x in rows):
             raise HTTPException(status_code=422, detail="Enter a pay rate, or an exact pay amount, for every resident")
+        if any(x.exact_pay is None and x.bill_rate <= 0 for x in rows):
+            raise HTTPException(status_code=422, detail="Enter a bill rate for every resident paid by the hour")
+        if any(x.exact_pay is not None and x.exact_pay <= 0 for x in rows):
+            raise HTTPException(status_code=422, detail="An exact pay amount must be more than $0.00")
         rids = [x.resident_id for x in rows]
         if len(set(rids)) != len(rids):
             raise HTTPException(status_code=422, detail="Each resident can only appear once")
@@ -212,9 +216,12 @@ def build(db, get_user) -> APIRouter:
         for x in rows:
             nm = _name(res[x.resident_id])
             rate, pay_rate = round(x.bill_rate, 2), round(x.pay_rate, 2)
-            bill = round(x.reg_hours * rate + x.ot_hours * rate * OT_X, 2)
-            pay = round(x.exact_pay, 2) if x.exact_pay is not None else round(x.reg_hours * pay_rate + x.ot_hours * pay_rate * OT_X, 2)
-            desc = f"{nm} · {x.reg_hours:g} hrs" + (f" (+{x.ot_hours:g} OT)" if x.ot_hours else "")
+            if x.exact_pay is not None:  # exact amount: the whole amount is the resident's, nothing to the agency
+                bill = pay = round(x.exact_pay, 2)
+            else:
+                bill = round(x.reg_hours * rate + x.ot_hours * rate * OT_X, 2)
+                pay = round(x.reg_hours * pay_rate + x.ot_hours * pay_rate * OT_X, 2)
+            desc = f"{nm} · {x.reg_hours:g} hrs" + (f" (+{x.ot_hours:g} OT)" if x.ot_hours else "") if x.exact_pay is None else f"{nm} · exact amount"
             lines.append({"id": new_id(), "invoice_id": iid, "resident_id": x.resident_id, "resident_name": nm, "description": desc,
                           "quantity": 1, "unit_amount": bill, "line_total": bill, "bucket": "payroll", "bill_rate": rate,
                           "reg_hours": x.reg_hours, "ot_hours": x.ot_hours, "line_bill": bill,

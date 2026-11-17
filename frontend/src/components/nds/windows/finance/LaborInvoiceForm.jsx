@@ -10,6 +10,7 @@ const n = (v) => Number(v) || 0;
 const amt = (r, rate) => n(r.reg) * n(rate) + n(r.ot) * n(rate) * 1.5;
 const exact = (r) => String(r.exact ?? "").trim() !== "";
 const payOf = (r) => (exact(r) ? n(r.exact) : amt(r, r.pay));  // typed exact pay wins; empty = hours × pay rate
+const billOf = (r) => (exact(r) ? n(r.exact) : amt(r, r.bill));  // exact amount: all of it is the resident's, agency keeps nothing
 const COLS = [["reg", "Reg hrs"], ["ot", "OT hrs (1.5×)"], ["pay", "Pay rate $"], ["bill", "Bill rate $"], ["exact", "Exact pay $ (optional)"]];
 
 function LaborLine({ r, onChange, onRemove }) {
@@ -19,11 +20,11 @@ function LaborLine({ r, onChange, onRemove }) {
         <button type="button" onClick={onRemove} aria-label={`Remove ${r.name}`} data-testid={`labor-remove-${r.id}`} className="ml-auto text-nex-muted hover:text-red-300"><X className="h-3.5 w-3.5" /></button></div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {COLS.map(([k, label]) => <label key={k} className="space-y-0.5 block"><span className="nds-label-dim text-[9px]">{label}</span>
-          <input type="number" min="0" step="0.01" value={r[k] ?? ""} placeholder={k === "exact" ? "hours × rate" : ""} disabled={k === "pay" && exact(r)} onChange={(e) => onChange({ ...r, [k]: e.target.value })} data-testid={`labor-${k}-${r.id}`} className={`${field} w-full text-right disabled:opacity-40`} /></label>)}
+          <input type="number" min="0" step="0.01" value={r[k] ?? ""} placeholder={k === "exact" ? "hours × rate" : ""} disabled={(k === "pay" || k === "bill") && exact(r)} onChange={(e) => onChange({ ...r, [k]: e.target.value })} data-testid={`labor-${k}-${r.id}`} className={`${field} w-full text-right disabled:opacity-40`} /></label>)}
       </div>
       <div className="flex flex-wrap gap-x-4 font-mono text-[11px]">
-        <span className="text-nex-gold" data-testid={`labor-line-${r.id}`}>Bill to vendor {money(amt(r, r.bill))}</span>
-        <span className="text-sky-200" data-testid={`labor-pay-amt-${r.id}`}>Resident pay {money(payOf(r))}{exact(r) ? " · exact amount" : ""} · not on invoice</span>
+        <span className="text-nex-gold" data-testid={`labor-line-${r.id}`}>Bill to vendor {money(billOf(r))}</span>
+        <span className="text-sky-200" data-testid={`labor-pay-amt-${r.id}`}>Resident pay {money(payOf(r))}{exact(r) ? " · exact amount · all to resident, none to agency" : " · not on invoice"}</span>
       </div>
     </li>
   );
@@ -57,9 +58,9 @@ export default function LaborInvoiceForm({ onDone, onCancel, prefill }) {
   const second = !!(main && f.vendor_id && f.vendor_id !== main);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const addRes = (id) => { const r = all.find((x) => x.id === id); if (r) setRows((x) => [...x, { id, name: `${r.first_name} ${r.last_name}${isArchived(r) ? " (Archived)" : ""}`, reg: "", ot: "", pay: def.pay, bill: def.bill }]); };
-  const bill = rows.reduce((s, r) => s + amt(r, r.bill), 0);
+  const bill = rows.reduce((s, r) => s + billOf(r), 0);
   const pay = rows.reduce((s, r) => s + payOf(r), 0);
-  const ready = f.vendor_id && rows.length && rows.every((r) => n(r.bill) > 0 && (exact(r) || (n(r.pay) > 0 && n(r.reg) + n(r.ot) > 0)));
+  const ready = f.vendor_id && rows.length && rows.every((r) => (exact(r) ? n(r.exact) > 0 : n(r.bill) > 0 && n(r.pay) > 0 && n(r.reg) + n(r.ot) > 0));
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
     try {

@@ -42,6 +42,7 @@ async def issue(db, user, body: "PenaltyIn") -> dict:
 class TextIn(BaseModel):
     message: str = Field(min_length=1, max_length=600)
     cc_staff_ids: list[str] = Field(default_factory=list, max_length=20)
+    ncn: bool = False
 
 
 def build(db, get_user) -> APIRouter:
@@ -126,7 +127,11 @@ def build(db, get_user) -> APIRouter:
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
         from .c2c_compliance import text_resident  # noqa: PLC0415
-        return await text_resident(db, rid, body.message, user, body.cc_staff_ids)
+        if body.ncn:
+            from resident_engine.access import has, is_sa  # noqa: PLC0415
+            if not (is_sa(user) or has(user, "case_manager")):
+                raise HTTPException(status_code=403, detail="Only Super Admins and case managers can give an NCN")
+        return await text_resident(db, rid, body.message, user, body.cc_staff_ids, body.ncn)
 
     @r.get("/{pid}")
     async def get_penalty(pid: str, user=Depends(get_user)):  # noqa: ARG001

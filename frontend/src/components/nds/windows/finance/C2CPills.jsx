@@ -49,24 +49,36 @@ export function C2CPills({ r, a, open, onNcn }) {
               className={`${cls} ${v[k] ? "hover:bg-emerald-500/25" : "hover:bg-red-500/25"}`}>{label}</button>
           : <span key={k} title={`${tip} · you don't have access to open this area`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"} data-locked="yes" className={`${cls} cursor-not-allowed opacity-80`}>{label}</span>;
       })}
+      {a && <PortalPill r={r} seen={a.portal_seen} />}
     </div>
   );
 }
 
+/** Hours since the resident was last in their portal: red after 24h or never. */
+function PortalPill({ r, seen }) {
+  const h = seen ? Math.max(0, Math.floor((Date.now() - Date.parse(seen)) / 3.6e6)) : null;
+  const ok = h !== null && h <= 24;
+  const tone = ok ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
+  return <span data-testid={`c2c-portal-${r.id}`} data-ok={ok ? "yes" : "no"} title={seen ? `Last in their portal ${new Date(seen).toLocaleString()}` : "Never signed in to their portal"}
+    className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap ${tone}`}>Portal {h === null ? "never" : `${h}h ago`}</span>;
+}
+
 /** Text the resident straight from the board. */
-export function TextPill({ r }) {
+export function TextPill({ r, onSent }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [staff, setStaff] = useState(null);
   const [cc, setCc] = useState([]);
+  const [ncn, setNcn] = useState(false);
   const [busy, setBusy] = useState(false);
   const show = () => { setOpen(true); if (!staff) finApi.get("/penalties/c2c/staff").then((d) => setStaff(d.staff)).catch(() => setStaff([])); };
   const send = async () => {
     setBusy(true);
     try {
-      const d = await finApi.post(`/penalties/c2c/${r.id}/text`, { message: msg, cc_staff_ids: cc });
-      toast.success(`${d.status === "sent" ? `Text sent to ${r.first_name}` : `Text ${d.status}`}${d.copied?.length ? ` · copied ${d.copied.join(", ")}` : ""}`);
-      setOpen(false); setMsg(""); setCc([]);
+      const d = await finApi.post(`/penalties/c2c/${r.id}/text`, { message: msg, cc_staff_ids: cc, ncn });
+      toast.success(`${d.status === "sent" ? `Text sent to ${r.first_name}` : `Text ${d.status}`}${d.ncn_penalty_id ? " · NCN given, $10.00 added to their line of credit" : ""}${d.copied?.length ? ` · copied ${d.copied.join(", ")}` : ""}`);
+      setOpen(false); setMsg(""); setCc([]); setNcn(false);
+      if (d.ncn_penalty_id) onSent?.();
     }
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
@@ -85,8 +97,12 @@ export function TextPill({ r }) {
               <button type="button" key={u.id} onClick={() => setCc((c) => (on ? c.filter((x) => x !== u.id) : [...c, u.id]))} aria-pressed={on} data-testid={`c2c-sms-cc-${u.id}`}
                 className={`text-xs px-2 py-0.5 rounded-full border ${on ? "border-sky-400 text-sky-200 bg-sky-500/15" : "border-white/15 text-white/60 hover:text-white"}`}>{u.name}</button>); })}</div>)}
         </div>
+        <label className="flex items-start gap-2 text-xs cursor-pointer" data-testid="c2c-sms-ncn-label">
+          <input type="checkbox" checked={ncn} onChange={(e) => setNcn(e.target.checked)} data-testid="c2c-sms-ncn" className="mt-0.5" />
+          <span><span className="text-red-300 font-medium">Give an NCN with this text</span><span className="block text-white/50">Adds $10.00 restitution to {r.first_name}'s line of credit and tells them in the text</span></span>
+        </label>
         <div className="flex justify-between items-center text-xs text-white/50"><span>{msg.length}/600{cc.length ? ` · copying ${cc.length}` : ""}</span>
-          <button type="button" disabled={busy || !msg.trim()} onClick={send} data-testid="c2c-sms-send" className="tick-btn-primary !py-1 !px-3 text-xs">{busy ? "Sending…" : "Send text"}</button></div>
+          <button type="button" disabled={busy || !msg.trim()} onClick={send} data-testid="c2c-sms-send" className="tick-btn-primary !py-1 !px-3 text-xs">{busy ? "Sending…" : ncn ? "Send text + NCN" : "Send text"}</button></div>
       </DialogContent>
     </Dialog>
   </>;
