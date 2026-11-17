@@ -24,7 +24,7 @@ function GroupCell({ items, qs }) {
   return (
     <div className="space-y-1">{items.map((a) => (
       <div key={a.no} title={`${a.prompt || qs[a.no].prompt}\n→ ${a.text}`} className="flex items-center gap-1.5 text-[11px]">
-        <span className="text-nex-muted w-16 truncate">{a.short || qs[a.no].short}</span>
+        <span title={a.short || qs[a.no].short} className="text-nex-muted w-20 truncate">{a.short || qs[a.no].short}</span>
         <b className={`font-mono ${tone(a.score)}`}>{a.score}</b><span className="text-nex-muted text-[10px]">{arrow(a.score, a.prev)}</span>
       </div>))}
     </div>

@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the AI-written weekly check-in questions (backend and UI) and the NCN board pill filter, including removal of the open/owed chips. Everything requested passed. Backend pytest: 7/7 passed. Playwright checks passed for the Sit-Down Session Conversation step, the AI swap, the Check-In Board short labels and the NCN pill filter. With a review as the source, the AI questions follow up on that review: warehouse shifts and supervisor conflict, the $40 rent shortfall, CDL plan, Wednesday Bible study, church, the argument with housemate Tony, kitchen chores, car savings and missing his daughter. Generation took about 13s.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "checkin_ai._source", "issue": "Picks the latest re_resident_reviews row without filtering archived:{$ne:true}. The reviews list endpoint does filter archived reviews, so an archived review could still seed the questions."},
+      {"endpoint": "POST /api/re/checkins/{cid}/questions/ai", "issue": "It unsets question_job even when a job is already running, so a double click or a second staff member can start a second LLM job. Only one write wins, but tokens are wasted. The ai button only shows for the standard source, so this is a rare race."},
+      {"endpoint": "PATCH /api/re/checkins/{cid} while status=generating", "issue": "Answers are checked against the static QUESTIONS when there is no question_set yet. If the AI set lands afterwards, the saved answers do not match the displayed questions. The UI hides the questions while generating, so this only affects direct API callers."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CheckinQuestions generating state", "issues": ["The text always says 'Writing this week's questions from last week's review…', even when the source will be the intake baseline."]},
+      {"screen": "CheckinBoard GroupCell", "issues": ["Short labels use w-16 truncate. AI labels like 'Missing daughter' and 'Rent shortfall' show as 'Missing da…' and 'Rent short…'. Consider a wider column or asking the AI for shorter labels (up to about 10 chars)."]},
+      {"screen": "NCN board at tablet width (768)", "issues": ["Pill rows overflow to the right edge ('No NCN' is cut off and the Open resident button is pushed off-screen). This was probably already there, but the filter is a good way around it."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_checkin_ai_questions.py", "/app/backend/tests/ui_ckq_fixture.py", "/app/test_reports/pytest/iter352_ckq.xml"],
+  "action_items": [
+    "Optional: filter archived reviews in checkin_ai._source",
+    "Optional: make the generating text depend on the source, or keep it generic",
+    "Optional: widen the CheckinBoard short-label column or cap AI short labels at about 10 chars"
+  ],
+  "critical_code_review_comments": [
+    "checkin_ai._source ignores the archived flag on re_resident_reviews",
+    "The questions/ai swap can start a duplicate job while one is running (no running-status guard)",
+    "PATCH answers during 'generating' validates against the static set",
+    "Resident portal weekly-questions (GET/POST /portal/resident/weekly-questions) still uses the static QUESTIONS. That is expected, since staff record the answers, but note it."
+  ],
+  "updated_files": ["/app/backend/tests/test_checkin_ai_questions.py", "/app/backend/tests/ui_ckq_fixture.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Ran ui_ckq_fixture.py make: 4 TEST_CKQ residents (ids 7e57ead0-0000-4000-8000-0000000cq000{1..4}), draft check-ins ckq-test-q000{1..4}, 2 reviews, 1 baseline. All removed with `rm` at the end. No SMS sent, no check-ins submitted, no real resident data touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `python3 /app/backend/tests/ui_ckq_fixture.py make`, then `pytest tests/test_checkin_ai_questions.py -n 0` (needs a fresh fixture, so run rm and then make before re-running), then `rm`. Sit-Down Session UI: set localStorage nex_popout_<k>={payload:{residentId,name}} and open /admin/w/re_session?k=<k>. Check-In Board: /admin/w/re_checkins. NCN board: /admin/w/fin_penalties. Pill testids are c2c-<area>-<rid>, c2c-portal-<rid> and c2c-sms-<rid>."
+}

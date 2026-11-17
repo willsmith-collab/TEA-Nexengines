@@ -1543,3 +1543,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - NCN board SMS: "Give an NCN" checkbox → $10 restitution straight to LOC (SA/case manager only). If the text fails, 422 and nothing is charged.
 - Labor invoices with an exact amount: bill = resident pay = exact amount, agency share $0; hours/rates stored as 0; PDFs show "Exact".
 - Tested: iteration_350, iteration_351 (502→422 fix and generic PDF "Exact" applied after).
+
+## 2026-11-17 — AI weekly check-in questions + NCN pill filter
+- Sit-Down Session "Conversation": 10 tap-answer questions (2 per group, 4 options best→worst) are AI-written (Claude Sonnet 5.5) per check-in from the resident's last weekly review; week 1 uses the C2C intake baseline; else standard. Stored on re_checkins.question_set (GET /api/re/checkins/{cid}/questions, POST /{cid}/questions/ai to swap a draft's standard set). Answers validated against the set and store short/prompt.
+- NCN board: removed open/owed chips; "Show" dropdown multi-select filter of pills (saved in localStorage).
+- Tested: iteration_352 (100%); minor follow-ups applied after.

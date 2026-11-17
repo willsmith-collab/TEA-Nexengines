@@ -20,13 +20,13 @@ SYSTEM = (
     "Speak to the resident as 'you', plain warm words, one short sentence per question, no names of staff, never invent facts not in the SOURCE. "
     "Return ONLY a JSON array of exactly 10 objects in this group order: inner, inner, vocation, vocation, spiritual, spiritual, touchpoint, "
     "touchpoint, trajectory, trajectory (inner = Inner Strength, vocation = Vocation & Life Skills, spiritual = Spiritual, touchpoint = Daily "
-    "Touchpoint: house, rules, housemates, trajectory = how life and hope are going). Each object: {\"group\": ..., \"short\": 1-2 word label, "
+    "Touchpoint: house, rules, housemates, trajectory = how life and hope are going). Each object: {\"group\": ..., \"short\": 1-2 word label of at most 12 characters, "
     "\"prompt\": the question, \"options\": [4 short first-person answers ordered best to worst]}."
 )
 
 
 async def _source(db, rid: str) -> tuple:
-    rev = await db.re_resident_reviews.find_one({"resident_id": rid}, {"_id": 0, "id": 1, "summary": 1, "note": 1, "reviewed_at": 1}, sort=[("reviewed_at", -1)])
+    rev = await db.re_resident_reviews.find_one({"resident_id": rid, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "summary": 1, "note": 1, "reviewed_at": 1}, sort=[("reviewed_at", -1)])
     if rev and rev.get("summary"):
         return "last_review", {"id": rev["id"], "at": rev.get("reviewed_at")}, f"LAST WEEK'S REVIEW ({(rev.get('reviewed_at') or '')[:10]}):\n{rev['summary']}\nSTAFF NOTE: {rev.get('note') or '—'}"
     base = await db.c2c_baseline_records.find_one({"resident_id": rid}, {"_id": 0}, sort=[("completed_at", -1)])

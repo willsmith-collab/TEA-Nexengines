@@ -255,6 +255,8 @@ def build(db, get_user) -> APIRouter:
         rec = await _load(cid, user)
         if rec["status"] == "reviewed" or (rec["status"] == "submitted" and not is_sa(user)):
             raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']} and read-only")
+        if body.answers and not rec.get("question_set") and (rec.get("question_job") or {}).get("status") == "running":
+            raise HTTPException(status_code=409, detail="This week's questions are still being written · wait a few seconds")
         d = _clean(body, rec.get("question_set"))
         if "checkin_date" in d and rec["status"] != "draft" and d["checkin_date"] != rec["checkin_date"]:
             raise HTTPException(status_code=409, detail="The check-in date is locked once submitted (it decides whether the check-in is counted and paid)")
@@ -289,6 +291,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']}")
         if rec.get("question_set"):
             raise HTTPException(status_code=409, detail="This check-in already has its own questions")
+        if (rec.get("question_job") or {}).get("status") == "running":
+            raise HTTPException(status_code=409, detail="AI questions are already being written · give it a few seconds")
         await col.update_one({"id": cid}, {"$set": {"answers": []}, "$unset": {"answers_score": "", "question_job": ""},
                                            "$push": {"history": _hist(user, "draft", "draft", "switched to AI-written questions")}})
         await db["re_checkin_answers"].delete_one({"checkin_id": cid})

@@ -20,7 +20,7 @@ export default function CheckinQuestions({ seed, onChange, checkinId, onSwap }) 
     onChange(list.length === 10 ? { answers: list } : {});
   }, [ans]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return null;
-  if (d?.status === "generating") return <section data-testid="re-ck-questions-generating" className="border border-white/10 rounded-sm p-3 text-xs text-nex-muted animate-pulse">Writing this week's questions from last week's review…</section>;
+  if (d?.status === "generating") return <section data-testid="re-ck-questions-generating" className="border border-white/10 rounded-sm p-3 text-xs text-nex-muted animate-pulse">Writing this week's questions from their last review or intake baseline…</section>;
   const n = Object.keys(ans).length;
   return (
     <section data-testid="re-ck-questions" className="space-y-3 border border-white/10 rounded-sm p-3">
