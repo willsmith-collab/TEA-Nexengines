@@ -26,12 +26,16 @@ function CheckinReview({ resident }) {
 
 export function DraftQuestions({ rec, reload }) {
   const [ans, setAns] = useState(null);
+  const [swaps, setSwaps] = useState(0);
   const [busy, setBusy] = useState(false);
   if (rec.status !== "draft") return null;
   const save = async () => {
     setBusy(true);
     try { await reApi.patch(`/checkins/${rec.id}`, ans); toast.success("Check-in answers saved"); setAns(null); reload(); }
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+  };
+  const swap = async () => {
+    try { await reApi.post(`/checkins/${rec.id}/questions/ai`); setAns(null); await reload(); setSwaps((x) => x + 1); } catch (e) { toast.error(errMsg(e)); }
   };
   const basics = async (k, v) => {
     try { await reApi.patch(`/checkins/${rec.id}`, { [k]: k === "mood_rating" ? Number(v) : v }); reload(); } catch (e) { toast.error(errMsg(e)); }
@@ -46,7 +50,7 @@ export function DraftQuestions({ rec, reload }) {
           <select value={rec.mood_rating ?? ""} onChange={(e) => basics("mood_rating", e.target.value)} data-testid="re-ck-draft-mood" className={`${field} w-full`}>
             <option value="">Select…</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
       </div>
-      <CheckinQuestions key={rec.id} seed={rec.answers?.length ? { answers: rec.answers, source: "staff", submitted_at: rec.created_at } : null} onChange={(x) => setAns(x.answers && JSON.stringify(x.answers.map((a) => [a.no, a.option])) !== JSON.stringify((rec.answers || []).map((a) => [a.no, a.option])) ? x : null)} />
+      <CheckinQuestions key={`${rec.id}-${swaps}`} checkinId={rec.id} onSwap={swap} seed={rec.answers?.length ? { answers: rec.answers, source: "staff", submitted_at: rec.created_at } : null} onChange={(x) => setAns(x.answers && JSON.stringify(x.answers.map((a) => [a.no, a.option])) !== JSON.stringify((rec.answers || []).map((a) => [a.no, a.option])) ? x : null)} />
       <div className="flex justify-end"><button type="button" disabled={busy || !ans} onClick={save} data-testid="re-ck-questions-save" className={btnGold}>{busy ? "Saving…" : "Save answers"}</button></div>
     </div>
   );

@@ -2,15 +2,25 @@ import React, { useEffect, useState } from "react";
 import { reApi } from "@/lib/residentApi";
 
 /** The 10 weekly check-in questions inside the staff form: the specialist asks the resident and taps the answer they give. */
-export default function CheckinQuestions({ seed, onChange }) {
+const SRC = { last_review: "Written by AI from last week's review", baseline: "Written by AI from their intake baseline (no weekly review yet)" };
+
+export default function CheckinQuestions({ seed, onChange, checkinId, onSwap }) {
   const [d, setD] = useState(null);
   const [ans, setAns] = useState(() => Object.fromEntries((seed?.answers || []).map((a) => [a.no, a.option])));
-  useEffect(() => { reApi.get("/checkin-questions").then(setD).catch(() => setD(null)); }, []);
+  useEffect(() => {
+    if (!checkinId) { reApi.get("/checkin-questions").then(setD).catch(() => setD(null)); return undefined; }
+    let stop = false; let t;
+    const get = () => reApi.get(`/checkins/${checkinId}/questions`).then((x) => { if (stop) return; setD(x); if (x.status === "generating") t = setTimeout(get, 3000); })
+      .catch(() => { if (!stop) reApi.get("/checkin-questions").then(setD).catch(() => setD(null)); });
+    get();
+    return () => { stop = true; clearTimeout(t); };
+  }, [checkinId]);
   useEffect(() => {
     const list = Object.entries(ans).map(([no, option]) => ({ no: Number(no), option }));
     onChange(list.length === 10 ? { answers: list } : {});
   }, [ans]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return null;
+  if (d?.status === "generating") return <section data-testid="re-ck-questions-generating" className="border border-white/10 rounded-sm p-3 text-xs text-nex-muted animate-pulse">Writing this week's questions from last week's review…</section>;
   const n = Object.keys(ans).length;
   return (
     <section data-testid="re-ck-questions" className="space-y-3 border border-white/10 rounded-sm p-3">
@@ -20,6 +30,8 @@ export default function CheckinQuestions({ seed, onChange }) {
           {n}/10 answered{n > 0 && n < 10 ? " · finish all 10 to save them" : ""}
         </span>
       </div>
+      {SRC[d.source] && <p data-testid="re-ck-questions-source" className="text-[11px] text-violet-200">{SRC[d.source]}{d.basis?.at ? ` · ${d.basis.at.slice(0, 10)}` : ""}</p>}
+      {checkinId && onSwap && d.source === "standard" && <button type="button" onClick={onSwap} data-testid="re-ck-questions-ai" className="text-[11px] text-violet-200 underline underline-offset-2 hover:text-violet-100">{d.error ? `AI questions not ready (${d.error}) · try again` : "Use AI questions from last week's review instead"}{seed ? " (clears the answers below)" : ""}</button>}
       {seed && <p data-testid="re-ck-questions-seed" className="text-[11px] text-nex-muted">Pre-filled from the answers {seed.source === "staff" ? "recorded" : "the resident gave on their portal"} on {seed.submitted_at.slice(0, 10)} — change any that are different now.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {d.questions.map((q) => (

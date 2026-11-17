@@ -72,7 +72,7 @@ def week_number(intake_date: Optional[str], checkin_date: str) -> int:
     return (d - start).days // 7 + 1
 
 
-def _clean(body: CheckinBody) -> dict:
+def _clean(body: CheckinBody, qs: list | None = None) -> dict:
     d = body.model_dump(exclude_unset=True)
     if d.get("employment_status") and d["employment_status"] not in EMPLOYMENT:
         raise HTTPException(status_code=422, detail=f"employment_status must be one of {list(EMPLOYMENT)}")
@@ -82,7 +82,7 @@ def _clean(body: CheckinBody) -> dict:
         raise HTTPException(status_code=422, detail="Each violation needs a rule")
     if d.get("answers"):
         from .checkin_board import normalize, score  # noqa: PLC0415
-        d["answers"] = normalize(d["answers"])
+        d["answers"] = normalize(d["answers"], qs)
         d["answers_score"] = score(d["answers"])
     else:
         d.pop("answers", None)
@@ -255,7 +255,7 @@ def build(db, get_user) -> APIRouter:
         rec = await _load(cid, user)
         if rec["status"] == "reviewed" or (rec["status"] == "submitted" and not is_sa(user)):
             raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']} and read-only")
-        d = _clean(body)
+        d = _clean(body, rec.get("question_set"))
         if "checkin_date" in d and rec["status"] != "draft" and d["checkin_date"] != rec["checkin_date"]:
             raise HTTPException(status_code=409, detail="The check-in date is locked once submitted (it decides whether the check-in is counted and paid)")
         if "checkin_date" in d:
@@ -271,6 +271,29 @@ def build(db, get_user) -> APIRouter:
             from .checkin_board import save_staff_answers  # noqa: PLC0415
             await save_staff_answers(db, rec["resident_id"], cid, d["answers"], actor(user))
         return await get_checkin(cid, user)
+
+    @r.get("/{cid}/questions")
+    async def checkin_questions(cid: str, user=Depends(get_user)):
+        """This check-in's 10 questions: AI-written from last week's review (or the intake baseline); poll while status is 'generating'."""
+        from .checkin_ai import for_checkin  # noqa: PLC0415
+        rec = await _load(cid, user)
+        res = await db[C["residents"]].find_one({"id": rec["resident_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "preferred_name": 1}) or {}
+        return await for_checkin(db, rec, res)
+
+    @r.post("/{cid}/questions/ai")
+    async def checkin_questions_ai(cid: str, user=Depends(get_user)):
+        """Swap a draft's standard questions for AI-written ones (answers already tapped are cleared)."""
+        from .checkin_ai import for_checkin  # noqa: PLC0415
+        rec = await _load(cid, user)
+        if rec["status"] != "draft":
+            raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']}")
+        if rec.get("question_set"):
+            raise HTTPException(status_code=409, detail="This check-in already has its own questions")
+        await col.update_one({"id": cid}, {"$set": {"answers": []}, "$unset": {"answers_score": "", "question_job": ""},
+                                           "$push": {"history": _hist(user, "draft", "draft", "switched to AI-written questions")}})
+        await db["re_checkin_answers"].delete_one({"checkin_id": cid})
+        res = await db[C["residents"]].find_one({"id": rec["resident_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "preferred_name": 1}) or {}
+        return await for_checkin(db, {**rec, "answers": [], "question_job": None}, res)
 
     @r.patch("/{cid}/submit")
     async def submit(cid: str, user=Depends(get_user)):

@@ -12,14 +12,14 @@ const CARDS = { employed: ["cap_fin_02"], schedule: ["cap_00"], paycheck: ["cap_
 
 const satOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7) + 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  // Monday of this Sat→Fri week
 
-const AREAS = [["employed", "Employed"], ["schedule", "Schedule"], ["paycheck", "Paycheck"], ["rent_pact", "Rent & PACT"], ["checkin", "Check-in"],
+export const AREAS = [["employed", "Employed"], ["schedule", "Schedule"], ["paycheck", "Paycheck"], ["rent_pact", "Rent & PACT"], ["checkin", "Check-in"],
   ["session", "CM session"], ["documents", "Docs"], ["baseline", "Baseline"], ["ncn", "No NCN"]];
 const TIP = { employed: "Marked employed with an employer", schedule: "Work shifts on the schedule this week", paycheck: "Paycheck or invoice logged this week",
   rent_pact: "Rent and PACT Fee not behind", checkin: "Weekly check-in in the last 7 days", session: "Case manager session in the last 7 days",
   documents: "Every required document signed", baseline: "C2C baseline completed", ncn: "No open NCN" };
 
 /** Every C2C compliance area for one resident: green met, red not. */
-export function C2CPills({ r, a, open, onNcn }) {
+export function C2CPills({ r, a, open, onNcn, show }) {
   const { openWindow } = useFloatingWindows();
   const { user } = useAuth();
   const vis = isSuperAdminUser(user) ? null : user?.visible_cards;
@@ -40,7 +40,7 @@ export function C2CPills({ r, a, open, onNcn }) {
   const v = { employed: r.employed && !!r.employer, schedule: !!r.work_hours, paycheck: r.paycheck_this_week || (r.week_invoices || []).length > 0, ncn: !open, ...(a || {}) };
   return (
     <div className="flex flex-wrap gap-1" data-testid={`c2c-pills-${r.id}`}>
-      {AREAS.map(([k, label]) => {
+      {AREAS.filter(([k]) => !show?.length || show.includes(k)).map(([k, label]) => {
         const tone = v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
         const cls = `font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${tone}`;
         const tip = `${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"}`;

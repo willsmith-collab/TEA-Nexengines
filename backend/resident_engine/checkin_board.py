@@ -42,14 +42,16 @@ class AnswersIn(BaseModel):
     answers: List[dict] = Field(min_length=10, max_length=10)
 
 
-def normalize(answers: list) -> list:
+def normalize(answers: list, qs: list | None = None) -> list:
+    by = {q["no"]: q for q in qs} if qs else BY_NO
     got = {}
     for a in answers:
-        q = BY_NO.get(a.get("no"))
+        q = by.get(a.get("no"))
         opt = q and next((o for o in q["options"] if o["id"] == a.get("option")), None)
         if not opt:
             raise HTTPException(status_code=422, detail="Pick one answer for every question")
-        got[q["no"]] = {"no": q["no"], "group": q["group"], "option": opt["id"], "text": opt["text"], "score": opt["score"]}
+        got[q["no"]] = {"no": q["no"], "group": q["group"], "option": opt["id"], "text": opt["text"], "score": opt["score"],
+                         "short": q.get("short"), "prompt": q.get("prompt")}
     if len(got) != 10:
         raise HTTPException(status_code=422, detail="Answer all 10 questions")
     return [got[n] for n in sorted(got)]
