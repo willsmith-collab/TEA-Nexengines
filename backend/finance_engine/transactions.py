@@ -104,9 +104,18 @@ def build(db, get_user) -> APIRouter:
                 "amount": round(ln["line_pay"] if ln.get("line_pay") is not None else (ln.get("line_total") or 0), 2)})
         for v in week_inv.values():
             v.sort(key=lambda x: x["pay_date"])
+        from zoneinfo import ZoneInfo  # noqa: PLC0415
+        lo = datetime.combine(sat, datetime.min.time(), ET).astimezone(ZoneInfo("UTC")).isoformat()
+        hi = datetime.combine(sat + timedelta(days=7), datetime.min.time(), ET).astimezone(ZoneInfo("UTC")).isoformat()
+        work = {}  # hours of work shifts the resident put on the schedule this Sat → Fri week
+        async for e in db["sch_events"].find({"category": "work", "status": "active", "start_time": {"$gte": lo, "$lt": hi}},
+                                             {"_id": 0, "assigned_resident_ids": 1, "start_time": 1, "end_time": 1}):
+            h = (datetime.fromisoformat(e["end_time"]) - datetime.fromisoformat(e["start_time"])).total_seconds() / 3600
+            for rid in e.get("assigned_resident_ids") or []:
+                work[rid] = round(work.get(rid, 0) + h, 2)
         return {"residents": [{**{k: v for k, v in x.items() if not k.startswith("fin_employ")}, "employed": bool(x.get("fin_employed")),
                                "employer": {"id": x["fin_employer_id"], "name": x.get("fin_employer_name") or ""} if x.get("fin_employer_id") else None, "paycheck_this_week": x["id"] in this_week,
-                               "week_invoices": week_inv.get(x["id"], []), "balances": b} for x, b in zip(rows, bals)],
+                               "week_invoices": week_inv.get(x["id"], []), "work_hours": work.get(x["id"]), "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts, "week": {"start": ws, "end": we, "current": sat == current, "current_start": current.isoformat()}}
 
     @r.patch("/residents/{rid}/employed")

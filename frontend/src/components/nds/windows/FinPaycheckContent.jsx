@@ -11,6 +11,14 @@ import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetai
 import { EmployerPick } from "@/components/nds/windows/finance/EmployerPick";
 import { EmployedBox, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
 
+const SchedulePill = ({ r }) => {  // green: resident filled out this week's work schedule; red: employed but nothing scheduled
+  if (r.work_hours) return <span data-testid={`fin-paycheck-schedule-${r.id}`} title="Work schedule filled out for this week"
+    className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 rounded-full border border-emerald-400/60 text-emerald-300 bg-emerald-500/10 whitespace-nowrap">Schedule · {r.work_hours}h</span>;
+  if (r.employed) return <span data-testid={`fin-paycheck-schedule-${r.id}`} title="Employed but no work schedule for this week"
+    className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 rounded-full border border-red-400/60 text-red-300 bg-red-500/10 whitespace-nowrap">No schedule</span>;
+  return null;
+};
+
 export default function FinPaycheckContent({ win }) {
   const [view, setView] = useView("paycheck_view");
   const [selected, setSelected] = React.useState(null);
@@ -84,7 +92,8 @@ export default function FinPaycheckContent({ win }) {
             nameExtra={(r) => <div className="flex items-center gap-2">
               <EmployerPick resident={r} vendors={vendors} needed={needEmp[r.id]} onSaved={onEmployer} onVendorAdded={(v) => setVendors((l) => [...l, v].sort((a, b) => a.name.localeCompare(b.name)))} />
               <button type="button" onClick={() => invoiceFor(r)} data-testid={`fin-paycheck-invoice-${r.id}`} title="Create an employer invoice for this week" aria-label="Employer invoice"
-                className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-sky-400/50 text-sky-200 hover:bg-sky-500/10"><FileText className="h-3.5 w-3.5" /><span className="hidden 2xl:inline">Invoice</span></button></div>}
+                className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-sky-400/50 text-sky-200 hover:bg-sky-500/10"><FileText className="h-3.5 w-3.5" /><span className="hidden 2xl:inline">Invoice</span></button>
+              <SchedulePill r={r} /></div>}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
               <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />
