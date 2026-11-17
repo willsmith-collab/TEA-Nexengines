@@ -4,6 +4,11 @@ import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { useAuth } from "@/lib/auth";
+import { isSuperAdminUser } from "@/lib/placement";
+
+const CARDS = { employed: ["cap_fin_02"], schedule: ["cap_00"], paycheck: ["cap_fin_02"], rent_pact: ["cap_00"], checkin: ["cap_re_checkin", "cap_00"],
+  session: ["cap_re_checkin", "cap_00"], documents: ["cap_re_docs", "cap_doc_center", "cap_00"], baseline: ["cap_00"], ncn: ["cap_fin_04"] };  // board you need to open each pill
 
 const satOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7) + 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  // Monday of this Sat→Fri week
 
@@ -16,6 +21,9 @@ const TIP = { employed: "Marked employed with an employer", schedule: "Work shif
 /** Every C2C compliance area for one resident: green met, red not. */
 export function C2CPills({ r, a, open, onNcn }) {
   const { openWindow } = useFloatingWindows();
+  const { user } = useAuth();
+  const vis = isSuperAdminUser(user) ? null : user?.visible_cards;
+  const may = (k) => !Array.isArray(vis) || CARDS[k].some((c) => vis.includes(c));
   const name = `${r.first_name} ${r.last_name}`;
   const file = (tab, label) => openWindow("campus_residents", { title: `Campus Residents · ${name}`, focus: { residentId: r.id, tab }, nonce: `${label}-${Date.now()}` });
   const go = {
@@ -32,9 +40,15 @@ export function C2CPills({ r, a, open, onNcn }) {
   const v = { employed: r.employed && !!r.employer, schedule: !!r.work_hours, paycheck: r.paycheck_this_week || (r.week_invoices || []).length > 0, ncn: !open, ...(a || {}) };
   return (
     <div className="flex flex-wrap gap-1" data-testid={`c2c-pills-${r.id}`}>
-      {AREAS.map(([k, label]) => (
-        <button type="button" key={k} onClick={(e) => { e.stopPropagation(); go[k](); }} title={`${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"} · open to fix`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
-          className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/25" : "border-red-400/60 text-red-300 bg-red-500/10 hover:bg-red-500/25"}`}>{label}</button>))}
+      {AREAS.map(([k, label]) => {
+        const tone = v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
+        const cls = `font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${tone}`;
+        const tip = `${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"}`;
+        return may(k)
+          ? <button type="button" key={k} onClick={(e) => { e.stopPropagation(); go[k](); }} title={`${tip} · open to fix`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
+              className={`${cls} ${v[k] ? "hover:bg-emerald-500/25" : "hover:bg-red-500/25"}`}>{label}</button>
+          : <span key={k} title={`${tip} · you don't have access to open this area`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"} data-locked="yes" className={`${cls} cursor-not-allowed opacity-80`}>{label}</span>;
+      })}
     </div>
   );
 }
