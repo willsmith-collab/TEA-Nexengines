@@ -39,6 +39,10 @@ async def issue(db, user, body: "PenaltyIn") -> dict:
     return doc
 
 
+class TextIn(BaseModel):
+    message: str = Field(min_length=1, max_length=600)
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/penalties", tags=["finance-engine"])
 
@@ -103,6 +107,18 @@ def build(db, get_user) -> APIRouter:
         totals = {s: {"count": sum(out[t][s]["count"] for t in PENALTY_TYPES),
                       "amount": round(sum(out[t][s]["amount"] for t in PENALTY_TYPES), 2)} for s in STATUSES}
         return {"by_type": out, "totals": totals}
+
+    @r.get("/c2c")
+    async def c2c(rids: str = Query(..., max_length=20000), user=Depends(get_user)):  # noqa: ARG001
+        from .c2c_compliance import compliance  # noqa: PLC0415
+        return {"areas": await compliance(db, [x for x in rids.split(",") if x][:500])}
+
+    @r.post("/c2c/{rid}/text")
+    async def c2c_text(rid: str, body: TextIn, user=Depends(get_user)):
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        from .c2c_compliance import text_resident  # noqa: PLC0415
+        return await text_resident(db, rid, body.message, user)
 
     @r.get("/{pid}")
     async def get_penalty(pid: str, user=Depends(get_user)):  # noqa: ARG001

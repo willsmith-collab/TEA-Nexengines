@@ -1,0 +1,49 @@
+"""C2C compliance pills for the NCN board: one yes/no per program area for every resident, plus a direct text to a resident."""
+import asyncio
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi import HTTPException
+
+from .common import C, RESIDENTS
+
+ET = ZoneInfo("America/New_York")
+
+
+async def compliance(db, rids: list) -> dict:
+    """{rid: {area: bool}} for: work schedule, paycheck, rent & PACT current, weekly check-in, case manager session, documents, baseline."""
+    from .dues import weeks_for  # noqa: PLC0415
+    today = datetime.now(ET).date()
+    since = (today - timedelta(days=6)).isoformat()
+    checkin = set(await db["re_checkin_answers"].distinct("resident_id", {"resident_id": {"$in": rids}, "submitted_at": {"$gte": since}}))
+    session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since}}))
+    unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "status": "pending"}))
+    baseline = set(await db["c2c_baseline_records"].distinct("resident_id", {"resident_id": {"$in": rids}}))
+    dues = await asyncio.gather(*(weeks_for(db, rid) for rid in rids), return_exceptions=True)
+    out = {}
+    for rid, d in zip(rids, dues):
+        ok = isinstance(d, dict) and (d.get("rent_behind") or 0) <= 0.005 and (d.get("cm_behind") or 0) <= 0.005
+        out[rid] = {"rent_pact": ok, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "baseline": rid in baseline}
+    return out
+
+
+async def text_resident(db, rid: str, message: str, user: dict) -> dict:
+    from resident_engine.common import decrypt  # noqa: PLC0415
+    from sms_engine import SmsNotificationEngine  # noqa: PLC0415
+    from sms_panel import PREFS, normalize_e164  # noqa: PLC0415
+    res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "mobile_phone_enc": 1})
+    if not res:
+        raise HTTPException(status_code=404, detail="Resident not found")
+    phone = decrypt(res["mobile_phone_enc"]) if res.get("mobile_phone_enc") else None
+    if not phone:
+        raise HTTPException(status_code=422, detail="No mobile number on file for this resident")
+    pref = await db[PREFS].find_one({"phone": normalize_e164(phone) or phone}, {"_id": 0, "opted_out": 1, "sms_on": 1}) or {}
+    if pref.get("opted_out") or pref.get("sms_on") is False:
+        raise HTTPException(status_code=409, detail="This resident has texting turned off (replied STOP or switched off)")
+    eng = SmsNotificationEngine(db)
+    if not eng.enabled or not eng.has_credentials():
+        raise HTTPException(status_code=503, detail="Texting isn't set up yet")
+    out = await eng.send(recipient_phone=phone, recipient_name=f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(), message_body=message.strip(),
+                         recipient_user_id=rid, recipient_kind="resident", category="staff_direct", actor_email=user.get("email"),
+                         related_entity={"type": "ncn_board", "id": rid}, trigger="ncn_board_text")
+    return {"status": (out or {}).get("status", "sent"), "sent_at": date.today().isoformat()}
