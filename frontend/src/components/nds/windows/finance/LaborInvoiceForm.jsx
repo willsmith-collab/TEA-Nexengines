@@ -79,6 +79,7 @@ export default function LaborInvoiceForm({ onDone, onCancel, prefill }) {
         {L("Pay period end", <input type="date" required value={f.period_end} onChange={set("period_end")} data-testid="labor-end" className={`${field} w-full`} />)}
         {L("Invoice date", <input type="date" required value={f.invoice_date} onChange={set("invoice_date")} data-testid="labor-date" className={`${field} w-full`} />)}
       </div>
+      {prefill?.resident && !f.vendor_id && <p className="text-[11px] text-amber-200" data-testid="labor-pick-employer">Pick {prefill.resident.name}'s employer above. Don't know it? Pick LIFE LLC / OUTSIDE SOURCE INCOME.</p>}
       {second && <p className="text-[11px] text-amber-200" data-testid="labor-second-job-note">2nd job: this invoice is from a different employer. Their main employer stays {prefill.mainEmployerName || "the same"}.</p>}
       {f.vendor_id && <>
         {!prefill?.resident && <select value="" onChange={(e) => addRes(e.target.value)} data-testid="labor-add-resident" className={`${field} w-full`}>

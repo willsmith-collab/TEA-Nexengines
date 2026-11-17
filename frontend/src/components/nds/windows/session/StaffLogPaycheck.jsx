@@ -136,8 +136,9 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       toast.error(finErr(err));
     } finally { setBusy(false); saving.current = false; }
   };
-  if (!open) return (
-    <button type="button" onClick={() => (backfill || editTxnId ? setOpen(true) : openWindow("fin_paycheck_form", { title: "Log paycheck", residentId }))} data-testid="ss-log-paycheck-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
+  const viaInvoice = !backfill && !editTxnId;  // a new paycheck comes from an invoice: the Log Paycheck window walks staff through it
+  if (!open || viaInvoice) return (
+    <button type="button" onClick={() => (viaInvoice ? openWindow("fin_paycheck_form", { title: "Log paycheck", residentId, ...(week ? { prefill: { pay_period_end: week } } : {}) }) : setOpen(true))} data-testid="ss-log-paycheck-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
       <Banknote className="h-3.5 w-3.5" /> {label}</button>);
   const L = (label, el) => <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">{label}</span>{el}</label>;
   return (

@@ -8,20 +8,23 @@ import LaborInvoiceForm from "@/components/nds/windows/finance/LaborInvoiceForm"
 function NeedInvoice({ residentId, f, onMade }) {
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState(null);
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fri = new Date(`${f.pay_period_end || iso(new Date())}T12:00:00`); fri.setDate(fri.getDate() + ((5 - fri.getDay() + 7) % 7));  // the pay Friday
+  const wEnd = new Date(fri); wEnd.setDate(fri.getDate() - 6);  // Sun → Sat work week paid that Friday
+  const wStart = new Date(wEnd); wStart.setDate(wEnd.getDate() - 6);
   useEffect(() => { finApi.get("/residents", { status: "all" }).then((d) => setWho((d.residents || []).find((x) => x.id === residentId) || {})).catch(() => setWho({})); }, [residentId]);
   const made = async () => {
-    try { await finApi.get(`/paychecks-owed/${residentId}`); } catch { /* the sync also runs on the next board load */ }
     toast.success("Invoice created · its paycheck is logged from it and waits for the employer to pay");
     onMade();
   };
   if (open && who) return <LaborInvoiceForm prefill={{ vendor_id: who.employer?.id || "", mainEmployerId: who.employer?.id || "", mainEmployerName: who.employer?.name || "",
-    period_start: f.pay_period_start, period_end: f.pay_period_end, invoice_date: f.pay_period_end, resident: { id: residentId, name: `${who.first_name || ""} ${who.last_name || ""}`.trim() } }}
+    period_start: iso(wStart), period_end: iso(wEnd), invoice_date: iso(wEnd), resident: { id: residentId, name: `${who.first_name || ""} ${who.last_name || ""}`.trim() } }}
     onDone={made} onCancel={() => setOpen(false)} />;
   return (
     <div data-testid="fin-paycheck-need-invoice" className="p-3 border border-amber-400/40 rounded-sm bg-amber-500/[0.05] space-y-2">
       <p className="text-sm text-amber-100">Every paycheck must come from an invoice. There's no invoice for this resident and week yet, so create it first.</p>
       <p className="text-[11px] text-nex-muted">Don't know the employer? Pick <span className="text-nex-silver">LIFE LLC / OUTSIDE SOURCE INCOME</span> in the invoice.</p>
-      <button type="button" disabled={!who} onClick={() => setOpen(true)} data-testid="fin-paycheck-create-invoice" className={btnGold}>Create invoice</button>
+      <button type="button" disabled={!who} onClick={() => setOpen(true)} data-testid="fin-paycheck-create-invoice" className={btnGold}>{who ? "Create invoice" : "Loading…"}</button>
     </div>
   );
 }
@@ -88,7 +91,18 @@ function InvoicePicker({ invoices, line, onPick, onClear }) {
   );
 }
 
-export default function PaycheckForm({ residentId, prefill, invoices = [], onDone, onCancel }) {
+export default function PaycheckForm(props) {
+  const [owed, setOwed] = useState(props.invoices?.length ? props.invoices : null);
+  useEffect(() => {  // opened without the board's week invoices: find this resident's invoice pay still to log
+    if (owed) return;
+    finApi.get("/paychecks-owed").then((d) => setOwed((d.owed || []).filter((o) => o.resident_id === props.residentId).map((o) => ({ ...o, amount: o.line_pay, pay_date: o.period_end, logged: false }))))
+      .catch(() => setOwed([]));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!owed) return <div className="p-4 text-xs text-nex-muted" data-testid="fin-paycheck-form-loading">Checking for invoices…</div>;
+  return <PaycheckFormInner {...props} invoices={owed} />;
+}
+
+function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCancel }) {
   const open = invoices.filter((x) => !x.logged);
   const first = invoices.length === 1 && open.length === 1 ? open[0] : null;
   const [line, setLine] = useState(first);

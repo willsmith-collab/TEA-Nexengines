@@ -251,6 +251,9 @@ def build(db, get_user) -> APIRouter:
         await life_sync(db, user, iid)
         from .invoice_truth import run as invoice_truth  # noqa: PLC0415
         await invoice_truth(db, user)
+        from .invoice_pc_sync import sync as pc_sync  # noqa: PLC0415  every paycheck comes from an invoice: log it right away
+        for rid in set(rids):
+            await pc_sync(db, rid)
         return {**inv, "balance_due": total, "lines": lines, "expected_paychecks": exp}
 
     return r
