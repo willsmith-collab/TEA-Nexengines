@@ -93,6 +93,7 @@ const DEFAULT_SIZE = {
   sch_task_form: { w: 620, h: 640 },
   fin_paycheck_form: { w: 640, h: 720 },
   fin_labor_invoice: { w: 760, h: 620 },
+  res_work_schedule: { w: 520, h: 720 },
   sch_conflicts: { w: 900, h: 760 },
   sch_audit: { w: 980, h: 780 },
   sch_availability: { w: 1180, h: 820 },

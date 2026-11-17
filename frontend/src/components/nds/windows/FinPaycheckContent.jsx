@@ -11,12 +11,12 @@ import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetai
 import { EmployerPick } from "@/components/nds/windows/finance/EmployerPick";
 import { EmployedBox, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
 
-const SchedulePill = ({ r }) => {  // green: resident filled out this week's work schedule; red: employed but nothing scheduled
-  if (r.work_hours) return <span data-testid={`fin-paycheck-schedule-${r.id}`} title="Work schedule filled out for this week"
-    className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 rounded-full border border-emerald-400/60 text-emerald-300 bg-emerald-500/10 whitespace-nowrap">Schedule · {r.work_hours}h</span>;
-  if (r.employed) return <span data-testid={`fin-paycheck-schedule-${r.id}`} title="Employed but no work schedule for this week"
-    className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 rounded-full border border-red-400/60 text-red-300 bg-red-500/10 whitespace-nowrap">No schedule</span>;
-  return null;
+const SchedulePill = ({ r, onOpen }) => {  // green: resident filled out this week's work schedule; red: employed but none. Opens their schedule.
+  if (!r.work_hours && !r.employed) return null;
+  const on = !!r.work_hours;
+  return <button type="button" onClick={() => onOpen(r)} data-testid={`fin-paycheck-schedule-${r.id}`} title={on ? "Work schedule filled out for this week · open to update" : "Employed but no work schedule for this week · open to add it"}
+    className={`font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 rounded-full border whitespace-nowrap transition-colors ${on ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20" : "border-red-400/60 text-red-300 bg-red-500/10 hover:bg-red-500/20"}`}>
+    {on ? `Schedule · ${r.work_hours}h` : "No schedule"}</button>;
 };
 
 export default function FinPaycheckContent({ win }) {
@@ -69,6 +69,7 @@ export default function FinPaycheckContent({ win }) {
   const askEmployer = (id) => setNeedEmp((m) => ({ ...m, [id]: true }));
   const wk = state.data?.week || {};
   const shift = (d, n) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+  const scheduleFor = (r) => openWindow("res_work_schedule", { title: `Work schedule · ${r.first_name} ${r.last_name}`, residentId: r.id, startWeek: shift(wk.start, 2) });
   const invoiceFor = (r) => {  // work week Sun→Sat that is paid on this roster week's Friday
     const end = wk.start;
     openWindow("fin_labor_invoice", { title: `Employer invoice · ${r.first_name} ${r.last_name} · paid ${wk.end}`, prefill: { vendor_id: r.employer?.id || "", mainEmployerId: r.employer?.id || "", mainEmployerName: r.employer?.name || "",
@@ -93,7 +94,7 @@ export default function FinPaycheckContent({ win }) {
               <EmployerPick resident={r} vendors={vendors} needed={needEmp[r.id]} onSaved={onEmployer} onVendorAdded={(v) => setVendors((l) => [...l, v].sort((a, b) => a.name.localeCompare(b.name)))} />
               <button type="button" onClick={() => invoiceFor(r)} data-testid={`fin-paycheck-invoice-${r.id}`} title="Create an employer invoice for this week" aria-label="Employer invoice"
                 className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-sky-400/50 text-sky-200 hover:bg-sky-500/10"><FileText className="h-3.5 w-3.5" /><span className="hidden 2xl:inline">Invoice</span></button>
-              <SchedulePill r={r} /></div>}
+              <SchedulePill r={r} onOpen={scheduleFor} /></div>}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
               <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />

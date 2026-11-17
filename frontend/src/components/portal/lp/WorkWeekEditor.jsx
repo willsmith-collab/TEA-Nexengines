@@ -12,8 +12,8 @@ const monday = (d) => startOfWeek(d, { weekStartsOn: 1 });
 
 /** Whole work week on one screen: tick the days you work, tap or drag the shift on the time boxes, one Save.
  *  Staff mode (sit-down session) edits every work shift that week and starts on next week. */
-export default function WorkWeekEditor({ api, rid, onSaved, staff = false }) {
-  const [week, setWeek] = useState(() => (staff ? addDays(monday(new Date()), 7) : monday(new Date())));
+export default function WorkWeekEditor({ api, rid, onSaved, staff = false, startWeek }) {
+  const [week, setWeek] = useState(() => (startWeek ? monday(startWeek) : staff ? addDays(monday(new Date()), 7) : monday(new Date())));
   const [openDay, setOpenDay] = useState(null);
   const getPath = staff ? `/schedules/employment/${rid}` : "/portal/work-schedule";
   const putPath = staff ? `/residents/${rid}/work-schedule` : "/portal/work-schedule";

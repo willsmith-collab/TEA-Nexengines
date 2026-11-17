@@ -32,6 +32,7 @@ import FinLedgerContent from "@/components/nds/windows/FinLedgerContent";
 import FinPaycheckContent from "@/components/nds/windows/FinPaycheckContent";
 import PaycheckFormWindow from "@/components/nds/windows/finance/PaycheckFormWindow";
 import LaborInvoiceWindow from "@/components/nds/windows/finance/LaborInvoiceWindow";
+import WorkScheduleWindow from "@/components/nds/windows/finance/WorkScheduleWindow";
 import FinSavingsContent from "@/components/nds/windows/FinSavingsContent";
 import FinPenaltiesContent from "@/components/nds/windows/FinPenaltiesContent";
 import FinInvoicingContent from "@/components/nds/windows/FinInvoicingContent";
@@ -113,6 +114,7 @@ export const KIND_MAP = {
   fin_paychecks:     { Content: FinPaycheckContent,     kicker: "// FINANCE · PAYCHECK INTAKE" },
   fin_paycheck_form: { Content: PaycheckFormWindow,     kicker: "// FINANCE · LOG PAYCHECK" },
   fin_labor_invoice: { Content: LaborInvoiceWindow, kicker: "// FINANCE · EMPLOYER INVOICE" },
+  res_work_schedule: { Content: WorkScheduleWindow, kicker: "// RESIDENT · WORK SCHEDULE" },
   fin_savings:       { Content: FinSavingsContent,      kicker: "// FINANCE · SAVINGS" },
   fin_penalties:     { Content: FinPenaltiesContent,    kicker: "// FINANCE · PENALTIES" },
   fin_invoicing:     { Content: FinInvoicingContent,    kicker: "// FINANCE · INVOICING" },
