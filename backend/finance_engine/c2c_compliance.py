@@ -27,7 +27,7 @@ async def compliance(db, rids: list) -> dict:
     return out
 
 
-async def text_resident(db, rid: str, message: str, user: dict) -> dict:
+async def text_resident(db, rid: str, message: str, user: dict, cc: list | None = None) -> dict:
     from resident_engine.common import decrypt  # noqa: PLC0415
     from sms_engine import SmsNotificationEngine  # noqa: PLC0415
     from sms_panel import PREFS, normalize_e164  # noqa: PLC0415
@@ -46,4 +46,14 @@ async def text_resident(db, rid: str, message: str, user: dict) -> dict:
     out = await eng.send(recipient_phone=phone, recipient_name=f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(), message_body=message.strip(),
                          recipient_user_id=rid, recipient_kind="resident", category="staff_direct", actor_email=user.get("email"),
                          related_entity={"type": "ncn_board", "id": rid}, trigger="ncn_board_text")
-    return {"status": (out or {}).get("status", "sent"), "sent_at": date.today().isoformat()}
+    rname = f"{res.get('first_name', '')} {res.get('last_name', '')}".strip()
+    copied = []
+    async for u in db.users.find({"id": {"$in": cc or []}, "role": {"$in": ["staff", "super_admin"]}, "status": {"$ne": "disabled"}},
+                                 {"_id": 0, "id": 1, "name": 1, "email": 1, "mobile_phone_number": 1}):
+        if not u.get("mobile_phone_number"):
+            continue
+        await eng.send(recipient_phone=u["mobile_phone_number"], recipient_name=u.get("name"), recipient_user_id=u["id"], recipient_kind="staff",
+                       message_body=f"Copy · {user.get('name') or 'Staff'} texted {rname}: {message.strip()}", category="staff_direct",
+                       actor_email=user.get("email"), related_entity={"type": "ncn_board", "id": rid}, trigger="ncn_board_text_cc")
+        copied.append(u.get("name") or u["email"])
+    return {"status": (out or {}).get("status", "sent"), "sent_at": date.today().isoformat(), "copied": copied}

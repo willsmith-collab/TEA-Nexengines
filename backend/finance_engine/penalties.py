@@ -41,6 +41,7 @@ async def issue(db, user, body: "PenaltyIn") -> dict:
 
 class TextIn(BaseModel):
     message: str = Field(min_length=1, max_length=600)
+    cc_staff_ids: list[str] = Field(default_factory=list, max_length=20)
 
 
 def build(db, get_user) -> APIRouter:
@@ -113,12 +114,19 @@ def build(db, get_user) -> APIRouter:
         from .c2c_compliance import compliance  # noqa: PLC0415
         return {"areas": await compliance(db, [x for x in rids.split(",") if x][:500])}
 
+    @r.get("/c2c/staff")
+    async def c2c_staff(user=Depends(get_user)):  # noqa: ARG001
+        """Staff who can be copied on a text (active, with a mobile number)."""
+        return {"staff": [{"id": u["id"], "name": u.get("name") or u["email"]} async for u in db.users.find(
+            {"role": {"$in": ["staff", "super_admin"]}, "status": {"$ne": "disabled"}, "mobile_phone_number": {"$nin": [None, ""]}},
+            {"_id": 0, "id": 1, "name": 1, "email": 1}).sort("name", 1)]}
+
     @r.post("/c2c/{rid}/text")
     async def c2c_text(rid: str, body: TextIn, user=Depends(get_user)):
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
         from .c2c_compliance import text_resident  # noqa: PLC0415
-        return await text_resident(db, rid, body.message, user)
+        return await text_resident(db, rid, body.message, user, body.cc_staff_ids)
 
     @r.get("/{pid}")
     async def get_penalty(pid: str, user=Depends(get_user)):  # noqa: ARG001

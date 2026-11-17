@@ -43,21 +43,35 @@ export function C2CPills({ r, a, open, onNcn }) {
 export function TextPill({ r }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
+  const [staff, setStaff] = useState(null);
+  const [cc, setCc] = useState([]);
   const [busy, setBusy] = useState(false);
+  const show = () => { setOpen(true); if (!staff) finApi.get("/penalties/c2c/staff").then((d) => setStaff(d.staff)).catch(() => setStaff([])); };
   const send = async () => {
     setBusy(true);
-    try { const d = await finApi.post(`/penalties/c2c/${r.id}/text`, { message: msg }); toast.success(d.status === "sent" ? `Text sent to ${r.first_name}` : `Text ${d.status}`); setOpen(false); setMsg(""); }
+    try {
+      const d = await finApi.post(`/penalties/c2c/${r.id}/text`, { message: msg, cc_staff_ids: cc });
+      toast.success(`${d.status === "sent" ? `Text sent to ${r.first_name}` : `Text ${d.status}`}${d.copied?.length ? ` · copied ${d.copied.join(", ")}` : ""}`);
+      setOpen(false); setMsg(""); setCc([]);
+    }
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   return <>
-    <button type="button" onClick={() => setOpen(true)} data-testid={`c2c-sms-${r.id}`} title="Send a text to this resident"
+    <button type="button" onClick={show} data-testid={`c2c-sms-${r.id}`} title="Send a text to this resident"
       className="inline-flex items-center gap-1 font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border border-sky-400/60 text-sky-200 hover:bg-sky-500/15"><MessageSquare className="h-3 w-3" /> SMS</button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="bg-[#0b1220] border-white/15 text-white" data-testid={`c2c-sms-dialog-${r.id}`}>
         <DialogHeader><DialogTitle>Text {r.first_name} {r.last_name}</DialogTitle></DialogHeader>
         <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} maxLength={600} placeholder="Type your message" data-testid="c2c-sms-message"
           className="w-full bg-black/40 border border-white/15 rounded-sm p-2 text-sm" />
-        <div className="flex justify-between items-center text-xs text-white/50"><span>{msg.length}/600</span>
+        <div className="space-y-1" data-testid="c2c-sms-cc">
+          <div className="text-xs text-white/60">Copy staff (optional) · they get the same text so they can see the issue</div>
+          {staff === null ? <div className="text-xs text-white/40">Loading staff…</div> : !staff.length ? <div className="text-xs text-white/40">No staff with a mobile number</div> : (
+            <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">{staff.map((u) => { const on = cc.includes(u.id); return (
+              <button type="button" key={u.id} onClick={() => setCc((c) => (on ? c.filter((x) => x !== u.id) : [...c, u.id]))} aria-pressed={on} data-testid={`c2c-sms-cc-${u.id}`}
+                className={`text-xs px-2 py-0.5 rounded-full border ${on ? "border-sky-400 text-sky-200 bg-sky-500/15" : "border-white/15 text-white/60 hover:text-white"}`}>{u.name}</button>); })}</div>)}
+        </div>
+        <div className="flex justify-between items-center text-xs text-white/50"><span>{msg.length}/600{cc.length ? ` · copying ${cc.length}` : ""}</span>
           <button type="button" disabled={busy || !msg.trim()} onClick={send} data-testid="c2c-sms-send" className="tick-btn-primary !py-1 !px-3 text-xs">{busy ? "Sending…" : "Send text"}</button></div>
       </DialogContent>
     </Dialog>
