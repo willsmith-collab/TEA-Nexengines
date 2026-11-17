@@ -2,6 +2,29 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
+import LaborInvoiceForm from "@/components/nds/windows/finance/LaborInvoiceForm";
+
+/** No invoice for this paycheck yet: create the employer invoice first (its paycheck is logged from it automatically). */
+function NeedInvoice({ residentId, f, onMade }) {
+  const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(null);
+  useEffect(() => { finApi.get("/residents", { status: "all" }).then((d) => setWho((d.residents || []).find((x) => x.id === residentId) || {})).catch(() => setWho({})); }, [residentId]);
+  const made = async () => {
+    try { await finApi.get(`/paychecks-owed/${residentId}`); } catch { /* the sync also runs on the next board load */ }
+    toast.success("Invoice created · its paycheck is logged from it and waits for the employer to pay");
+    onMade();
+  };
+  if (open && who) return <LaborInvoiceForm prefill={{ vendor_id: who.employer?.id || "", mainEmployerId: who.employer?.id || "", mainEmployerName: who.employer?.name || "",
+    period_start: f.pay_period_start, period_end: f.pay_period_end, invoice_date: f.pay_period_end, resident: { id: residentId, name: `${who.first_name || ""} ${who.last_name || ""}`.trim() } }}
+    onDone={made} onCancel={() => setOpen(false)} />;
+  return (
+    <div data-testid="fin-paycheck-need-invoice" className="p-3 border border-amber-400/40 rounded-sm bg-amber-500/[0.05] space-y-2">
+      <p className="text-sm text-amber-100">Every paycheck must come from an invoice. There's no invoice for this resident and week yet, so create it first.</p>
+      <p className="text-[11px] text-nex-muted">Don't know the employer? Pick <span className="text-nex-silver">LIFE LLC / OUTSIDE SOURCE INCOME</span> in the invoice.</p>
+      <button type="button" disabled={!who} onClick={() => setOpen(true)} data-testid="fin-paycheck-create-invoice" className={btnGold}>Create invoice</button>
+    </div>
+  );
+}
 
 export const SPLIT_KEYS = [
   ["tithe", "Tithe", "Recorded only"], ["rent", "Rent", "→ Rent"], ["case_management", "PACT Fee", "→ PACT Fee"],
@@ -60,7 +83,7 @@ function InvoicePicker({ invoices, line, onPick, onClear }) {
           {iv.invoice_number} · {iv.pay_date} · {money(iv.amount)}{iv.logged ? " · logged" : ""}
         </button>
       ))}
-      {line && <button type="button" onClick={onClear} data-testid="fin-paycheck-form-invoice-clear" className="font-mono text-[10px] text-nex-muted underline">Not from an invoice</button>}
+
     </div>
   );
 }
@@ -110,7 +133,17 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   const ro = !!line;
+  const needInv = !line && f.source !== "cash_payment" && !f.legacy_backfill;
 
+  if (needInv) return (  // outside the paycheck <form>: the invoice form is its own form
+    <div data-testid="fin-paycheck-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
+      {invoices.length > 0 && <InvoicePicker invoices={invoices} line={line} onPick={pick} onClear={clear} />}
+      <NeedInvoice residentId={residentId} f={f} onMade={onDone} />
+      <div className="flex items-center gap-2 text-[11px] text-nex-muted">Taking a cash payment instead?
+        <button type="button" onClick={() => setF((x) => autoSplit({ ...x, source: "cash_payment" }))} data-testid="fin-paycheck-form-cash-instead" className="underline hover:text-nex-gold">Record a cash payment</button>
+        {onCancel && <button type="button" onClick={onCancel} data-testid="fin-paycheck-form-cancel-need" className="ml-auto underline">Cancel</button>}</div>
+    </div>
+  );
   return (
     <form onSubmit={submit} data-testid="fin-paycheck-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
       {invoices.length > 0 && <InvoicePicker invoices={invoices} line={line} onPick={pick} onClear={clear} />}
@@ -122,7 +155,7 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
           <input type="date" required readOnly={ro} value={f.pay_period_end} onChange={set("pay_period_end")} data-testid="fin-paycheck-form-end" className={`${field} w-full`} /></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Source</span>
           <select disabled={ro} value={f.source} onChange={set("source")} data-testid="fin-paycheck-form-source" className={`${field} w-full`}>
-            <option value="employer_paycheck">Employer paycheck</option><option value="outside_income">Outside income</option><option value="cash_payment">Cash payment (into Petty Cash)</option>
+            <option value="employer_paycheck">Employer paycheck (from invoice)</option><option value="cash_payment">Cash payment (into Petty Cash)</option>
           </select></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Gross amount</span>
           <input type="number" min="0.01" step="0.01" required readOnly={ro} value={f.gross_amount} onChange={set("gross_amount")} data-testid="fin-paycheck-form-gross" className={`${field} w-full`} /></label>

@@ -219,6 +219,9 @@ def build(db, get_user) -> APIRouter:
         require_intake(body.entry, user)
         if body.source == "cash_payment" and ((body.split.checking or 0) > 0 or (body.split.tithe or 0) > 0):
             raise HTTPException(status_code=422, detail="A cash payment stays with TEA — put it in Rent, PACT Fee, Line of Credit payback or Savings, not Cash in Hand or tithe")
+        if body.source in ("employer_paycheck", "outside_income") and not body.legacy_backfill:  # owner: every paycheck comes from an invoice
+            raise HTTPException(status_code=422, detail="Every paycheck must come from an invoice. Create the employer invoice first "
+                                                        "(use LIFE LLC / OUTSIDE SOURCE INCOME when the employer isn't known), then log it from that invoice.")
         if body.source == "employer_paycheck":
             num = await _week_invoice(db, body)
             if num:

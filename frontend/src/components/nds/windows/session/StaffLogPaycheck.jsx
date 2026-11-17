@@ -7,6 +7,7 @@ import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { OrderWarning, letters } from "./OrderWarning";
 import { NoCashToggle } from "@/components/nds/windows/finance/NoCashToggle";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 
 const LBL = Object.fromEntries(SPLIT_KEYS);
 // Payment order: PACT Fee → Rent → Line of Credit → Cash in Hand (savings / tithe only if staff choose).
@@ -48,6 +49,7 @@ const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", h
 
 /** Staff fill the same paycheck screen the resident uses, with the resident beside them. Counts right away (verified). */
 export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session", startOpen = false, onCancel, editTxnId, week, onSaved }) {
+  const { openWindow } = useFloatingWindows();  // a new paycheck comes from an invoice: the Log Paycheck window walks staff through it
   const [open, setOpen] = useState(startOpen);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -135,7 +137,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
     } finally { setBusy(false); saving.current = false; }
   };
   if (!open) return (
-    <button type="button" onClick={() => setOpen(true)} data-testid="ss-log-paycheck-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
+    <button type="button" onClick={() => (backfill || editTxnId ? setOpen(true) : openWindow("fin_paycheck_form", { title: "Log paycheck", residentId }))} data-testid="ss-log-paycheck-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
       <Banknote className="h-3.5 w-3.5" /> {label}</button>);
   const L = (label, el) => <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">{label}</span>{el}</label>;
   return (
