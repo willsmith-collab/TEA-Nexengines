@@ -1,0 +1,16 @@
+{
+  "summary": "Frontend-only test of the NCN board's new 'Worst to best' sort, done at 1920x1080 as QA SA. All checks passed. NCN board (/admin/w/fin_penalties, 49 active residents): the tabs are Worst to best (selected by default), Name A–Z, Name Z–A and Most owed. 'Most urgent' does not appear. With all pills shown, every row has 10 pills (the c2c-* pills plus portal, SMS excluded). Red counts go down the list without ever increasing (9,9,...,8,...,4), and rows with the same count are in A–Z order. With the Show filter set to Rent & PACT + Docs, each row shows only those 2 pills, and the list re-ranks by those pills alone (2s first, then 1s, A–Z within each group). Clearing the filter brings back the full-pill order. Name A–Z, Name Z–A and Most owed all sort correctly, and switching back to Worst to best keeps working. Regression: Savings (/admin/w/fin_savings) shows Most urgent (default), A–Z and Z–A. Paycheck Intake (/admin/w/fin_paychecks) shows Most urgent (default), A–Z, Z–A, Newest and Oldest. Neither board has a Worst to best tab.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor: until /penalties/c2c area data loads, redCount counts only the employed, schedule, paycheck and ncn pills, so the list may reorder once that data arrives. This is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Sign in by calling POST /api/auth/sign-in through page.request (urllib gets a 403 from ingress), then set localStorage nex_token. NCN board: /admin/w/fin_penalties. Paycheck: /admin/w/fin_paychecks (fin_paycheck does not render). Savings: /admin/w/fin_savings. To count red pills per row, take the [data-testid^=c2c-][data-ok] elements and exclude c2c-sms."
+}

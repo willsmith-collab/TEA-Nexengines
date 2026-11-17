@@ -1548,3 +1548,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Sit-Down Session "Conversation": 10 tap-answer questions (2 per group, 4 options best→worst) are AI-written (Claude Sonnet 5.5) per check-in from the resident's last weekly review; week 1 uses the C2C intake baseline; else standard. Stored on re_checkins.question_set (GET /api/re/checkins/{cid}/questions, POST /{cid}/questions/ai to swap a draft's standard set). Answers validated against the set and store short/prompt.
 - NCN board: removed open/owed chips; "Show" dropdown multi-select filter of pills (saved in localStorage).
 - Tested: iteration_352 (100%); minor follow-ups applied after.
+
+## 2026-11-17 — NCN board sort
+- "Worst to best" (most red pills first, counting only pills shown by the filter; ties A–Z) replaces "Most urgent" on the NCN board and is the default. Tested iteration_353.
