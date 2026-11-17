@@ -16,7 +16,7 @@ STAFF_PERMS = {
     "ledger_corrections": "Ledger corrections — post corrections on verified paychecks",
     "clear_mistakes": "Clear as mistake — void the records behind any alert",
     "void_ncn": "Void NCNs — remove an NCN and its $10 restitution",
-    "move_people": "Move people — add a staff member, partner or resident as another type (both records stay linked)",
+    "move_people": "Move people — move a staff member, partner or resident to another type (the old record is archived, both stay linked)",
     "defer_dues": "Defer dues — see weekly rent & case management and defer a week off a resident's total",
     "manage_loans": "Line of Credit — add to a resident's line of credit and record repayments (in a sit-down session)",
     "problems_obsolete": "Clear problems as obsolete — hide a stale Problems Inbox item for one record, and restore it (never changes money, documents or scores)",

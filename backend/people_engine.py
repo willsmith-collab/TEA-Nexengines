@@ -10,6 +10,7 @@ from doc_engine.profiles import get_profile, save_profile
 from resident_engine.common import decrypt
 
 KINDS = ("staff", "partner", "contract_vendor")
+KINDS_LABEL = {"staff": "Staff", "partner": "Partner", "contract_vendor": "Contract Vendor"}
 NOTES, LOG = "people_notes", "people_log"
 
 
@@ -45,14 +46,15 @@ def build(db, get_user, owner_email: str) -> APIRouter:
             return {"kind": kind, "id": x["id"], "name": x.get("name") or x["email"], "email": x.get("email"), "phone": x.get("mobile_phone_number") or "",
                     "subtitle": x.get("title") or ("Super Admin" if x.get("role") == "super_admin" else "Staff"), "role": x.get("role"),
                     "archived": x.get("status") == "disabled", "status": x.get("status") or "active", "permissions": x.get("staff_permissions") or [],
-                    "is_owner": (x.get("email") or "").lower() == owner_email, "created_at": x.get("created_at")}
+                    "is_owner": (x.get("email") or "").lower() == owner_email, "created_at": x.get("created_at"), "_links": x.get("linked_accounts") or []}
         if kind == "partner":
             return {"kind": kind, "id": x["id"], "name": f"{x.get('first_name', '')} {x.get('last_name', '')}".strip() or x.get("organization") or "Partner",
                     "email": x.get("email"), "phone": x.get("phone") or "", "subtitle": x.get("organization") or (x.get("type") or "").replace("_", " ").title(),
-                    "partner_type": x.get("type"), "archived": x.get("status") == "inactive", "status": x.get("status") or "active", "created_at": x.get("created_at")}
+                    "partner_type": x.get("type"), "archived": x.get("status") == "inactive", "status": x.get("status") or "active", "created_at": x.get("created_at"),
+                    "_links": x.get("linked_accounts") or []}
         return {"kind": kind, "id": x["id"], "name": x.get("name") or "Contract Vendor", "email": x.get("email"),
                 "phone": decrypt(x["mobile_phone_enc"]) if x.get("mobile_phone_enc") else "", "subtitle": x.get("company") or "Contract Vendor",
-                "archived": x.get("status") == "inactive", "status": x.get("status") or "active", "created_at": x.get("created_at")}
+                "archived": x.get("status") == "inactive", "status": x.get("status") or "active", "created_at": x.get("created_at"), "_links": x.get("linked_accounts") or []}
 
     async def source(kind: str, flt: dict) -> list:
         if kind == "staff":
@@ -65,12 +67,56 @@ def build(db, get_user, owner_email: str) -> APIRouter:
         found = await source(kind, {"id": pid})
         if not found:
             raise HTTPException(status_code=404, detail="Person not found")
-        return found[0]
+        return {k: v for k, v in found[0].items() if k != "_links"}
+
+    async def clusters() -> tuple:
+        """Active people grouped into one person each (shared email or linked records). PMC partner records fold into their staff card."""
+        live = [p for k in KINDS for p in await source(k, {}) if not p["archived"]]
+        at = {(p["kind"], p["id"]): i for i, p in enumerate(live)}
+        root = list(range(len(live)))
+
+        def find(i):
+            while root[i] != i:
+                root[i] = root[root[i]]
+                i = root[i]
+            return i
+        by_mail = {}
+        for i, p in enumerate(live):
+            for ln in p["_links"]:
+                if (j := at.get((ln.get("kind"), ln.get("id")))) is not None:
+                    root[find(i)] = find(j)
+            em = (p.get("email") or "").strip().lower()
+            if em and not em.endswith("@partner.desk"):
+                if em in by_mail:
+                    root[find(i)] = find(by_mail[em])
+                by_mail.setdefault(em, i)
+        groups = {}
+        for i, p in enumerate(live):
+            groups.setdefault(find(i), []).append(p)
+        return [g for g in groups.values() if len(g) > 1]
+
+    def fold(g: list) -> tuple:
+        """(PMC partner rows folded into a staff card, the rest that still clash)."""
+        staff = [p for p in g if p["kind"] == "staff"]
+        pmc_rows = [p for p in g if p["kind"] == "partner" and p.get("partner_type") == "pmc_lead"] if staff else []
+        rest = [p for p in g if p not in pmc_rows]
+        return pmc_rows, rest
 
     @r.get("")
     async def roster(kind: str = "", q: str = "", status: str = "active", _=Depends(pmc)):
         kinds = [kind] if kind in KINDS else list(KINDS)
         rows = [p for k in kinds for p in await source(k, {})]
+        hide, extra = set(), {}
+        for g in await clusters():
+            pmc_rows, rest = fold(g)
+            staff_id = next(p["id"] for p in g if p["kind"] == "staff") if pmc_rows else None
+            for p in pmc_rows:
+                hide.add(("partner", p["id"]))
+                extra.setdefault(("staff", staff_id), {}).setdefault("linked", []).append({"kind": "partner", "id": p["id"], "name": p["name"], "label": "PMC partner record"})
+            if len(rest) > 1:
+                for p in rest:
+                    extra.setdefault((p["kind"], p["id"]), {})["also_in"] = [{"kind": o["kind"], "id": o["id"], "name": o["name"], "subtitle": o["subtitle"]} for o in rest if o is not p]
+        rows = [{**{k: v for k, v in p.items() if k != "_links"}, **extra.get((p["kind"], p["id"]), {})} for p in rows if (p["kind"], p["id"]) not in hide]
         if status in ("active", "archived"):
             rows = [p for p in rows if p["archived"] == (status == "archived")]
         if q.strip():
@@ -181,6 +227,27 @@ def build(db, get_user, owner_email: str) -> APIRouter:
             await ensure(db, kind, pid)
         await db[LOG].insert_one({"id": new_id(), "kind": kind, "person_id": pid, "action": "archived" if on else "restored", "reason": reason.strip(), "by": actor(user), "at": now()})
         return await one(kind, pid)
+
+    class KeepIn(BaseModel):
+        kind: str
+        id: str
+
+    @r.post("/keep-one")
+    async def keep_one(body: KeepIn, user=Depends(pmc)):
+        """Someone shows in two groups: keep this record, archive the others (they stay linked)."""
+        from people_moves import retire  # noqa: PLC0415
+        g = next((g for g in await clusters() if any(p["kind"] == body.kind and p["id"] == body.id for p in g)), None)
+        if not g:
+            raise HTTPException(status_code=404, detail="They're only in one group already")
+        _, rest = fold(g)
+        drop = [p for p in rest if not (p["kind"] == body.kind and p["id"] == body.id)]
+        for p in drop:
+            if p["kind"] == "staff" and (p["role"] == "super_admin" or p["is_owner"] or p["id"] == user["id"]):
+                raise HTTPException(status_code=403, detail=f"{p['name']} is a Super Admin or you · keep their Staff record instead")
+        keep = await one(body.kind, body.id)
+        for p in drop:
+            await retire(db, p["kind"], p["id"], f"Kept as {KINDS_LABEL[body.kind]} only", actor(user))
+        return {"kept": keep, "archived": [{"kind": p["kind"], "id": p["id"], "name": p["name"]} for p in drop]}
 
     @r.post("/{kind}/{pid}/archive")
     async def archive(kind: str, pid: str, body: ReasonIn, user=Depends(pmc)):

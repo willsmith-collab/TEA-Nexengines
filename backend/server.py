@@ -3264,6 +3264,14 @@ api.include_router(pin_auth_router)  # /api/auth/sign-in, /api/auth/pin-code/*
 from roles import build as build_roles  # noqa: E402
 from people_moves import build as build_people_moves  # noqa: E402
 api.include_router(build_people_moves(db, get_current_user, hash_password))  # /api/people
+
+
+@app.on_event("startup")
+async def _retire_past_moves():
+    from people_moves import retire_past_moves  # noqa: PLC0415
+    n = await retire_past_moves(db)
+    if n:
+        logger.info("people moves: retired %s old records left active by earlier moves", n)
 api.include_router(build_roles(db, require_super_admin))  # /api/roles
 from roles import build_desk as build_partner_desk  # noqa: E402
 api.include_router(build_partner_desk(db, create_access_token, _user_public, require_super_admin))

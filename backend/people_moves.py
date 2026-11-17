@@ -1,4 +1,4 @@
-"""Move people between account types: staff ↔ partner ↔ resident. Both records stay active and are linked to each other.
+"""Move people between account types: staff ↔ partner ↔ resident. A person lives in one place: the old record is retired (kept, linked, archived).
 Super admins, or roles given 'move_people'. Staff/partners get a temporary password, residents a 6-digit PACT Life Pass PIN + mobile."""
 from datetime import datetime, timezone
 from typing import Literal, Optional
@@ -37,6 +37,43 @@ def _person(kind: str, d: dict) -> dict:
         return {"first_name": first, "last_name": last, "email": d.get("email"), "phone": d.get("mobile_phone_number") or ""}
     phone = d.get("phone") or (decrypt(d["mobile_phone_enc"]) if d.get("mobile_phone_enc") else "")
     return {"first_name": d.get("first_name") or "", "last_name": d.get("last_name") or "", "email": d.get("email"), "phone": phone or ""}
+
+
+ACTIVE = {"staff": {"status": {"$nin": ["disabled"]}}, "partner": {"status": {"$nin": ["inactive"]}}, "resident": {"status": {"$ne": "archived"}}}
+
+
+async def retire(db, kind: str, pid: str, note: str, by: dict) -> None:
+    """Take a staff, partner or contract-vendor record out of its group (archived, linked records kept)."""
+    ts = _now()
+    mark = {"moved_out_at": ts, "moved_out_note": note}
+    if kind == "staff":
+        await db.users.update_one({"id": pid}, {"$set": {"status": "disabled", **mark}})
+    elif kind == "partner":
+        await db.par_partners.update_one({"id": pid}, {"$set": {"status": "inactive", "updated_at": ts, **mark}})
+        await db.users.update_many({"partner_id": pid, "role": "partner_user"}, {"$set": {"status": "disabled"}})
+    elif kind == "contract_vendor":
+        await db.cv_vendors.update_one({"id": pid}, {"$set": {"status": "inactive", "updated_at": ts, **mark}})
+        await db.users.update_one({"id": f"cv-{pid}"}, {"$set": {"status": "disabled"}})
+        await db.cv_sessions.update_many({"vendor_id": pid, "revoked_at": None}, {"$set": {"revoked_at": ts}})
+    else:
+        raise HTTPException(status_code=422, detail="Residents leave through Archive")
+    await db.doc_requests.update_many({"person_type": kind, "person_id": pid, "status": "pending"},
+                                      {"$set": {"status": "voided", "voided_at": ts, "void_reason": note}})
+    await db.people_log.insert_one({"id": str(uuid.uuid4()), "kind": kind, "person_id": pid, "action": "archived", "reason": note, "by": by, "at": ts})
+
+
+async def retire_past_moves(db) -> int:
+    """One-time catch-up: moves made while both records stayed active now retire the old staff/partner record."""
+    n = 0
+    async for a in db.sys_audit.find({"action": "person_moved", "source_retired_at": {"$exists": False}}, {"_id": 0}):
+        src, dst = a["from"], a["to"]
+        ok = src["kind"] in ("staff", "partner") and await db[COLL[dst["kind"]]].find_one({"id": dst["id"], **ACTIVE[dst["kind"]]}, {"_id": 1})
+        old = ok and await db[COLL[src["kind"]]].find_one({"id": src["id"], **ACTIVE[src["kind"]]}, {"_id": 0, "role": 1})
+        if old and old.get("role") != "super_admin":
+            await retire(db, src["kind"], src["id"], f"Moved to {dst['kind']}", {"id": None, "name": "System", "email": None})
+            n += 1
+        await db.sys_audit.update_one({"action": "person_moved", "at": a["at"], "from.id": src["id"]}, {"$set": {"source_retired_at": _now()}})
+    return n
 
 
 def build(db, get_user, hash_password) -> APIRouter:
@@ -87,9 +124,14 @@ def build(db, get_user, hash_password) -> APIRouter:
         if body.from_kind == body.to_kind:
             raise HTTPException(status_code=422, detail="Pick a different type to move them to")
         src = await _get(body.from_kind, body.from_id)
+        if body.from_kind == "resident" and src.get("status") != "archived":
+            raise HTTPException(status_code=409, detail="Archive them as a resident first (that settles their funds and bed), then move them")
+        if body.from_kind == "staff" and src.get("role") == "super_admin":
+            raise HTTPException(status_code=403, detail="Super Admins can't be moved out of Staff")
         group = await _group(body.from_kind, src)
-        if any(ln["kind"] == body.to_kind for ln in group):
-            raise HTTPException(status_code=409, detail=f"They already have a linked {body.to_kind} record")
+        for ln in group:
+            if ln["kind"] == body.to_kind and await db[COLL[ln["kind"]]].find_one({"id": ln["id"], **ACTIVE[ln["kind"]]}, {"_id": 1}):
+                raise HTTPException(status_code=409, detail=f"They already have an active linked {body.to_kind} record")
         p = _person(body.from_kind, src)
         email = (body.email or p["email"] or "").strip().lower()
         name = f"{p['first_name']} {p['last_name']}".strip()
@@ -137,8 +179,10 @@ def build(db, get_user, hash_password) -> APIRouter:
                                               "history": [{"at": ts, "by": by, "from": None, "to": "active", "note": f"Moved from {body.from_kind}"}]})
         for ln in group:  # everyone in the linked group points at the new record too
             await db[COLL[ln["kind"]]].update_one({"id": ln["id"]}, {"$addToSet": {"linked_accounts": {"kind": body.to_kind, "id": nid}}})
+        if body.from_kind != "resident":  # one place at a time: the old record leaves its group
+            await retire(db, body.from_kind, body.from_id, f"Moved to {body.to_kind}", by)
         await db.sys_audit.insert_one({"id": str(uuid.uuid4()), "action": "person_moved", "from": {"kind": body.from_kind, "id": body.from_id},
-                                       "to": {"kind": body.to_kind, "id": nid}, "by": by, "at": ts})
+                                       "to": {"kind": body.to_kind, "id": nid}, "by": by, "at": ts, "source_retired_at": ts})
         return {"kind": body.to_kind, "id": nid, "name": name}
 
     return r

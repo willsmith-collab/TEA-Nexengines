@@ -32,13 +32,13 @@ function MoveForm({ kind, id, onDone }) {
     setBusy(true);
     try {
       const r = await axios.post(`${BASE}/move`, { ...f, from_kind: kind, from_id: id, role_id: f.role_id || null, partner_type: f.partner_type || null }, h());
-      toast.success(`${r.data.name} added as ${LABEL[r.data.kind]} · both records stay linked`);
+      toast.success(`${r.data.name} moved to ${LABEL[r.data.kind]} · their ${LABEL[kind].toLowerCase()} record is archived`);
       onDone?.();
     } catch (x) { toast.error(err(x)); } finally { setBusy(false); }
   };
   return (
     <form onSubmit={submit} className="space-y-3" data-testid={`move-form-${id}`}>
-      <p className="text-sm text-white/70">{d.person.first_name} {d.person.last_name} keeps their {LABEL[kind].toLowerCase()} record. A new linked record is created.</p>
+      <p className="text-sm text-white/70">{d.person.first_name} {d.person.last_name} moves to the new group. Their {LABEL[kind].toLowerCase()} record is archived{kind === "resident" ? " (archive the resident first)" : ""}, and both stay linked so history isn't lost.</p>
       {d.links.length > 0 && <p className="text-xs text-white/50" data-testid="move-links">Already linked: {d.links.map((x) => `${LABEL[x.kind]} (${x.name})`).join(", ")}</p>}
       <div className="flex gap-2">{targets.map((k) => (
         <button key={k} type="button" disabled={taken(k)} onClick={() => setF({ ...f, to_kind: k, role_id: "" })} aria-pressed={f.to_kind === k} data-testid={`move-to-${k}`}
