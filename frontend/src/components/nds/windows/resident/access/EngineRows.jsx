@@ -9,14 +9,30 @@ export function LevelText({ level, testid }) {
   return <span data-testid={testid} className={`font-mono text-[10px] uppercase tracking-[0.14em] ${c}`}>{t}</span>;
 }
 
-function CardRow({ card, level, set, locked }) {
+export function ActionList({ actions, on, toggle, locked, testid }) {
+  if (!actions?.length) return null;
+  return (
+    <div data-testid={testid} className="space-y-1 pt-1">
+      <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-gold/80">Actions on this card</div>
+      {actions.map((a) => (
+        <label key={a.key} className="flex items-start gap-2 text-[11px] text-nex-silver cursor-pointer">
+          <Checkbox disabled={locked} checked={on.has(a.key)} onCheckedChange={() => toggle(a.key)} data-testid={`am-action-${a.key}`} className="mt-0.5" />
+          <span>{a.label}</span>
+        </label>))}
+    </div>
+  );
+}
+
+function CardRow({ card, level, set, locked, actions, on, toggle }) {
   const [open, setOpen] = useState(false);
   const see = !!level;
+  const n = (actions || []).filter((a) => on?.has(a.key)).length;
   return (
     <li data-testid={`am-card-${card.id}`} className="border-t border-white/5">
       <div className="flex items-center gap-3 px-3 py-2">
         <button type="button" onClick={() => setOpen(!open)} data-testid={`am-card-toggle-${card.id}`} className="flex-1 min-w-0 flex items-center gap-2 text-left text-sm text-nex-silver hover:text-white transition-colors">
           {open ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}<span className="truncate">{card.label}</span>
+          {actions?.length > 0 && <span className="font-mono text-[9px] text-nex-gold/70 whitespace-nowrap" data-testid={`am-card-actions-count-${card.id}`}>{n}/{actions.length} actions</span>}
         </button>
         <LevelText level={level} testid={`am-card-level-${card.id}`} />
         <label className="inline-flex items-center gap-1.5 text-[11px] text-nex-muted"><Checkbox disabled={locked} checked={see} onCheckedChange={(v) => set(card.id, v ? "view" : null)} data-testid={`am-see-${card.id}`} />See</label>
@@ -26,13 +42,14 @@ function CardRow({ card, level, set, locked }) {
         <div data-testid={`am-card-detail-${card.id}`} className="pl-9 pr-3 pb-3 text-xs text-nex-muted space-y-1">
           <div>{level ? <>They see everything inside: <span className="text-nex-silver">{card.sections.join(" · ") || card.label}</span></> : "Hidden from their desk and blocked on the server."}</div>
           <div><LevelText level={level} /> {level === "view" && "— buttons that change data are disabled and the server refuses writes."}</div>
+          <ActionList actions={actions} on={on} toggle={toggle} locked={locked} testid={`am-card-actions-${card.id}`} />
         </div>
       )}
     </li>
   );
 }
 
-export function EngineRow({ engine, access, set, setMany, locked }) {
+export function EngineRow({ engine, access, set, setMany, locked, actionsFor, on, toggle }) {
   const [open, setOpen] = useState(false);
   const ids = engine.cards.map((c) => c.id);
   const seeAll = ids.every((id) => access[id]);
@@ -49,7 +66,7 @@ export function EngineRow({ engine, access, set, setMany, locked }) {
         <label className="inline-flex items-center gap-1.5 text-[11px] text-nex-muted"><Checkbox disabled={locked} checked={seeAll} onCheckedChange={(v) => setMany(ids, v ? "view" : null, true)} data-testid={`am-see-all-${engine.id}`} />See all</label>
         <label className="inline-flex items-center gap-1.5 text-[11px] text-nex-muted"><Checkbox disabled={locked} checked={editAll} onCheckedChange={(v) => setMany(ids, v ? "edit" : "view", false)} data-testid={`am-edit-all-${engine.id}`} />Edit all</label>
       </div>
-      {open && <ul>{engine.cards.map((c) => <CardRow key={c.id} card={c} level={access[c.id]} set={set} locked={locked} />)}</ul>}
+      {open && <ul>{engine.cards.map((c) => <CardRow key={c.id} card={c} level={access[c.id]} set={set} locked={locked} actions={actionsFor?.(c.id)} on={on} toggle={toggle} />)}</ul>}
     </div>
   );
 }

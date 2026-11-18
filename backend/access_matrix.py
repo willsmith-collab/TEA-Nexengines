@@ -21,12 +21,14 @@ ENGINE_LABEL = {"all_engines": "Platform / Desk", "system_console": "Platform / 
 
 class AccessIn(BaseModel):
     card_access: Dict[str, Literal["view", "edit"]]
+    actions: Optional[list[str]] = None  # the action switches (formerly Staff Access / partner portal permissions); None = leave as is
 
 
 class SaveRoleIn(BaseModel):
     title: str
     audience: Literal["staff", "partner"]
     card_access: Dict[str, Literal["view", "edit"]]
+    permissions: list[str] = []
 
 
 def _who(u: dict) -> dict:
@@ -130,6 +132,30 @@ async def run_migration(db) -> None:
     await raw.sys_migrations.insert_one({"key": MIG, "at": ca.now(), "rows": rows})
 
 
+ONE_SOURCE = "access_one_source_v1"
+
+
+async def run_one_source(db) -> None:
+    """Once: the Access Matrix becomes the only place access is set. Role-granted action switches and cards are copied onto each
+    staff member so nobody loses anything; from now on a role only quick-fills the matrix."""
+    raw = getattr(db, "_raw", db)
+    if await raw.sys_migrations.find_one({"key": ONE_SOURCE}):
+        return
+    rows = []
+    async for u in raw.users.find({"role": {"$nin": ["super_admin", "partner_user", "resident"]}, "role_id": {"$exists": True, "$ne": None}}, {"_id": 0, "password_hash": 0, "pin_hash": 0}):
+        role = await raw[ROLES].find_one({"id": u["role_id"], "audience": "staff"}, {"_id": 0})
+        if not role:
+            continue
+        perms = sorted(set(u.get("staff_permissions") or []) | set(role.get("permissions") or []))
+        upd = {"staff_permissions": perms}
+        if u.get("card_access") is None:
+            eff = await apply_staff_role(raw, u)
+            upd.update(card_access=eff.get("card_access") or {}, visible_cards=sorted(eff.get("card_access") or {}))
+        await raw.users.update_one({"id": u["id"]}, {"$set": upd})
+        rows.append({"user_id": u["id"], "name": u.get("name"), "added_actions": sorted(set(perms) - set(u.get("staff_permissions") or []))})
+    await raw.sys_migrations.insert_one({"key": ONE_SOURCE, "at": ca.now(), "rows": rows})
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/access", tags=["access-matrix"])
 
@@ -148,21 +174,55 @@ def build(db, get_user) -> APIRouter:
                      for c in cards if c["vertical_id"] == v["id"]]
             if items:
                 engines.append({"id": v["id"], "label": ENGINE_LABEL.get(v["id"]) or v["label"].title(), "cards": items})
-        return {"engines": engines, "perm_cards": {"staff": ca.STAFF_PERM_CARDS, "staff_view": ca.STAFF_PERM_VIEW, "partner": ca.PARTNER_PERM_CARDS},
+        from partner_engine.common import PERMISSIONS as PPERMS  # noqa: PLC0415
+        from resident_engine.access import STAFF_PERMS  # noqa: PLC0415
+        actions = {"staff": [{"key": k, "label": v, "card": ca.STAFF_ACTION_HOME.get(k, "cap_00")} for k, v in STAFF_PERMS.items()],
+                   "partner": [{"key": k, "label": v, "card": ca.PARTNER_ACTION_HOME.get(k, "cap_00")} for k, v in PPERMS.items()]}
+        return {"engines": engines, "actions": actions, "perm_cards": {"staff": ca.STAFF_PERM_CARDS, "staff_view": ca.STAFF_PERM_VIEW, "partner": ca.PARTNER_PERM_CARDS},
                 "sa_only": sorted(ca.SA_ONLY)}
 
     @r.get("/people")
     async def people(user=Depends(get_user)):
         sa(user)
         return {"staff": await _staff_people(db), "partners": await _partner_people(db), "vendors": await _vendor_people(db), "leaders": await _leader_people(db),
-                "roles": await db[ROLES].find({}, {"_id": 0, "id": 1, "title": 1, "audience": 1, "card_access": 1, "cards": 1}).sort("title", 1).to_list(200)}
+                "roles": await db[ROLES].find({}, {"_id": 0, "id": 1, "title": 1, "audience": 1, "card_access": 1, "cards": 1, "permissions": 1}).sort("title", 1).to_list(200)}
+
+    async def _actions(kind: str, u: dict, p: Optional[dict]) -> Optional[list]:
+        """The action switches this person holds today (staff and leaders: staff_permissions; partners: effective portal permissions)."""
+        if kind == "partner":
+            from partner_engine.common import effective_permissions  # noqa: PLC0415
+            return sorted(k for k, v in (await effective_permissions(db, p)).items() if v["granted"])
+        if kind == "vendor":
+            return None
+        return sorted(u.get("staff_permissions") or [])
+
+    async def _save_actions(kind: str, u: dict, p: Optional[dict], want: list, by: dict) -> list:
+        from partner_engine.common import PERMISSIONS as PPERMS, effective_permissions  # noqa: PLC0415
+        from resident_engine.access import STAFF_PERMS  # noqa: PLC0415
+        if kind == "vendor":
+            return []
+        if kind == "partner":
+            cur = await effective_permissions(db, p)
+            want_s, out = set(want) & set(PPERMS), []
+            for k, v in cur.items():
+                on = k in want_s
+                if on == v["granted"]:
+                    continue
+                await db.par_permissions.update_one({"partner_id": p["id"], "key": k}, {"$set": {"granted": on, "set_by": by, "set_at": ca.now()}}, upsert=True)
+                out.append((f"action:{k}", "on" if v["granted"] else "off", "on" if on else "off"))
+            return out
+        old_s, new_s = set(u.get("staff_permissions") or []), set(want) & set(STAFF_PERMS)
+        if old_s != new_s:
+            await db.users.update_one({"id": u["id"]}, {"$set": {"staff_permissions": sorted(new_s)}})
+        return [(f"action:{k}", "on" if k in old_s else "off", "on" if k in new_s else "off") for k in sorted(old_s ^ new_s)]
 
     @r.get("/person/{kind}/{pid}")
     async def person(kind: Kind, pid: str, user=Depends(get_user)):
         sa(user)
         u, eff, p = await _effective(db, kind, pid)
         is_sa = u.get("role") == "super_admin"
-        return {"kind": kind, "id": pid, "name": (eff.get("partner_name") or u.get("name")) if kind != "staff" else u.get("name"),
+        return {"kind": kind, "id": pid, "actions": None if is_sa else await _actions(kind, u, p),
+                "name": (eff.get("partner_name") or u.get("name")) if kind != "staff" else u.get("name"),
                 "is_super_admin": is_sa, "card_access": None if is_sa else eff.get("card_access") or {},
                 "source": "own" if u.get("card_access") is not None else "role/derived", "last_changed": u.get("card_access_updated"),
                 "partner_type": (p or {}).get("type"), "partner_status": (p or {}).get("status")}
@@ -191,12 +251,14 @@ def build(db, get_user) -> APIRouter:
         stamp = {"by": _who(user), "at": ca.now()}
         await db.users.update_one({"id": u["id"]}, {"$set": {"card_access": new, "visible_cards": sorted(new), "card_access_updated": stamp}, "$unset": {"cards_pending": ""}})
         changes = [(c, old.get(c), new.get(c)) for c in sorted(set(old) | set(new)) if old.get(c) != new.get(c)]
+        if body.actions is not None:
+            changes += await _save_actions(kind, u, p, body.actions, stamp["by"])
         label = eff.get("partner_name") or u.get("name") or pid
         for c, a, b in changes:
             await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": stamp["at"], "actor": stamp["by"], "target_kind": f"{kind}_card_access",
                                                    "target_id": pid, "target_label": label, "action": "card_access_changed",
                                                    "changes": {"card": c, "from": a or "none", "to": b or "none"}})
-        return {"ok": True, "changed": len(changes), "card_access": new, "last_changed": stamp}
+        return {"ok": True, "changed": len(changes), "card_access": new, "last_changed": stamp, "actions": await _actions(kind, await db.users.find_one({"id": u["id"]}, {"_id": 0}) or u, p)}
 
     @r.post("/roles", status_code=201)
     async def save_role(body: SaveRoleIn, user=Depends(get_user)):
@@ -207,7 +269,7 @@ def build(db, get_user) -> APIRouter:
         if await db[ROLES].find_one({"title": {"$regex": f"^{re.escape(title)}$", "$options": "i"}, "audience": body.audience}):
             raise HTTPException(status_code=409, detail="A role with that title already exists")
         access = ca.clean(body.card_access, {c["id"] for c in await ca.all_cards(db)}, body.audience == "partner")
-        doc = {"id": str(uuid.uuid4()), "title": title, "audience": body.audience, "description": "Saved from the Access matrix", "permissions": [],
+        doc = {"id": str(uuid.uuid4()), "title": title, "audience": body.audience, "description": "Saved from the Access matrix", "permissions": sorted(set(body.permissions)),
                "cards": sorted(access), "card_access": access, "created_by": {"id": user.get("id"), "name": user.get("name")}, "created_at": ca.now(), "updated_at": ca.now()}
         await db[ROLES].insert_one(dict(doc))
         await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ca.now(), "actor": _who(user), "target_kind": "role", "target_id": doc["id"],

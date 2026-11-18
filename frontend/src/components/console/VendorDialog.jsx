@@ -3,7 +3,6 @@ import { Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import { Btn, Field, Modal, inputCls } from "./kit";
-import { VendorCards } from "./VendorCards";
 
 const pinOnly = (v) => v.replace(/\D/g, "").slice(0, 6);
 
@@ -69,7 +68,7 @@ export const VendorDialog = ({ vendor, onClose, onSaved }) => {
         </div>
         {isNew && f.pin2.length === 6 && f.pin !== f.pin2 && <p className="text-xs text-red-300" data-testid="cv-pin-mismatch">The two PINs don't match.</p>}
         <Field label="Assigned residents (their workers)"><ResidentPicker value={f.resident_ids} onChange={(v) => setF({ ...f, resident_ids: v })} /></Field>
-        {!isNew && isSa && <Field label="Cards this vendor can use (Super Admin)"><VendorCards vendorId={vendor.id} value={cards} onChange={setCards} /></Field>}
+        {!isNew && isSa && <p data-testid="cv-cards-moved" className="text-[11px] text-white/60 border border-white/10 rounded-sm p-2">This vendor's cards are set in one place only: SA Controls · Access Matrix.</p>}
         {isNew && <p className="text-[11px] text-white/50">We text them the portal link, their mobile number and this PIN. The PIN is never shown again or kept in plain text.</p>}
         <div className="flex justify-end gap-2">
           <Btn tone="muted" data-testid="cv-cancel" onClick={onClose}>Cancel</Btn>

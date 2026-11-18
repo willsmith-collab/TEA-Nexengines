@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { reApi, errMsg, fmtDateTime, pretty, rePref, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
-import { AuditRow, ResidentControls, StaffAccess, STATUS_TONE } from "@/components/nds/windows/resident/SaParts";
+import { AuditRow, ResidentControls, STATUS_TONE } from "@/components/nds/windows/resident/SaParts";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { RolesBoard } from "@/components/nds/windows/resident/RolesBoard";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
@@ -17,7 +17,7 @@ import { Grid3x3, CopyX, Clapperboard } from "lucide-react";
 import ShowcaseLauncher from "@/components/nds/windows/showcase/ShowcaseLauncher";
 import { DuplicateRecords } from "@/components/nds/windows/resident/dupes/DuplicateRecords";
 
-const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"], ["contacts", "Resident Contact List"], ["access", "Access matrix"], ["dupes", "Duplicate Records"], ["showcase", "Platform Showcase"]];
+const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["roles", "Roles"], ["contacts", "Resident Contact List"], ["access", "Access matrix"], ["dupes", "Duplicate Records"], ["showcase", "Platform Showcase"]];
 
 export default function ReSaControlsContent() {
   const isSuper = useIsSuper();
@@ -58,7 +58,6 @@ export default function ReSaControlsContent() {
     { id: "residents", tone: "people", desc: "Status, phase, case manager and resident controls", stat: data ? rows.length : null, note: "residents" },
     { id: "agreement", tone: "comms", desc: "Who has and hasn't signed the program agreement", stat: data ? unsigned : null, note: "unsigned", alert: unsigned > 0 },
     { id: "intake", tone: "data", desc: "Intake progress across residents", stat: data ? notDone : null, note: "intake not complete", alert: notDone > 0 },
-    { id: "staff", tone: "system", desc: "Staff roles and what they can open" },
     { id: "roles", tone: "system", desc: "Create roles like Leadership, pick what they can do and see, assign people" },
     { id: "dupes", tone: "data", icon: CopyX, desc: "Possible duplicate residents, files, notes, check-ins, staff and partners — compare and hard delete" },
     { id: "access", tone: "system", icon: Grid3x3, desc: "Per-person See / Edit for every card, staff and partners" },
@@ -102,7 +101,6 @@ export default function ReSaControlsContent() {
           <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">{rows.filter((r) => intake === "all" || r.intake_status === intake).map((r) => (
             <AuditRow key={r.id} r={r}><Pill tone={INTAKE_TONE[r.intake_status]} data-testid={`sa-intake-${r.id}`}>{INTAKE_LABEL[r.intake_status]}</Pill></AuditRow>))}</ul>
         </>)}
-        {tab === "staff" && <StaffAccess />}
         {tab === "roles" && <RolesBoard />}
         {tab === "contacts" && <ResidentContactList />}
         {tab === "access" && <AccessMatrix />}

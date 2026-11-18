@@ -3419,7 +3419,7 @@ from test_accounts_api import build as _build_test_accounts  # noqa: E402
 api.include_router(_build_test_accounts(db, get_current_user))  # /api/re/test-accounts
 from dupes import build as _build_dupes  # noqa: E402
 api.include_router(_build_dupes(db, get_current_user))  # /api/dupes
-from access_matrix import build as _build_access_matrix, run_migration as _run_access_migration  # noqa: E402
+from access_matrix import build as _build_access_matrix, run_migration as _run_access_migration, run_one_source as _run_one_source  # noqa: E402
 api.include_router(_build_access_matrix(db, get_current_user))  # /api/access
 from media_voices import build as _build_media_voices  # noqa: E402
 api.include_router(_build_media_voices(db, get_current_user))  # /api/sa/media-voices, /api/public/commercial
@@ -3434,6 +3434,7 @@ async def _commercial_remix():
 @app.on_event("startup")
 async def _access_matrix_startup():
     await _run_access_migration(db)
+    await _run_one_source(db)
     from rebrand_pact import startup as _pact_startup  # noqa: PLC0415
     await _pact_startup(db)
     # Andrew McDonald signs in as staff only — PMC partner record stays (distribution split), partner sign-in removed.

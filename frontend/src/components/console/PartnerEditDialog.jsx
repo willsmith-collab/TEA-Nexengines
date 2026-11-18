@@ -46,17 +46,7 @@ export const PartnerEditDialog = ({ partnerId, meta, onClose, onSaved }) => {
           <Field label="Account status"><Choice testId="partner-status" value={f.status} onChange={set("status")} options={meta.partner_statuses} /></Field>
         </div>
         <Field label="Notes"><textarea data-testid="partner-notes" rows={2} className={inputCls} value={f.notes || ""} onChange={set("notes")} /></Field>
-        <div className="space-y-2">
-          <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-white/50">Portal permissions</div>
-          {Object.entries(orig.permissions).map(([key, p]) => (
-            <div key={key} className="flex items-center gap-3 p-2 border border-white/10 rounded-sm">
-              <input type="checkbox" data-testid={`partner-perm-${key}`} checked={!!perms[key]} onChange={() => setPerms((x) => ({ ...x, [key]: !x[key] }))} />
-              <div className="flex-1"><div className="font-mono text-[11px] text-white">{key}</div><div className="text-[11px] text-white/50">{p.label}</div></div>
-              <span className="font-mono text-[9px] uppercase text-white/40">{p.source === "override" ? "override" : "type default"}</span>
-              {p.source === "override" && <button type="button" data-testid={`partner-perm-reset-${key}`} onClick={() => resetDefault(key)} className="text-[10px] text-[#d4a017] hover:underline">reset</button>}
-            </div>
-          ))}
-        </div>
+        <div data-testid="partner-perm-moved" className="text-[11px] text-white/60 border border-white/10 rounded-sm p-2">Cards and portal permissions are set in one place only: SA Controls · Access Matrix.</div>
         {link && <SecretBox label="PIN setup link (72h)" value={link} testId="partner-reset-link" />}
         <div className="flex justify-between gap-2 pt-2">
           <Btn tone="muted" data-testid="partner-reset-access" onClick={issueLink}><Link2 size={12} /> PIN reset link</Btn>

@@ -64,7 +64,7 @@ async def apply_staff_role(db, user: dict) -> dict:
 def legacy_staff(user: dict, role: Optional[dict]) -> dict:
     if not role:
         return {**user, "visible_cards": None}
-    return {**user, "staff_permissions": sorted(set(user.get("staff_permissions") or []) | set(role["permissions"])),
+    return {**user, "staff_permissions": sorted(set(user.get("staff_permissions") or [])),  # the Access Matrix is the one source: a role no longer adds switches live
             "role_title": role["title"], "visible_cards": None if user.get("role") == "super_admin" else role.get("cards")}
 
 
@@ -168,8 +168,13 @@ def build(db, require_sa) -> APIRouter:
     async def assign(rid: str, body: AssignIn):
         role = await _get(rid)
         res = await db[members_coll[role["audience"]]].update_many({"id": {"$in": body.member_ids}}, {"$set": {"role_id": rid}})
-        desk = body.member_ids if role["audience"] == "staff" else [f"par-{m}" for m in body.member_ids]  # a role is a card assignment: lift the "no cards yet" hold
-        await db.users.update_many({"id": {"$in": desk}, "cards_pending": True}, {"$unset": {"card_access": "", "visible_cards": "", "cards_pending": ""}})
+        desk = body.member_ids if role["audience"] == "staff" else [f"par-{m}" for m in body.member_ids]
+        fill = role.get("card_access") if role.get("card_access") is not None else {c: "view" for c in role.get("cards") or []}
+        if role["audience"] == "staff":  # quick-fill: the role's cards and switches are copied into each person's Access Matrix
+            await db.users.update_many({"id": {"$in": desk}}, {"$set": {"card_access": fill, "visible_cards": sorted(fill), "staff_permissions": sorted(role.get("permissions") or [])},
+                                                              "$unset": {"cards_pending": ""}})
+        else:
+            await db.users.update_many({"id": {"$in": desk}}, {"$set": {"card_access": fill, "visible_cards": sorted(fill)}, "$unset": {"cards_pending": ""}})
         return {"assigned": res.modified_count}
 
     @r.post("/{rid}/unassign")

@@ -45,6 +45,16 @@ PARTNER_PERM_CARDS = {
     "manage_sponsorships": ["cap_par_04"],
 }
 
+# Where each action permission lives in the Access Matrix (the one place access is granted): permission -> its card.
+STAFF_ACTION_HOME = {**{k: v[0] for k, v in STAFF_PERM_CARDS.items()}, **{k: v[0] for k, v in STAFF_PERM_VIEW.items()},
+                     "view_resident_phi": "cap_re_intake", "view_resident_pin": "cap_00", "memo_ai_draft": "cap_re_memos", "set_login_pin": "cap_10",
+                     "manage_contract_vendors": "cap_10", "financial_admin": "cap_fin_20", "assign_partners": "cap_00", "house_manager": "cap_re_properties",
+                     "cao": "cap_re_properties", "pmc": "cap_doc_center", "archive_records": "cap_00", "move_people": "cap_00"}
+PARTNER_ACTION_HOME = {"view_resident_profile": "cap_00", "view_resident_pillar": "cap_00", "view_resident_phi": "cap_re_intake", "view_resident_finance": "cap_00",
+                       "view_agency_distributions": "cap_par_05", "view_program_stats": "cap_par_05", "submit_referrals": "cap_par_03", "manage_sponsorships": "cap_par_04",
+                       "access_all_residents": "cap_00", "book_resident_sessions": "cap_sch_01", "view_schedule": "cap_sch_01", "view_tasks": "cap_sch_01",
+                       "view_documents": "cap_doc_center"}
+
 # What a person sees inside a card (plain words for the matrix).
 CARD_SECTIONS = {
     "cap_00": ["Resident roster", "Profile", "Phase", "Notes", "Memos", "Documents", "Check-ins", "Financial", "Calendar"],

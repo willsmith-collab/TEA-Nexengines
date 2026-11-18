@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import { errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
 import { ErrorLine, inputCls } from "@/components/nds/windows/resident/ui";
-import { EngineRow } from "./EngineRows";
+import { ActionList, EngineRow } from "./EngineRows";
 import { MigrationReport } from "./MigrationReport";
 
 const selCls = "px-2 py-1.5 bg-black/40 border border-white/10 text-nex-silver text-xs rounded-sm outline-none focus:border-nex-gold/60";
@@ -34,6 +34,7 @@ export function AccessMatrix() {
   const [sel, setSel] = useState(null);
   const [person, setPerson] = useState(null);
   const [draft, setDraft] = useState({});
+  const [acts, setActs] = useState(new Set());
   const [copy, setCopy] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,19 +43,28 @@ export function AccessMatrix() {
   useEffect(() => { Promise.all([apiClient.get("/access/catalog").then((r) => setCat(r.data)), loadPeople()]).catch((e) => setError(errMsg(e))); }, []);
   const pick = (kind, id) => {
     setSel({ kind, id }); setPerson(null); setError(null); setCopy("");
-    apiClient.get(`/access/person/${kind}/${id}`).then((r) => { setPerson(r.data); setDraft(r.data.card_access || {}); }).catch((e) => setError(errMsg(e)));
+    apiClient.get(`/access/person/${kind}/${id}`).then((r) => { setPerson(r.data); setDraft(r.data.card_access || {}); setActs(new Set(r.data.actions || [])); }).catch((e) => setError(errMsg(e)));
   };
   const engines = useMemo(() => (cat?.engines || []).map((e) => ({ ...e, cards: e.cards.filter((c) => !(c.sa_only && sel?.kind !== "staff")) })).filter((e) => e.cards.length), [cat, sel]);
   const valid = useMemo(() => new Set(engines.flatMap((e) => e.cards.map((c) => c.id))), [engines]);
   const set = (id, lv) => setDraft((d) => { const n = { ...d }; if (lv) n[id] = lv; else delete n[id]; return n; });
   const setMany = (ids, lv, isSee) => setDraft((d) => { const n = { ...d }; ids.forEach((id) => { if (!lv) delete n[id]; else if (isSee) n[id] = n[id] || "view"; else n[id] = lv; }); return n; });
-  const dirty = person && JSON.stringify(Object.entries(draft).sort()) !== JSON.stringify(Object.entries(person.card_access || {}).sort());
+  const allActs = sel?.kind === "partner" ? cat?.actions?.partner || [] : sel?.kind === "vendor" ? [] : cat?.actions?.staff || [];
+  const actionsFor = (cid) => allActs.filter((a) => a.card === cid);
+  const loose = allActs.filter((a) => !valid.has(a.card));
+  const toggle = (k) => setActs((x) => { const n = new Set(x); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const actsDirty = person && person.actions && [...acts].sort().join() !== [...person.actions].sort().join();
+  const dirty = person && (actsDirty || JSON.stringify(Object.entries(draft).sort()) !== JSON.stringify(Object.entries(person.card_access || {}).sort()));
   const locked = !person || person.is_super_admin;
   const doCopy = async (v) => {
     setCopy(v); if (!v) return;
     const [kind, id] = v.split(":");
     try {
-      const src = kind === "role" ? roleMap(people.roles.find((r) => r.id === id)) : (await apiClient.get(`/access/person/${kind}/${id}`)).data.card_access;
+      const role = kind === "role" && people.roles.find((r) => r.id === id);
+      const full = role ? null : (await apiClient.get(`/access/person/${kind}/${id}`)).data;
+      const src = role ? roleMap(role) : full.card_access;
+      if (role?.permissions) setActs(new Set(role.permissions));
+      else if (full?.actions && kind === sel.kind) setActs(new Set(full.actions));
       if (!src) { toast.error("That person is a super admin with full access — pick someone else"); return; }
       setDraft(Object.fromEntries(Object.entries(src).filter(([c]) => valid.has(c))));
       toast.success("Copied. Review, then Save.");
@@ -63,14 +73,14 @@ export function AccessMatrix() {
   const save = async () => {
     setBusy(true); setError(null);
     try {
-      const { data } = await apiClient.put(`/access/person/${sel.kind}/${sel.id}`, { card_access: draft });
-      setPerson((p) => ({ ...p, card_access: data.card_access, last_changed: data.last_changed })); toast.success(`Saved · ${data.changed} change(s)`);
+      const { data } = await apiClient.put(`/access/person/${sel.kind}/${sel.id}`, { card_access: draft, ...(person.actions ? { actions: [...acts] } : {}) });
+      setPerson((p) => ({ ...p, card_access: data.card_access, last_changed: data.last_changed, actions: data.actions ?? p.actions })); if (data.actions) setActs(new Set(data.actions)); toast.success(`Saved · ${data.changed} change(s)`);
     } catch (e) { setError(errMsg(e)); }
     setBusy(false);
   };
   const saveRole = async () => {
     setBusy(true); setError(null);
-    try { await apiClient.post("/access/roles", { title: roleTitle, audience: sel.kind, card_access: draft }); toast.success(`Role "${roleTitle}" saved`); setRoleTitle(""); loadPeople(); } catch (e) { setError(errMsg(e)); }
+    try { await apiClient.post("/access/roles", { title: roleTitle, audience: sel.kind, card_access: draft, permissions: [...acts] }); toast.success(`Role "${roleTitle}" saved`); setRoleTitle(""); loadPeople(); } catch (e) { setError(errMsg(e)); }
     setBusy(false);
   };
   if (!cat || !people) return <div className="text-xs text-nex-muted" data-testid="am-loading">{error || "Loading access matrix…"}</div>;
@@ -100,11 +110,13 @@ export function AccessMatrix() {
                 </select>
                 {sel.kind !== "vendor" && sel.kind !== "leader" && <><input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} placeholder="Role name" data-testid="am-role-title" className={`${inputCls} !w-40 py-1.5`} />
                 <button type="button" disabled={!roleTitle.trim() || busy} onClick={saveRole} data-testid="am-save-role" className={`${btn} border-white/20 text-nex-silver hover:bg-white/5`}>Save as role</button></>}
-                <button type="button" disabled={!dirty || busy} onClick={() => setDraft(person.card_access || {})} data-testid="am-reset" className={`${btn} border-white/20 text-nex-muted hover:bg-white/5 ml-auto`}>Undo</button>
+                <button type="button" disabled={!dirty || busy} onClick={() => { setDraft(person.card_access || {}); setActs(new Set(person.actions || [])); }} data-testid="am-reset" className={`${btn} border-white/20 text-nex-muted hover:bg-white/5 ml-auto`}>Undo</button>
                 <button type="button" disabled={!dirty || busy} onClick={save} data-testid="am-save" className={`${btn} border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10`}>{busy ? "Saving…" : "Save"}</button>
               </div>
             </>}
-            <div className="space-y-2" data-testid="am-engines">{engines.map((e) => <EngineRow key={e.id} engine={e} access={person.is_super_admin ? Object.fromEntries(e.cards.map((c) => [c.id, "edit"])) : draft} set={set} setMany={setMany} locked={locked} />)}</div>
+            <div className="space-y-2" data-testid="am-engines">{engines.map((e) => <EngineRow key={e.id} engine={e} access={person.is_super_admin ? Object.fromEntries(e.cards.map((c) => [c.id, "edit"])) : draft} set={set} setMany={setMany} locked={locked}
+              actionsFor={person.is_super_admin ? null : actionsFor} on={acts} toggle={toggle} />)}</div>
+            {!person.is_super_admin && loose.length > 0 && <div className="border border-white/10 rounded-sm p-3"><ActionList actions={loose} on={acts} toggle={toggle} locked={locked} testid="am-loose-actions" /></div>}
           </>}
         </div>
       </div>

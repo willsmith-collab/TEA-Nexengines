@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { KeyRound, Save, ShieldOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, formatApiError } from "@/lib/auth";
-import { Btn, Choice, Field, Modal, PermGrid, SecretBox, inputCls } from "./kit";
+import { Btn, Choice, Field, Modal, SecretBox, inputCls } from "./kit";
 
 const FIELDS = ["name", "email", "title", "role", "status", "mobile_phone_number", "sms_alerts_enabled"];
 
@@ -26,15 +26,14 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
 
   const save = async () => {
     setBusy(true);
-    const staff_permissions = Object.keys(f.perms).filter((k) => f.perms[k]);
     try {
       if (isNew) {
-        const { data } = await apiClient.post("/console/users", { name: f.name, email: f.email, role: f.role, title: f.title, mobile_phone_number: f.mobile_phone_number, staff_permissions });
+        const { data } = await apiClient.post("/console/users", { name: f.name, email: f.email, role: f.role, title: f.title, mobile_phone_number: f.mobile_phone_number, staff_permissions: [] });
         setSecret(data.temporary_password); setSent(data.email_sent ? f.email : "");
         toast.success(data.email_sent ? `User created · PIN setup steps emailed to ${f.email}` : "User created · email not sent. They can tap 'Get a code by email' on the sign-in page to set their PIN.");
       } else {
         const body = Object.fromEntries(FIELDS.filter((k) => (f[k] ?? "") !== (user[k] ?? "")).map((k) => [k, f[k]]));
-        if (staff_permissions.sort().join() !== [...(user.staff_permissions || [])].sort().join()) body.staff_permissions = staff_permissions;
+
         if (!Object.keys(body).length) { toast.message("Nothing changed"); setBusy(false); return; }
         await apiClient.patch(`/console/users/${user.id}`, body); toast.success("Saved"); onClose();
       }
@@ -74,9 +73,7 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
           <input data-testid="staff-sms" type="checkbox" checked={!!f.sms_alerts_enabled} onChange={set("sms_alerts_enabled")} /> SMS alerts enabled
         </label>
         <div className="space-y-2">
-          <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-white/50">Permissions {sa && "· Super Admins always have every permission"}</div>
-          <PermGrid catalog={meta.staff_permissions} value={sa ? Object.fromEntries(Object.keys(meta.staff_permissions).map((k) => [k, true])) : f.perms || {}}
-            disabled={sa} testPrefix="staff-perm" onToggle={(k) => setF((p) => ({ ...p, perms: { ...p.perms, [k]: !p.perms[k] } }))} />
+          <div data-testid="staff-perm-moved" className="text-[11px] text-white/60 border border-white/10 rounded-sm p-2">Cards and action switches are set in one place only: SA Controls · Access Matrix.{" "}{sa ? "Super Admins always have everything." : "New people start with nothing until you assign them there."}</div>
         </div>
         {secret && <SecretBox label="Temporary password" value={secret} testId="staff-temp-password" />}
         {secret && (
