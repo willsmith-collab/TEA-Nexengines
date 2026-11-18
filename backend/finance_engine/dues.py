@@ -538,6 +538,22 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     return {**_line(x, paid, dfr, other, loc), "ledger_line_of_credit": round(loc, 2), "undecided_hold": hold, "weeks_detail": rows[::-1]}
 
 
+async def since_move_in(db, rid: str, out: dict) -> None:
+    """Owner rule: the Line of Credit charges every stay week since move-in (the resident header's figure). The week card's running
+    Balance carries the gap from before the ledger weeks as an opening amount, so its latest Balance and the LOC total match the header."""
+    from .box_truth import paycheck_boxes  # noqa: PLC0415
+    rows = out.get("weeks_detail") or []
+    if not rows or out.get("status", "active") == "archived":
+        return
+    head = (await paycheck_boxes(db, rid))["line_of_credit"]
+    carry = round(head - (rows[0].get("loc_balance") or 0), 2)  # rows are newest first
+    if abs(carry) < 0.005:
+        return
+    for w in rows:
+        w["loc_balance"], w["loc_opening"] = round((w.get("loc_balance") or 0) + carry, 2), carry
+    out["line_of_credit"], out["loc_opening"] = round(head, 2), carry
+
+
 DUES = {}  # the Rent & case management board, for read-only reuse (desk pulse)
 
 
@@ -624,6 +640,7 @@ def build(db, get_user) -> APIRouter:
         from .invoice_pc_sync import sync  # noqa: PLC0415
         await sync(db, rid)
         out = await _weeks(rid, date.fromisoformat(period(month, week)[1]) if month or week else None)
+        await since_move_in(db, rid, out)
         if user.get("role") in ("partner_user", "resident"):  # out-of-order reason is staff-only
             for w in out.get("weeks_detail") or []:
                 for p in w.get("paychecks_went") or []:

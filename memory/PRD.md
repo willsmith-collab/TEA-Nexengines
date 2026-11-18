@@ -1580,3 +1580,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-18 — Removed old $1,000 rules
 - Expenses of any amount save as approved; bills of any amount can be paid by anyone with access (no partner-only rule). One sign-off clears an expense still held from the old rule. (backend/finance.py, BillsPage.jsx, OverviewPage.jsx)
+
+## 2026-11-18 — James Shaw fixes / one source for Savings + LOC
+- invoice_pc_sync: new invoice paychecks always use default_split (Safety Floor 35/35/30 under $428.57; was skipped for $300–$428.56). Old paychecks untouched (owner choice).
+- PaycheckForm: invoice paychecks already logged in the last 14 days show "already logged from invoice #…" instead of "create an invoice".
+- box_truth.paycheck_boxes savings = full savings ledger (owner choice) → header matches week card.
+- Owner rule: LOC charges every stay week since move-in (header). dues.since_move_in() adds the gap as loc_opening carry on GET /fin/flow/dues/{rid} so week-card Balance + LOC total = header. Locked old-portal savings_week shifts can still make card savings differ (e.g. Robert Jefferson Smith).

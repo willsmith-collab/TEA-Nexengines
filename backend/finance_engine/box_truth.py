@@ -62,6 +62,9 @@ async def paycheck_boxes(db, rid: str) -> dict:
                 out["borrowed"] += t["amount"] if t["direction"] == "debit" else -t["amount"]
             else:
                 out["repaid"] += t["amount"] if t["direction"] == "credit" else -t["amount"]
+    sav = 0.0  # Savings = every savings entry on the ledger (deposits, old-platform carry-over, paycheck savings, withdrawals): same as the week card
+    async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "savings", "excluded_from_balance": {"$ne": True}}, {"_id": 0, "amount": 1, "direction": 1}):
+        sav += t["amount"] if t["direction"] == "credit" else -t["amount"]
     res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "intake_date": 1, "created_at": 1, "status": 1, "archived_at": 1}) or {}
     from .pay_source import ET  # noqa: PLC0415
     today = datetime.now(ET).date()
@@ -76,7 +79,7 @@ async def paycheck_boxes(db, rid: str) -> dict:
     short = max(0.0, charged - tot["rent"] - tot["case_management"])  # total charged for the stay − total Rent + PACT Fee paid by paychecks
     owed = max(0.0, short + out["borrowed"] - out["repaid"] - tot["loan"])
     r2 = lambda v: round(v, 2)  # noqa: E731
-    return {"checking": r2(tot["checking"] - out["cash"]), "savings": r2(tot["savings"] - out["savings"]), "escrow": r2(tot["rent"]),
+    return {"checking": r2(tot["checking"] - out["cash"]), "savings": r2(sav), "escrow": r2(tot["rent"]),
             "program_fee": r2(tot["case_management"]), "loan": r2(-owed), "line_of_credit": r2(owed),
             "detail": {"paychecks": len(pcs), "stay_weeks": len(stay), "waived_weeks": free, "charged": r2(charged), "paid_rent_cm": r2(tot["rent"] + tot["case_management"]), "uncovered": r2(short), "borrowed": r2(out["borrowed"]),
                        "repaid": r2(out["repaid"] + tot["loan"]), "withdrawn_cash": r2(out["cash"]), "withdrawn_savings": r2(out["savings"])}}
