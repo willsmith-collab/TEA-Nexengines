@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the 1-hour reminder texts, per-card text mute and the SMS log 'Other' filter fix, on both backend and frontend. Backend: 11 of 11 pytest checks pass. Frontend: all checked flows pass. The real gateway was used, but only TEST_ staff, partner and resident records on fake 555 numbers got texts, and every one came back 'sent'. (1) send_reminders was run directly through motor with a far-future 'now' (2031-03-04 15:00 UTC), after first checking that no other events or items were in that window, so no real person could be texted. It sent exactly 5 texts. An event 60 min out, with a staff member, a resident and a partner, sent 3 texts: category event_reminder, trigger event_reminder, text 'TEA reminder: \"...\" starts at 11:00 AM (in about an hour).' The 75-minute edge counts as inside the window. Not texted: the 10-minute edge, 5 min, 80 min and a cancelled event. A timed comm item 30 min out texted only the unmuted member: category comm_reminder, text 'on \"<card>\" starts at 10:30 AM'. Not texted: done, all-day, deleted, 90-min and archived-card items. reminder_sent_at is set only on the docs that were in the window. A second run sent 0. (2) Mute endpoint: true/false toggles card.sms_muted_ids (addToSet, so no duplicates), and GET returns sms_muted for the caller. Non-member and missing card both give 404; an empty body gives 422; no token gives 401/403. A muted member still sees the card but gets no comm_message or comm_item texts. (3) /api/sms/log?trigger=other has no comm, calendar or reminder categories (114 rows: sandbox_share, test_send, broadcast, incident, vendor_invite, pin_code, partner_memo). trigger=event_reminder, comm_board and calendar_assign return only their own categories. The cron gives 401 with a wrong secret. The real cron work was not run, because it would scan the real current window and also run the dues and other rules. Frontend: the CardView button comm-card-mute switches 'Mute texts' to 'Texts muted' and back, with the toasts 'Texts from this card are muted for you' and 'Texts from this card are back on', and the API state matches. In the SMS Log window the trigger dropdown has '1-hour reminder', and filtering by it shows the 5 reminder rows labelled '1-hour reminder · by system'. 'Other' shows 0 TEST reminder rows and no comm or calendar text.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "sch events / comm items edit", "issue": "reminder_sent_at is never cleared when an event or timed item is rescheduled. If it is moved to a later time after its reminder went out, the new time never gets a reminder."},
+      {"endpoint": "GET /api/sms/log", "issue": "The response's 'triggers' list is ['manual', *TRIGGERS, 'other'] and leaves out comm_board, calendar_assign and event_reminder. The frontend uses its own TRIG map, so nothing visible breaks, but the API is out of step with it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Communications CardView action-item form / SMS log date filters", "issues": ["These use the browser's own date and time pickers (mm/dd/yyyy) instead of the shadcn calendar. This was already there before this change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_reminders_mute_iter356.py", "/app/test_reports/pytest/iter356.xml"],
+  "action_items": [
+    "Optional: $unset reminder_sent_at when an sch_event or comm item start_time changes, so a moved event gets reminded again.",
+    "Optional: add comm_board, calendar_assign and event_reminder to the 'triggers' list in the /api/sms/log response."
+  ],
+  "critical_code_review_comments": [
+    "send_reminders claims each doc atomically before sending (at-most-once). That is good for duplicates, but if the gateway or process fails partway, those reminders are lost and never retried.",
+    "Importing sch_engine.sms_notify on its own hits a circular import (sch_engine.common -> finance_engine -> resident_engine -> sch_engine.availability). It works inside the server; standalone scripts and tests must import resident_engine first.",
+    "Reminders are sent one by one with the 10 s queue spacing inside the cron background task. Many events in the same 15-minute slot will take minutes to go out. Acceptable, but worth knowing.",
+    "If mirror_on is false on a preview, the preview cron would text the real people in the preview data. This matches the existing rules design."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_reminders_mute_iter356.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_rem*_<tag> staff, partner and resident records, cards, events and items. All removed by the fixture teardown. The UI test card 'TEST_UIMute card' and the sms_dispatch_audit rows for TEST_remA/B/P/R_df4266 and TEST_remB_87901f were also deleted by id. No seeded or real data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_sch_reminders_mute_iter356.py -v -s -n 0 (serial; takes ~40 s). It uses a far-future NOW (2031-03-04 15:00 UTC) for send_reminders and aborts if foreign data is in that window. To import sch_engine.sms_notify outside the server, import resident_engine first. Afterwards delete the sms_dispatch_audit rows whose recipient_user_id is TEST_rem[ABPR]_<tag>. UI: sign in through the API, set localStorage nex_token, open /admin. Then nds-cap-pop-cap_sch_01 -> sch-open-comm -> comm-card-<id> -> comm-card-mute. For the log: nds-cap-pop-cap_sms_log -> sms-log-filter-trigger (event_reminder / other).",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 (worked)"
+}

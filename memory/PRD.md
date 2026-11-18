@@ -1568,3 +1568,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - backend/sch_engine/sms_notify.py: fire-and-forget heads-up texts (no message body). Comm board new message / action item → all card members except writer. Calendar tasks → staff/partner assignees; events → assigned staff, residents, partner (one text per series).
 - Prod: SMSGate delivery webhook never registered → 0 delivered rows. SA must click "Connect delivery reports" in SMS Log/SMS window on the live site.
 - Tested iteration_355 (13/14). Open minor: "Other" trigger filter also includes comm/calendar texts (TRIGGER_OF in sms_panel.py).
+
+## 2026-11-18 — Reminders, card mute, Other filter
+- 1-hour reminder texts (send_reminders in sch_engine/sms_notify.py, run by the existing 15-min sms-rules cron): calendar events (staff, residents, partner) + timed comm action items (card members minus muted); one per item via reminder_sent_at.
+- Per-card text mute: POST /api/sch/comm/cards/{cid}/mute; CardView "Mute texts" button; muted members skipped for message/item/reminder texts.
+- SMS log "Other" filter excludes comm/calendar/reminder categories (TRIGGER_OF).
+- Tested iteration_356 (100%). Open minor: rescheduled events don't re-arm reminder; /api/sms/log triggers list missing new triggers.
