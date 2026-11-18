@@ -10,6 +10,8 @@ export const schApi = {
   put: (path, body) => axios.put(`${BASE}${path}`, body, cfg()).then((r) => r.data),
   patch: (path, body) => axios.patch(`${BASE}${path}`, body, cfg()).then((r) => r.data),
   del: (path) => axios.delete(`${BASE}${path}`, cfg()).then((r) => r.data),
+  upload: (path, form) => axios.post(`${BASE}${path}`, form, cfg()).then((r) => r.data),
+  blob: (path) => axios.get(`${BASE}${path}`, { ...cfg(), responseType: "blob" }).then((r) => r.data),
 };
 export const schErr = parErr;
 

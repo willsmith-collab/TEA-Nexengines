@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Archive, ArrowLeft, Pencil, RotateCcw, Send, BellOff, BellRing } from "lucide-react";
+import { Archive, ArrowLeft, Pencil, RotateCcw, Send, BellOff, BellRing, FileText, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
 import { schApi, schErr } from "@/lib/schApi";
 import { ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
@@ -10,11 +10,28 @@ import { schChanged } from "@/components/nds/windows/sch/SchWindows";
 import ActionItems from "./ActionItems";
 import CardForm from "./CardForm";
 
-const Bubble = ({ m, mine }) => (
+const MAX_FILES = 5;
+const MAX_MB = 20;
+const kb = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+const openPdf = async (cardId, f) => {
+  const tab = window.open("", "_blank");
+  try {
+    const url = URL.createObjectURL(await schApi.blob(`/comm/cards/${cardId}/files/${f.id}`));
+    if (tab) tab.location.href = url; else window.location.href = url;
+  } catch (e) { tab?.close(); toast.error(schErr(e)); }
+};
+
+const Bubble = ({ m, mine, cardId }) => (
   <div data-testid={`comm-msg-${m.id}`} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
     <div className={`max-w-[80%] px-3 py-2 rounded-lg ${mine ? "bg-nex-gold/15 border border-nex-gold/30" : "bg-white/[0.04] border border-white/10"}`}>
       <div className="text-[10px] text-nex-muted mb-0.5">{mine ? "You" : m.author?.name} · {fmtDateTime(m.at)}</div>
-      <p className="text-[13px] text-nex-silver whitespace-pre-wrap">{m.body}</p>
+      {m.body && <p className="text-[13px] text-nex-silver whitespace-pre-wrap">{m.body}</p>}
+      {(m.files || []).map((f) => (
+        <button key={f.id} type="button" onClick={() => openPdf(cardId, f)} data-testid={`comm-file-${f.id}`}
+          className="mt-1.5 flex w-full items-center gap-2 px-2 py-1.5 rounded-sm border border-white/10 bg-black/30 text-left hover:border-nex-gold/50 transition-colors">
+          <FileText className="h-4 w-4 shrink-0 text-red-300" /><span className="min-w-0 flex-1 truncate text-[12px] text-nex-silver">{f.name}</span><span className="text-[10px] text-nex-muted">{kb(f.size)}</span>
+        </button>))}
     </div>
   </div>
 );
@@ -23,25 +40,56 @@ const Thread = ({ card, onSent }) => {
   const me = useAuth().user?.id;
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState([]);
+  const pick = useRef(null);
   const end = useRef(null);
+  const add = (list) => {
+    const pdfs = [...list].filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+    if (pdfs.length < list.length) toast.error("Only PDFs can be attached");
+    const big = pdfs.filter((f) => f.size > MAX_MB * 1048576);
+    if (big.length) toast.error(`${big.map((f) => f.name).join(", ")} is over ${MAX_MB} MB`);
+    const next = [...files, ...pdfs.filter((f) => f.size <= MAX_MB * 1048576)];
+    if (next.length > MAX_FILES) toast.error(`Up to ${MAX_FILES} PDFs per note`);
+    setFiles(next.slice(0, MAX_FILES));
+  };
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [card.messages.length]);
   const send = async () => {
     setBusy(true);
-    try { await schApi.post(`/comm/cards/${card.id}/messages`, { body }); setBody(""); onSent(); } catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
+    try {
+      if (files.length) {
+        const form = new FormData();
+        form.append("body", body);
+        files.forEach((f) => form.append("files", f));
+        await schApi.upload(`/comm/cards/${card.id}/messages/files`, form);
+      } else await schApi.post(`/comm/cards/${card.id}/messages`, { body });
+      setBody(""); setFiles([]); onSent();
+    } catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
   };
   return (
     <section data-testid="comm-thread" className="space-y-2">
       <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-nex-gold">Thread · {card.messages.length}</p>
       <div className="space-y-2 max-h-[45vh] overflow-auto pr-1">
         {!card.messages.length && <p className="text-nex-muted text-[12px]">No messages yet — start the plan.</p>}
-        {card.messages.map((m) => <Bubble key={m.id} m={m} mine={m.author?.id === me} />)}
+        {card.messages.map((m) => <Bubble key={m.id} m={m} mine={m.author?.id === me} cardId={card.id} />)}
         <div ref={end} />
       </div>
+      {!card.archived && files.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" data-testid="comm-files-pending">
+          {files.map((f, i) => (
+            <span key={`${f.name}-${i}`} className="inline-flex items-center gap-1.5 max-w-[220px] px-2 py-1 rounded-sm border border-white/15 bg-black/30 text-[11px] text-nex-silver">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-red-300" /><span className="truncate">{f.name}</span><span className="text-nex-muted">{kb(f.size)}</span>
+              <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} data-testid={`comm-file-remove-${i}`} aria-label={`Remove ${f.name}`} className="text-nex-muted hover:text-red-300"><X className="h-3 w-3" /></button>
+            </span>))}
+        </div>
+      )}
       {!card.archived && (
         <div className="flex gap-2 items-end">
-          <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) send(); }}
+          <input ref={pick} type="file" accept="application/pdf,.pdf" multiple hidden data-testid="comm-file-input" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+          <button type="button" onClick={() => pick.current?.click()} disabled={busy || files.length >= MAX_FILES} data-testid="comm-attach-pdf" title={`Attach PDFs (up to ${MAX_FILES}, ${MAX_MB} MB each)`}
+            className="p-2.5 border border-white/15 text-nex-muted rounded-sm hover:text-nex-gold hover:border-nex-gold/50 disabled:opacity-40 transition-colors"><Paperclip className="h-4 w-4" /></button>
+          <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && (body.trim() || files.length)) send(); }}
             placeholder="Message the project team…" data-testid="comm-msg-input" className={inputCls} />
-          <button type="button" onClick={send} disabled={busy || !body.trim()} data-testid="comm-msg-send" className="p-2.5 bg-nex-gold text-black rounded-sm disabled:opacity-40 hover:brightness-110 transition"><Send className="h-4 w-4" /></button>
+          <button type="button" onClick={send} disabled={busy || (!body.trim() && !files.length)} data-testid="comm-msg-send" className="p-2.5 bg-nex-gold text-black rounded-sm disabled:opacity-40 hover:brightness-110 transition"><Send className="h-4 w-4" /></button>
         </div>
       )}
     </section>

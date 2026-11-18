@@ -7,7 +7,8 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from .common import TZ, new_id, now, to_utc
@@ -15,6 +16,7 @@ from .sms_notify import text_people
 
 CARDS, MSGS, ITEMS, READS = "sch_comm_cards", "sch_comm_messages", "sch_comm_items", "sch_comm_reads"
 _BG: set = set()  # keep fire-and-forget email tasks alive
+MAX_FILES, MAX_BYTES = 5, 20 * 1024 * 1024
 PMC_EMAILS = {"will.s@theexchangealliance.com", "heather.a@theexchangealliance.com", "andrew.m@theexchangealliance.com"}
 
 
@@ -176,7 +178,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": now()}}, upsert=True)
         names = {u["id"]: u.get("name") or u["email"] async for u in db.users.find({"id": {"$in": c["member_ids"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
         return {**c, "pmc": is_pmc(user), "sms_muted": user.get("id") in (c.get("sms_muted_ids") or []), "members": [{"id": m, "name": names.get(m, "Removed user")} for m in c["member_ids"]],
-                "messages": await db[MSGS].find({"card_id": cid}, {"_id": 0}).sort("at", 1).to_list(5000),
+                "messages": await db[MSGS].find({"card_id": cid}, {"_id": 0, "files.path": 0}).sort("at", 1).to_list(5000),
                 "items": await db[ITEMS].find({"card_id": cid, "deleted": {"$ne": True}}, {"_id": 0}).sort([("done", 1), ("start_time", 1)]).to_list(500)}
 
     @r.patch("/cards/{cid}")
@@ -219,19 +221,60 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         await db[CARDS].update_one({"id": cid}, {op: {"sms_muted_ids": user.get("id")}})
         return {"sms_muted": body.muted}
 
-    @r.post("/cards/{cid}/messages")
-    async def post_msg(cid: str, body: MsgIn, user=Depends(get_user)):
+    async def _post(cid: str, user: dict, body: str, files: list) -> dict:
         c = await _card(cid, user)
         if c.get("archived"):
             raise HTTPException(status_code=409, detail="This project is archived")
-        m = {"id": new_id(), "card_id": cid, "author": _who(user), "body": body.body.strip(), "at": now()}
+        m = {"id": new_id(), "card_id": cid, "author": _who(user), "body": body.strip(), "at": now(), "files": files}
         await db[MSGS].insert_one({**m})
         await db[CARDS].update_one({"id": cid}, {"$set": {"last_activity_at": m["at"]}})
         await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": m["at"]}}, upsert=True)
-        await _notify(c, user, f"New message · {c['title']}", m["body"])
-        text_people(db, msg=f"TEA: {user.get('name') or 'Someone'} posted a new message on \"{c['title'][:60]}\". Open Communications in the portal to read it.",
+        line = m["body"] + (("\n" if m["body"] else "") + f"Attached: {', '.join(f['name'] for f in files)}" if files else "")
+        await _notify(c, user, f"New message · {c['title']}", line)
+        text_people(db, msg=f"TEA: {user.get('name') or 'Someone'} posted a new message{' with a PDF' if files else ''} on \"{c['title'][:60]}\". Open Communications in the portal to read it.",
                     category="comm_message", trigger="comm_board", actor=user, related={"type": "comm_card", "id": cid}, user_ids=c["member_ids"], skip=[user.get("id"), *(c.get("sms_muted_ids") or [])])
-        return m
+        return {**m, "files": [{k: v for k, v in f.items() if k != "path"} for f in files]}
+
+    @r.post("/cards/{cid}/messages")
+    async def post_msg(cid: str, body: MsgIn, user=Depends(get_user)):
+        return await _post(cid, user, body.body, [])
+
+    @r.post("/cards/{cid}/messages/files")
+    async def post_msg_files(cid: str, body: str = Form(""), files: List[UploadFile] = File(...), user=Depends(get_user)):
+        """A note with up to 5 PDFs (20 MB each); only the card's members can open them."""
+        from documents import APP_NAME, put_object  # noqa: PLC0415
+        await _card(cid, user)
+        if len(body) > 4000:
+            raise HTTPException(status_code=422, detail="Message is too long (4000 characters max)")
+        if not files or len(files) > MAX_FILES:
+            raise HTTPException(status_code=422, detail=f"Attach 1 to {MAX_FILES} PDFs")
+        out = []
+        for f in files:
+            data = await f.read()
+            name = f.filename or "document.pdf"
+            if not data:
+                raise HTTPException(status_code=422, detail=f"{name} is empty")
+            if len(data) > MAX_BYTES:
+                raise HTTPException(status_code=413, detail=f"{name} is larger than 20 MB")
+            if not data.startswith(b"%PDF"):
+                raise HTTPException(status_code=422, detail=f"{name} isn't a PDF · only PDFs can be attached")
+            fid = new_id()
+            path = f"{APP_NAME}/comm/{cid}/{fid}.pdf"
+            await asyncio.to_thread(put_object, path, data, "application/pdf")
+            out.append({"id": fid, "name": name, "size": len(data), "path": path})
+        return await _post(cid, user, body, out)
+
+    @r.get("/cards/{cid}/files/{fid}")
+    async def get_file(cid: str, fid: str, user=Depends(get_user)):
+        from documents import get_object  # noqa: PLC0415
+        await _card(cid, user)
+        m = await db[MSGS].find_one({"card_id": cid, "files.id": fid}, {"_id": 0, "files": 1})
+        f = next((x for x in (m or {}).get("files") or [] if x["id"] == fid), None)
+        if not f:
+            raise HTTPException(status_code=404, detail="File not found")
+        data, _ = await asyncio.to_thread(get_object, f["path"])
+        safe = re.sub(r'[^\w. -]', "_", f["name"])
+        return Response(content=data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{safe}"'})
 
     @r.post("/cards/{cid}/items")
     async def add_item(cid: str, body: ItemIn, user=Depends(get_user)):

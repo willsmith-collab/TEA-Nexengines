@@ -1617,3 +1617,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - People rows: Access / Move / Delete in a "⋯" menu; mobile hides pills so names show
 - PMC (staff with "pmc" permission, partners type pmc_lead) are never read-only: roles.resolve_access upgrades every card they hold to Edit; pmc_lead partner desk gets "pmc" permission and skips partner path blocks except console/roles/cv admin/re sa
 - Backlog: partner type labels in Move dialog are raw keys (e.g. "pmc lead"); Partner Tile suggestions; Sheets sync for case_notes; Custom Picks to backend; ACH payments
+
+## 2026-11-18 · Communications PDF attachments
+- Every Communications card thread: paperclip attaches up to 5 PDFs (20 MB each) to a note; stored in Emergent Object Storage (nex-engines/comm/{card}/{file}.pdf)
+- POST /api/sch/comm/cards/{cid}/messages/files (multipart body + files), GET /api/sch/comm/cards/{cid}/files/{fid} (members only, PDF magic-byte check)
+- Email/SMS heads-up mention the attachment
