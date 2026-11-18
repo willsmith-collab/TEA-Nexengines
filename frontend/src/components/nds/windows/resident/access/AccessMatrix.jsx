@@ -28,7 +28,7 @@ function People({ people, sel, pick }) {
 
 const roleMap = (r) => r.card_access || Object.fromEntries((r.cards || []).map((c) => [c, "view"]));
 
-export function AccessMatrix() {
+export function AccessMatrix({ fixed = null }) {
   const [cat, setCat] = useState(null);
   const [people, setPeople] = useState(null);
   const [sel, setSel] = useState(null);
@@ -45,6 +45,7 @@ export function AccessMatrix() {
     setSel({ kind, id }); setPerson(null); setError(null); setCopy("");
     apiClient.get(`/access/person/${kind}/${id}`).then((r) => { setPerson(r.data); setDraft(r.data.card_access || {}); setActs(new Set(r.data.actions || [])); }).catch((e) => setError(errMsg(e)));
   };
+  useEffect(() => { if (fixed && people) pick(fixed.kind, fixed.id); }, [fixed?.kind, fixed?.id, !!people]); // eslint-disable-line react-hooks/exhaustive-deps
   const engines = useMemo(() => (cat?.engines || []).map((e) => ({ ...e, cards: e.cards.filter((c) => !(c.sa_only && sel?.kind !== "staff")) })).filter((e) => e.cards.length), [cat, sel]);
   const valid = useMemo(() => new Set(engines.flatMap((e) => e.cards.map((c) => c.id))), [engines]);
   const set = (id, lv) => setDraft((d) => { const n = { ...d }; if (lv) n[id] = lv; else delete n[id]; return n; });
@@ -88,8 +89,8 @@ export function AccessMatrix() {
   const others = [...people.staff.filter((p) => !p.is_super_admin).map((p) => ["staff", p]), ...people.partners.map((p) => ["partner", p])].filter(([, p]) => p.id !== sel?.id);
   return (
     <div data-testid="access-matrix" className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-5">
-        <People people={people} sel={sel} pick={pick} />
+      <div className={`grid grid-cols-1 gap-5 ${fixed ? "" : "md:grid-cols-[220px_1fr]"}`}>
+        {!fixed && <People people={people} sel={sel} pick={pick} />}
         <div className="space-y-3 min-w-0">
           <ErrorLine testId="am-error">{error}</ErrorLine>
           {!sel && <div className="text-sm text-nex-muted" data-testid="am-pick-hint">Pick a staff member, partner or contract vendor to open their access matrix.</div>}
@@ -120,7 +121,7 @@ export function AccessMatrix() {
           </>}
         </div>
       </div>
-      <MigrationReport />
+      {!fixed && <MigrationReport />}
     </div>
   );
 }

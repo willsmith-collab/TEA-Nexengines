@@ -5,6 +5,7 @@ import { Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/fina
 import { Pill } from "@/components/nds/windows/resident/ui";
 import PersonDetail from "./PersonDetail";
 import { KeepOne } from "./KeepOne";
+import { AddPersonButton, RowActions } from "./PeopleActions";
 
 const KINDS = [["", "Everyone"], ["staff", "Staff"], ["partner", "Partners"], ["contract_vendor", "Vendors"]];
 const chip = (on) => `px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase ${on ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`;
@@ -27,6 +28,7 @@ export default function PeopleContent({ win }) {
         {KINDS.map(([k, v]) => <button key={k || "all"} type="button" onClick={() => setKind(k)} data-testid={`people-kind-${k || "all"}`} className={chip(kind === k)}>{v}</button>)}
         <span className="mx-1 w-px bg-white/10" />
         {[["active", "Active"], ["archived", "Archived"]].map(([k, v]) => <button key={k} type="button" onClick={() => setStatus(k)} data-testid={`people-status-${k}`} className={chip(status === k)}>{v}</button>)}
+        <AddPersonButton kind={kind} onDone={load} />
       </div>
       <div className="relative">
         <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />
@@ -55,6 +57,7 @@ export default function PeopleContent({ win }) {
                   <button type="button" onClick={() => setClash(p)} data-testid={`people-clash-${p.id}`} title="This person is in more than one group"
                     className="mr-3 px-2 py-1 rounded-full border border-red-400/60 text-red-300 bg-red-500/10 font-mono text-[9px] tracking-[0.14em] uppercase hover:bg-red-500/20 transition-colors whitespace-nowrap">
                     Also {p.also_in.map((o) => KIND_LABEL[o.kind]).join(" + ")} · pick one</button>)}
+                <RowActions p={p} onDone={load} />
               </li>))}
           </ul>)}
       {clash && <KeepOne person={clash} onClose={() => setClash(null)} onDone={() => { setClash(null); load(); }} />}
