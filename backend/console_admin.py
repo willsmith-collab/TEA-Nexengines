@@ -15,6 +15,7 @@ from resident_engine.common import C as RC, RESIDENT_STATUSES
 from resident_engine.portal import issue_token
 from resident_engine.sa_controls import apply_status_change
 from login_pin import pin_status
+from sch_engine.sms_notify import text_people
 
 
 async def clear_case_manager(db, staff: dict, by: dict) -> int:
@@ -175,6 +176,8 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
             raise HTTPException(status_code=422, detail=f"Role must be one of {list(ROLES)}")
         if await db.users.find_one({"email": email}, {"_id": 1}):
             raise HTTPException(status_code=409, detail=f"A user with email {email} already exists")
+        if not (body.mobile_phone_number or "").strip():
+            raise HTTPException(status_code=422, detail="A mobile number is required so we can text their sign-in link")
         doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": body.role,
                "title": (body.title or "").strip() or None, "status": "active",
                "mobile_phone_number": clean_phone(body.mobile_phone_number or ""), "sms_alerts_enabled": False,
@@ -186,7 +189,11 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         await audit(user, "staff", doc["id"], email, "created",
                     {k: {"from": None, "to": doc[k]} for k in ("name", "email", "role", "title", "staff_permissions")})
         sent = await deliver_access(doc, "", request, body.send_email)
-        return {"user": staff_row(doc), "temporary_password": None, "email_sent": sent}
+        origin = (request.headers.get("Origin") or str(request.base_url)).rstrip("/")
+        text_people(db, msg=f"TEA: Hi {doc['name'].split()[0]}, you've been added to The Exchange Alliance. Sign in at {origin}/login with {email}: "
+                            f"tap 'Get a code by email' to choose your 6-digit PIN.", category="welcome", trigger="person_added", actor=who(user),
+                    related={"kind": "staff", "id": doc["id"]}, user_ids=[doc["id"]])
+        return {"user": staff_row(doc), "temporary_password": None, "email_sent": sent, "welcome_text": True}
 
     @r.patch("/users/{uid}")
     async def edit_user(uid: str, body: StaffPatch, user=Depends(require_sa)):
@@ -370,8 +377,10 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
             raise HTTPException(status_code=409, detail="A partner with that email already exists")
         if await db.users.find_one({"email": email, "status": {"$ne": "disabled"}}, {"_id": 1}):
             raise HTTPException(status_code=409, detail="That email belongs to an active staff account · a person can only be in one place (use Move instead)")
+        if not body.phone.strip():
+            raise HTTPException(status_code=422, detail="A mobile number is required so we can text their sign-in link")
         pid, ts = str(uuid.uuid4()), now()
-        doc = {"id": pid, "first_name": body.first_name.strip(), "last_name": body.last_name.strip(), "email": email, "phone": body.phone.strip(),
+        doc = {"id": pid, "first_name": body.first_name.strip(), "last_name": body.last_name.strip(), "email": email, "phone": clean_phone(body.phone),
                "type": body.type, "organization": body.organization.strip(), "notes": body.notes.strip(), "status": "active", "invite_sent_at": None,
                "last_login_at": None, "password_hash": None, "created_at": ts, "updated_at": ts, "created_by": who(user),
                "history": [{"at": ts, "actor": who(user), "from_status": None, "to_status": "active", "note": "Added in System Console · no cards until assigned"}]}
@@ -381,8 +390,12 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
                                                         "$setOnInsert": {"created_at": ts, "password_hash": None, "staff_permissions": []}}, upsert=True)
         await audit(user, "partner", pid, email, "created", {k: {"from": None, "to": doc[k]} for k in ("first_name", "last_name", "email", "type")})
         origin = request.headers.get("Origin") or request.headers.get("Referer") or str(request.base_url)
-        inv = await make_invite(db, doc, origin.split("/admin")[0])
-        return {"partner": {k: v for k, v in doc.items() if k not in ("password_hash", "history")}, "invite_url": inv.get("invite_url")}
+        base = origin.split("/admin")[0].rstrip("/")
+        inv = await make_invite(db, doc, base)
+        text_people(db, msg=f"TEA: Hi {doc['first_name']}, you're now a partner with The Exchange Alliance. Set your 6-digit PIN here (link works 72 hours): "
+                            f"{inv.get('invite_url')} · then sign in at {base}/partner/login with {email}.", category="welcome", trigger="person_added",
+                    actor=who(user), related={"kind": "partner", "id": pid}, partner_ids=[pid])
+        return {"partner": {k: v for k, v in doc.items() if k not in ("password_hash", "history")}, "invite_url": inv.get("invite_url"), "welcome_text": True}
 
     @r.post("/partners/{pid}/reset-access")
     async def partner_reset(pid: str, request: Request, user=Depends(require_sa)):

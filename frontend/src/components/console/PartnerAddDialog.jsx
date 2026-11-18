@@ -16,7 +16,7 @@ export const PartnerAddDialog = ({ meta, onClose, onSaved }) => {
     setBusy(true);
     try {
       const { data } = await apiClient.post("/console/partners", f);
-      setLink(data.invite_url || ""); toast.success(`${data.partner.first_name} added · no cards yet, assign them in SA Controls`); onSaved();
+      setLink(data.invite_url || ""); toast.success(`${data.partner.first_name} added · welcome text with their PIN link sent to ${f.phone} · no cards yet, assign them in SA Controls`); onSaved();
     } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
   };
   return (
@@ -24,7 +24,7 @@ export const PartnerAddDialog = ({ meta, onClose, onSaved }) => {
       <div className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-3">
           {["first_name", "last_name", "email", "phone", "organization"].map((k) => (
-            <Field key={k} label={k.replace("_", " ")}><input data-testid={`partner-add-${k}`} className={inputCls} value={f[k]} onChange={set(k)} disabled={!!link} /></Field>))}
+            <Field key={k} label={k === "phone" ? "Mobile (required · we text their sign-in link)" : k.replace("_", " ")}><input data-testid={`partner-add-${k}`} className={inputCls} value={f[k]} onChange={set(k)} disabled={!!link} /></Field>))}
           <Field label="Partner type"><Choice testId="partner-add-type" value={f.type} onChange={set("type")} options={meta.partner_types || []} /></Field>
         </div>
         <Field label="Notes"><textarea data-testid="partner-add-notes" rows={2} className={inputCls} value={f.notes} onChange={set("notes")} disabled={!!link} /></Field>
@@ -32,7 +32,7 @@ export const PartnerAddDialog = ({ meta, onClose, onSaved }) => {
         {link && <SecretBox label="PIN setup link (72h) · send this to the partner" value={link} testId="partner-add-link" />}
         <div className="flex justify-end gap-2 pt-2">
           {link ? <Btn data-testid="partner-add-done" onClick={onClose}>Done</Btn>
-            : <Btn data-testid="partner-add-save" onClick={save} disabled={busy || !f.first_name.trim() || !f.last_name.trim() || !f.email.includes("@")}><UserPlus size={12} /> {busy ? "Adding…" : "Add partner"}</Btn>}
+            : <Btn data-testid="partner-add-save" onClick={save} disabled={busy || !f.first_name.trim() || !f.last_name.trim() || !f.email.includes("@") || !f.phone.trim()}><UserPlus size={12} /> {busy ? "Adding…" : "Add partner"}</Btn>}
         </div>
       </div>
     </Modal>

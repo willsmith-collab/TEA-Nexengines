@@ -17,8 +17,9 @@ export const DocsButton = ({ kind, id, name }) => {
 };
 
 /** Accounts row: archive (hidden from every list, sign-in off, waiting documents cancelled) or restore. Never for Super Admins. */
-export const ArchiveButton = ({ kind, id, name, archived, onDone }) => {
-  const [open, setOpen] = useState(false);
+export const ArchiveButton = ({ kind, id, name, archived, onDone, ctl }) => {
+  const [own, setOwn] = useState(false);
+  const [open, setOpen] = ctl ? [ctl.open, ctl.setOpen] : [own, setOwn];
   const [reason, setReason] = useState("");
   const [reasons, setReasons] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -33,8 +34,8 @@ export const ArchiveButton = ({ kind, id, name, archived, onDone }) => {
     } catch (e) { toast.error(res ? formatApiError(e) : peopleErr(e)); } finally { setBusy(false); }
   };
   return <>
-    <Btn tone={archived ? "gold" : "red"} className="mr-2" data-testid={`acct-${archived ? "restore" : "archive"}-${id}`} onClick={() => setOpen(true)}>
-      {archived ? <><RotateCcw size={12} /> Restore</> : <><Archive size={12} /> Archive</>}</Btn>
+    {!ctl && <Btn tone={archived ? "gold" : "red"} className="mr-2" data-testid={`acct-${archived ? "restore" : "archive"}-${id}`} onClick={() => setOpen(true)}>
+      {archived ? <><RotateCcw size={12} /> Restore</> : <><Archive size={12} /> Archive</>}</Btn>}
     {open && <Modal open onClose={() => setOpen(false)} title={`${archived ? "Restore" : "Archive"} ${name}`} testId={`acct-archive-modal-${id}`}>
       <div className="space-y-4">
         <p className="text-sm text-white/70">{archived ? "They show up in lists again and can sign in." : "They're hidden from every list, can't sign in, and documents still waiting for them are cancelled. Signed copies, notes and history are kept, and you can restore them any time."}</p>

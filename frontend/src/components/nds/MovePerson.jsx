@@ -8,7 +8,7 @@ import { useHasPerm, useIsSuperAdmin } from "@/lib/placement";
 const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/people`;
 const h = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
 const err = (e) => { const d = e?.response?.data?.detail; return typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join(" ") : "Something went wrong"; };
-const LABEL = { staff: "Staff", partner: "Partner", resident: "Resident" };
+const LABEL = { staff: "Staff", partner: "Partner", resident: "Resident", contract_vendor: "Vendor" };
 const input = "w-full px-2 py-1.5 bg-black/40 border border-white/15 rounded-sm text-sm text-white focus:outline-none focus:border-[#d4a017]/60";
 
 function MoveForm({ kind, id, onDone }) {
@@ -67,15 +67,16 @@ function MoveForm({ kind, id, onDone }) {
 }
 
 /** "Move to…" on a staff, partner or resident record (super admins or roles with 'Move people'). */
-export function MovePersonButton({ kind, id, onDone, className = "" }) {
+export function MovePersonButton({ kind, id, onDone, className = "", ctl }) {
   const can = useHasPerm("move_people");
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const [open, setOpen] = ctl ? [ctl.open, ctl.setOpen] : [own, setOwn];
   if (!can) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} data-testid={`move-person-${id}`}
+      {!ctl && <button type="button" onClick={() => setOpen(true)} data-testid={`move-person-${id}`}
         className={`inline-flex items-center gap-1 px-2 py-1 border border-white/15 rounded-sm text-[11px] text-white/70 hover:text-[#d4a017] hover:border-[#d4a017]/50 ${className}`}>
-        <ArrowRightLeft size={12} /> Move to…</button>
+        <ArrowRightLeft size={12} /> Move to…</button>}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="bg-[#0b1220] border-white/10 text-white max-w-md" data-testid={`move-dialog-${id}`}>
           <DialogHeader><DialogTitle>Add as another type</DialogTitle></DialogHeader>

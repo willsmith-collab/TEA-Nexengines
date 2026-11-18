@@ -80,27 +80,20 @@ export default function FloatingWindow({ win, kicker, title, subtitle, popoutHre
     };
   }, [dragging, updateWindow, win.id, win.w]);
 
-  // ESC — close only the top-most focused window (the one we're rendering here
-  // if this handler fires first; simple heuristic: close the currently highest-z window).
+  // ESC closes only the top window, and never while a dialog, menu or popover inside is open (capture runs before Radix closes it).
+  const topId = windows.filter((w) => !w.minimized).reduce((a, w) => (!a || w.z > a.z ? w : a), null)?.id;
   useEffect(() => {
+    if (topId !== win.id) return undefined;
     const onKey = (e) => {
-      if (e.key !== "Escape") return;
-      // Only close if this element is on top and no input inside is focused.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       const active = document.activeElement;
-      if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
-      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
-      // Close only the top window (highest z). We check by comparing this window
-      // to the current DOM order — top-most rendered wins. Cheap enough for < 20 wins.
-      // The manager will only remove this one because we call closeWindow(win.id) —
-      // but we should only fire when this window is the top-most on screen.
+      if (active && (["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName) || active.isContentEditable)) return;
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper]')) return;
       closeWindow(win.id);
     };
-    // Attach on window itself so the *top-most rendered* window handles it last-registered-first.
-    // React re-mounts effects per window; the newest window's listener runs first — but
-    // multiple ESCs would close them in order which matches user expectation.
-    document.addEventListener("keydown", onKey, { once: true });
-    return () => document.removeEventListener("keydown", onKey);
-  }, [closeWindow, win.id, win.z]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [closeWindow, win.id, topId]);
 
   return (
     <div

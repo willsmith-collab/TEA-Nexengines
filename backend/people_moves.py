@@ -12,11 +12,12 @@ from resident_engine.common import decrypt, encrypt
 from resident_engine.lifepass_pin import e164, phone_hash
 
 Kind = Literal["staff", "partner", "resident"]
-COLL = {"staff": "users", "partner": "par_partners", "resident": "re_residents"}
+FromKind = Literal["staff", "partner", "resident", "contract_vendor"]
+COLL = {"staff": "users", "partner": "par_partners", "resident": "re_residents", "contract_vendor": "cv_vendors"}
 
 
 class MoveIn(BaseModel):
-    from_kind: Kind
+    from_kind: FromKind
     from_id: str
     to_kind: Kind
     email: Optional[str] = None
@@ -35,11 +36,15 @@ def _person(kind: str, d: dict) -> dict:
     if kind == "staff":
         first, _, last = (d.get("name") or "").partition(" ")
         return {"first_name": first, "last_name": last, "email": d.get("email"), "phone": d.get("mobile_phone_number") or ""}
+    if kind == "contract_vendor":
+        first, _, last = (d.get("name") or d.get("company") or "").partition(" ")
+        return {"first_name": first, "last_name": last, "email": d.get("email") or "", "phone": decrypt(d["mobile_phone_enc"]) if d.get("mobile_phone_enc") else ""}
     phone = d.get("phone") or (decrypt(d["mobile_phone_enc"]) if d.get("mobile_phone_enc") else "")
     return {"first_name": d.get("first_name") or "", "last_name": d.get("last_name") or "", "email": d.get("email"), "phone": phone or ""}
 
 
-ACTIVE = {"staff": {"status": {"$nin": ["disabled"]}}, "partner": {"status": {"$nin": ["inactive"]}}, "resident": {"status": {"$ne": "archived"}}}
+ACTIVE = {"staff": {"status": {"$nin": ["disabled"]}}, "partner": {"status": {"$nin": ["inactive"]}}, "resident": {"status": {"$ne": "archived"}},
+          "contract_vendor": {"status": {"$ne": "inactive"}}}
 
 
 async def retire(db, kind: str, pid: str, note: str, by: dict) -> None:
@@ -108,7 +113,7 @@ def build(db, get_user, hash_password) -> APIRouter:
         return {"roles": await db.sys_roles.find({}, {"_id": 0, "id": 1, "title": 1, "audience": 1}).to_list(200), "partner_types": list(TYPES)}
 
     @r.get("/{kind}/{pid}/links")
-    async def links(kind: Kind, pid: str, user=Depends(get_user)):
+    async def links(kind: FromKind, pid: str, user=Depends(get_user)):
         _need(user)
         d = await _get(kind, pid)
         out = []

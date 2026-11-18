@@ -30,7 +30,7 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
       if (isNew) {
         const { data } = await apiClient.post("/console/users", { name: f.name, email: f.email, role: f.role, title: f.title, mobile_phone_number: f.mobile_phone_number, staff_permissions: [] });
         setSecret(data.temporary_password); setSent(data.email_sent ? f.email : "");
-        toast.success(data.email_sent ? `User created · PIN setup steps emailed to ${f.email}` : "User created · email not sent. They can tap 'Get a code by email' on the sign-in page to set their PIN.");
+        toast.success(`${data.email_sent ? `User created · PIN setup steps emailed to ${f.email}` : "User created · email not sent"} · welcome text with their sign-in link sent to ${f.mobile_phone_number}`);
       } else {
         const body = Object.fromEntries(FIELDS.filter((k) => (f[k] ?? "") !== (user[k] ?? "")).map((k) => [k, f[k]]));
 
@@ -64,7 +64,7 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
           <Field label="Login email" hint={user.is_owner ? "Primary owner email is protected" : null}>
             <input data-testid="staff-email" className={inputCls} value={f.email || ""} onChange={set("email")} disabled={user.is_owner} /></Field>
           <Field label="Title"><input data-testid="staff-title" className={inputCls} value={f.title || ""} onChange={set("title")} /></Field>
-          <Field label="Mobile (E.164)"><input data-testid="staff-phone" className={inputCls} value={f.mobile_phone_number || ""} onChange={set("mobile_phone_number")} placeholder="+15125551234" /></Field>
+          <Field label={isNew ? "Mobile (required · we text their sign-in link)" : "Mobile (E.164)"}><input data-testid="staff-phone" className={inputCls} value={f.mobile_phone_number || ""} onChange={set("mobile_phone_number")} placeholder="+15125551234" /></Field>
           <Field label="Role" hint={locked && !isNew ? "You can't change your own or the owner's role" : null}>
             <Choice testId="staff-role" value={f.role} onChange={set("role")} options={meta.roles} disabled={locked && !isNew} /></Field>
           {!isNew && <Field label="Account status"><Choice testId="staff-status" value={f.status} onChange={set("status")} options={meta.user_statuses} disabled={locked} /></Field>}
@@ -87,7 +87,7 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
             {!isNew && user.has_pin && <Btn tone="red" data-testid="staff-clear-pin" onClick={clearPin}><ShieldOff size={12} /> Clear PIN</Btn>}
             {!isNew && !locked && <Btn tone="red" data-testid="staff-remove" onClick={remove}><Trash2 size={12} /> Remove</Btn>}
           </div>
-          {!(isNew && secret) && <Btn data-testid="staff-save" onClick={save} disabled={busy}><Save size={12} /> {isNew ? "Create" : "Save changes"}</Btn>}
+          {!(isNew && secret) && <Btn data-testid="staff-save" onClick={save} disabled={busy || (isNew && !(f.mobile_phone_number || "").trim())}><Save size={12} /> {isNew ? "Create" : "Save changes"}</Btn>}
         </div>
       </div>
     </Modal>

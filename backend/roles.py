@@ -81,6 +81,8 @@ async def resolve_access(db, user: dict, role: Optional[dict], legacy_visible, p
     access = {**access, **{c: "edit" for c in (role or {}).get("special_cards") or [] if c in ca.GRANT_ONLY}}
     if "cap_sch_01" in access and "cap_sch_05" not in access:  # Communications rides with the Calendar (cards are members-only anyway)
         access["cap_sch_05"] = "view"
+    if "pmc" in perms:  # PMC are never read-only: every card they can open is Edit
+        access = {c: "edit" for c in access}
     return {"card_access": access, "visible_cards": sorted(access)}
 
 
@@ -198,6 +200,7 @@ async def seed_leadership(db) -> None:
 
 PARTNER_BLOCKED = ("/api/console", "/api/cv/admin", "/api/admin", "/api/roles", "/api/people", "/api/re/sa/", "/api/re/mistakes", "/api/fin",
                    "/api/lp/admin", "/api/problems", "/api/re/intake", "/api/re/properties", "/api/sch/audit")
+PMC_PARTNER_BLOCKED = ("/api/console", "/api/cv/admin", "/api/roles", "/api/re/sa/")
 PARTNER_READ_OK = ("/api/admin/ops/cards", "/api/admin/ops/layout", "/api/admin/ops/forms", "/api/admin/ops/counters")
 LEADER_FIN_READ = ("/api/fin/residents/", "/api/fin/paychecks", "/api/fin/expected-paychecks", "/api/fin/savings/requests")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -243,6 +246,8 @@ def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
         return True
     if user.get("partner_type") == "resident_leader" and path.startswith(("/api/re/intake", "/api/re/properties")):
         return True  # Resident Leaders work these like staff; the card matrix decides
+    if user.get("partner_type") == "pmc_lead" and not path.startswith(PMC_PARTNER_BLOCKED):
+        return True  # PMC partners work every board they hold like PMC staff; the card matrix decides
     if user.get("partner_type") == "resident_leader" and method == "GET" and path.startswith(LEADER_FIN_READ):
         return True  # a resident's money, read-only, the same way staff see it from the Resident card
     cards = user.get("visible_cards")
@@ -340,15 +345,16 @@ async def apply_partner_desk(db, user: dict) -> dict:
     role = p.get("role_id") and await db[COLL].find_one({"id": p["role_id"], "audience": "partner"}, {"_id": 0})
     base = (role.get("cards") if role and role.get("cards") is not None else None) if role else DEFAULT_PARTNER_CARDS
     cards = None if base is None and role else sorted(set(base or []) | set(p.get("extra_cards") or []))
-    perms = [*(["case_manager"] if "view_resident_profile" in granted else []), *(["view_resident_phi"] if "view_resident_phi" in granted else [])]
+    pmc = p.get("type") == "pmc_lead"
+    perms = [*(["case_manager"] if "view_resident_profile" in granted else []), *(["view_resident_phi"] if "view_resident_phi" in granted else []), *(["pmc"] if pmc else [])]
     allowed = None if "access_all_residents" in granted else await db.par_assignments.distinct("resident_id", {"partner_id": p["id"], "status": "active"})
     out = {**user, "staff_permissions": perms, "partner_permissions": sorted(granted), "visible_cards": cards,
            "allowed_resident_ids": allowed, "role_title": role["title"] if role else "Partner", "role_id": p.get("role_id"),
            "partner_name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "partner_type": p.get("type")}
-    res = {**out, **(await resolve_access(db, user, role, cards, granted, partner=True))}
+    res = {**out, **(await resolve_access(db, user, role, cards, granted | ({"pmc"} if pmc else set()), partner=True))}
     if isinstance(res.get("visible_cards"), list) and "cap_par_05" not in res["visible_cards"] and not user.get("cards_pending"):  # every partner can open Program Stats (Forecast Report)
         res["visible_cards"] = sorted([*res["visible_cards"], "cap_par_05"])
-        res["card_access"] = {**(res.get("card_access") or {}), "cap_par_05": "view"}
+        res["card_access"] = {**(res.get("card_access") or {}), "cap_par_05": "edit" if pmc else "view"}
     return res
 class CardsIn(BaseModel):
     cards: List[str]
