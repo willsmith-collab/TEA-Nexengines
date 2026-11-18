@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the People board add/move/archive/access feature, signed in as QA SA. One bug blocked testing: the 'Add team member' form cleared itself whenever you clicked into it. I fixed it with one line. After the fix, everything in the request passes. Add: the Staff tab opens staff-edit-dialog, the Partners tab opens partner-add-dialog, the Vendors tab opens cv-dialog, and Everyone shows people-add-menu (Staff/Partner/Vendor), whose items open the right dialogs and close the menu. After saving, the new TEST_ staff and TEST_ partner show in the list. Access: people-access-dialog-{id} opens the matrix for one person only (no am-people list, no migration report). Changes saved for staff (Document Engine see-all) and partner (Partner Engine see-all), and GET /api/access/person/{kind}/{id} returns the same card_access. Move: the dialog offers Partner and Resident for a staff row, the Resident choice shows the phone and PIN fields, and moving staff to Partner works (toast shown, list refreshes, old staff record archived). Archive: Confirm is disabled until a reason is typed; archiving hides the person from Active; they show under Archived with a Restore button; Restore brings them back. The QA SA's own row and both super admin rows (including the owner) show no action buttons. Regression: clicking a row opens PersonDetail, the PMC partner record pill opens the linked record, and the clash pill opens the KeepOne dialog. Nothing new in the console (the only console error comes from the visual-edit tooling: <span> inside <option>).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AddPersonButton -> StaffEditDialog (PeopleActions.jsx)", "issue": "FIXED: the form was passed user={{}}, a new object on every render. StaffEditDialog's useEffect([user]) resets the form, and any mousedown in the dialog re-renders the floating window (FloatingWindow onMouseDown -> focusWindow). So clicking a field cleared every field and Add Staff could not be done with a mouse. Fix: a stable module-level NEW_USER = {}.", "selector": "[data-testid=staff-name]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "People board rows (760px window)", "issues": ["The Access, Move to… and Archive buttons plus the status pills take up so much of each row that names and subtitles are cut very short ('Andre...', 'Heath...'). Consider putting the actions in a '⋯' menu, or showing them only on hover.", "Move to… is styled differently (rounded-sm, normal case) from the Access and Archive buttons (rounded-full or Btn with mono uppercase)."]},
+      {"screen": "Dialogs over a floating window", "issues": ["Pressing Escape while a dialog (e.g. Add team member) is open closes the dialog AND the People window. This was seen in testing and is likely an older issue in FloatingWindow's Escape handler: by the time it checks for an open dialog, Radix has already closed it."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Review the one-line fix in PeopleActions.jsx (NEW_USER stable ref). If you prefer, make StaffEditDialog reset on user?.id instead of the user object.",
+    "Make row actions take less space so names are not cut off (overflow menu or hover).",
+    "Optional: stop Escape from also closing the floating window when it was used to close a dialog.",
+    "Check whether this is intended: after restoring a newly added TEST partner, the row showed '7 TO SIGN' (before archiving it showed 0 pending)."
+  ],
+  "critical_code_review_comments": [
+    "When a row is protected, RowActions still renders an empty <span class='mr-3' data-testid=people-actions-{id}>. Harmless, but it adds right margin.",
+    "AccessMatrix is passed fixed={{...}}, a new object each render. That is fine here because the effect deps use fixed.kind and fixed.id (primitives).",
+    "AddPersonButton loads /console/meta only when a dialog opens. If the call fails, meta is set to {}, and StaffEditDialog then runs with meta.roles undefined, so Choice may crash. Handle the error properly."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/windows/people/PeopleActions.jsx"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% after the fix (staff add failed before it)"},
+  "seed_data_creation": "Created TEST_PeopleBoard Staff (staff, then moved to partner 710082ed...) and TEST_PB Partner (7af156ba...). All were archived, then hard-deleted from users, par_partners and par_invite_tokens, including the partner desk ghost user par-7af156ba... No real people were touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI path: POST /api/auth/sign-in {identifier: qa.sa@theexchangealliance.org, pin: 246810} -> put the token in localStorage nex_token, open /admin, click nds-cap-pop-cap_people. Use click and keyboard.type, not fill alone, when typing in dialogs inside floating windows: mousedown re-renders the window, which is how the form-reset bug showed up. Close dialogs with their Close button, not Escape (Escape closes the window too). Use @example.com emails for TEST_ staff and partners. The move flow archives the source record and creates a linked one; clean up both, plus the par-{id} ghost user and the par_invite_tokens row."
+}

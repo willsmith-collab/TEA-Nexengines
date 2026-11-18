@@ -1605,3 +1605,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - New card cap_fin_ncn_trend (window fin_ncn_trend) inside Resident Actions. finance_engine/c2c_trend.py: daily snapshot of all 9 NCN-board pills per resident in fin_c2c_daily; 6 AM ET via the 15-min sms-rules cron (morning()); 30 days rebuilt from history (employed/rent_pact null on rebuilt days); migration c2c_trend_v2 rebuilt after Docs-pill fix.
 - GET /api/fin/c2c-trend?days=2|7|30&resident_id → series, today/yesterday, trend arrow (shared known pills only), flips (turned red/green), residents worst first. POST /snapshot (SA). UI: Day/Week/Month, program or one resident, recharts line chart.
 - Tested iteration_359 (backend 18/18, UI 100%); fixed Docs pill (sent_at), ET day end, fair trend arrows.
+
+## 2026-11-18 — People board actions
+- People board: "+ Add" (tab-aware: staff/partner/vendor dialogs; Everyone → menu), row actions Access (embedded Access Matrix via fixed prop — same single source), Move (staff/partner → any group), Archive/Restore. SA only; SA/owner/self rows protected. Tested iteration_360 (100% after NEW_USER fix).

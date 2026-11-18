@@ -11,6 +11,7 @@ import { VendorDialog } from "@/components/console/VendorDialog";
 import { AccessMatrix } from "@/components/nds/windows/resident/access/AccessMatrix";
 
 const btn = "inline-flex items-center gap-1 px-2 py-1 rounded-full border font-mono text-[9px] tracking-[0.14em] uppercase transition-colors whitespace-nowrap";
+const NEW_USER = {}; // stable ref: StaffEditDialog resets its form whenever `user` changes identity
 const TYPES = [["staff", "Staff"], ["partner", "Partner"], ["contract_vendor", "Vendor"]];
 
 /** "+ Add" on the People board: adds to the tab you're on (Everyone asks which type). */
@@ -29,7 +30,7 @@ export function AddPersonButton({ kind, onDone }) {
       <button type="button" data-testid="people-add" onClick={() => (kind ? start(kind) : setPick((x) => !x))} className={`${btn} border-nex-gold/60 text-nex-gold hover:bg-nex-gold/10 px-3 py-1.5`}><UserPlus className="h-3 w-3" /> Add {kind ? TYPES.find(([k]) => k === kind)?.[1] : "person"}</button>
       {pick && <span className="absolute right-0 top-full mt-1 z-20 flex flex-col bg-[#0b1220] border border-white/15 rounded-sm" data-testid="people-add-menu">
         {TYPES.map(([k, l]) => <button key={k} type="button" onClick={() => start(k)} data-testid={`people-add-${k}`} className="px-4 py-2 text-left text-sm hover:bg-white/5">{l}</button>)}</span>}
-      {open === "staff" && meta && <StaffEditDialog user={{}} meta={meta} me={user} onClose={close} onSaved={done} />}
+      {open === "staff" && meta && <StaffEditDialog user={NEW_USER} meta={meta} me={user} onClose={close} onSaved={done} />}
       {open === "partner" && meta && <PartnerAddDialog meta={meta} onClose={close} onSaved={done} />}
       {open === "contract_vendor" && <VendorDialog vendor={null} onClose={close} onSaved={() => { done(); close(); }} />}
     </span>
