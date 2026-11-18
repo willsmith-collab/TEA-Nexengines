@@ -91,7 +91,7 @@ const OverviewPage = () => {
                 {expenses.pending_dual_approval} pending dual approval
               </h2>
               <p className="text-nex-chrome text-sm mb-4">
-                Any expense over ${expenses.threshold_usd?.toLocaleString?.() || "1,000"} needs both partners to sign off.
+                Expenses held from the old dual-approval rule. New expenses no longer need a second sign-off.
               </p>
               <Link to="/admin/finance/expenses" className="tick-btn-secondary text-xs !py-2 !px-4 inline-flex">
                 Review queue →

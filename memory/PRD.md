@@ -1577,3 +1577,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-18 — Board PDFs
 - "Download PDF" on Invoice Funding & Landlord Payables (GET /api/fin/landlord-payables/pdf, all-time checks/funding) and TEA Organization Ledger (GET /api/fin/org-ledger/pdf, all-time summary: totals, per-week lines, landlord escrow). finance_engine/board_pdf.py (reportlab, landscape). Self-tested via curl + PDF review.
+
+## 2026-11-18 — Removed old $1,000 rules
+- Expenses of any amount save as approved; bills of any amount can be paid by anyone with access (no partner-only rule). One sign-off clears an expense still held from the old rule. (backend/finance.py, BillsPage.jsx, OverviewPage.jsx)

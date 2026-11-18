@@ -15,7 +15,7 @@ Public surface (all routes prefixed /api/finance, JWT-protected):
 
   Expenses (dual approval when > threshold):
     GET   /expenses
-    POST  /expenses                   — auto-flags pending_dual_approval if amount > 1000
+    POST  /expenses                   — saved as approved (the old $1,000 dual-approval rule was removed)
     POST  /expenses/{id}/approve      — partner-only
     POST  /expenses/{id}/reject       — partner-only
     DELETE /expenses/{id}             — own drafts only
@@ -268,8 +268,6 @@ class BillPayIn(BaseModel):
     paid_at: Optional[str] = None  # YYYY-MM-DD, defaults to today
     reference: Optional[str] = ""  # confirmation # from your bank
 
-
-BILL_PAY_APPROVAL_THRESHOLD_USD = 1000.0
 
 
 # ============================================================
@@ -608,8 +606,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.post("/expenses")
     async def create_expense(payload: ExpenseCreate, current=Depends(get_current_user)):
-        needs_dual = payload.amount > DUAL_APPROVAL_THRESHOLD
-        status = "pending_dual_approval" if needs_dual else "approved"
+        needs_dual = False  # no $1,000 dual-approval rule on this platform
+        status = "approved"
         doc = {
             "id": str(uuid.uuid4()),
             "amount": float(payload.amount),
@@ -648,8 +646,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=400, detail="You already approved this expense")
         approvals.append({"partner_email": current["email"], "approved_at": _now_iso()})
 
-        # Need TWO distinct partner sign-offs to finalize
-        finalized = len({a["partner_email"] for a in approvals}) >= 2
+        finalized = True  # one sign-off clears an expense held by the old dual-approval rule
         new_status = "approved" if finalized else "pending_dual_approval"
         await db.fin_expenses.update_one(
             {"id": expense_id},
@@ -1296,19 +1293,13 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     async def pay_bill(bill_id: str, payload: BillPayIn, current=Depends(get_current_user)):
         """Mark a bill paid from a specific bank account. Decrements the
         account balance, writes a finance transaction, updates the linked
-        Doc Center invoice status. Partner-only for anything ≥ $1,000."""
+        Doc Center invoice status. Any amount (no $1,000 partner rule)."""
         bill = await db.bills.find_one({"id": bill_id})
         if not bill:
             raise HTTPException(status_code=404, detail="Bill not found")
         if bill.get("status") == "paid":
             raise HTTPException(status_code=400, detail="Bill already paid")
         amount = float(bill["amount"])
-        # Dual-approval gate: matches the existing Expenses > $1,000 rule
-        if amount >= BILL_PAY_APPROVAL_THRESHOLD_USD and not (current.get("role") == "partner"):
-            raise HTTPException(
-                status_code=403,
-                detail=f"Bills of ${BILL_PAY_APPROVAL_THRESHOLD_USD:.0f}+ require a partner to pay.",
-            )
         acct = await db.bank_accounts.find_one({"id": payload.bank_account_id})
         if not acct:
             raise HTTPException(status_code=404, detail="Bank account not found")

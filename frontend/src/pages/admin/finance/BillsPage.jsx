@@ -220,7 +220,7 @@ const BillsPage = ({ view }) => {
   };
 
   const isOverdue = (bill) => bill.status === "pending" && bill.due_date < todayIso();
-  const partnerRequired = (amount) => amount >= 1000 && !user?.is_partner;
+  const partnerRequired = () => false;  // the old $1,000 partner-only rule is gone
 
   return (
     <FinanceLayout>
@@ -230,7 +230,7 @@ const BillsPage = ({ view }) => {
           <div className="mono-label mb-2">{view === "bank" ? "// BANKING" : "// ACCOUNTS PAYABLE"}</div>
           <h1 className="serif-head text-3xl" data-testid="bills-page-title">{view === "bank" ? "Bank" : view === "debt" ? "Debt" : <>Bills &amp; Banking</>}</h1>
           <p className="text-nex-chrome mt-1 text-sm">
-            {view === "bank" ? "Bank accounts, balances, deposits and Petty Cash." : "Track every bill, pay from your bank, keep the ledger tight. Bills of $1,000+ require a partner to pay."}
+            {view === "bank" ? "Bank accounts, balances, deposits and Petty Cash." : "Track every bill, pay from your bank, keep the ledger tight."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
