@@ -1,6 +1,8 @@
 """Heads-up texts for the Scheduler: new Communications messages / action items and calendar events / tasks reach the people on them."""
 import asyncio
 import logging
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 log = logging.getLogger("sch_sms")
 _BG: set = set()
@@ -49,3 +51,33 @@ def text_people(db, *, msg: str, category: str, trigger: str, actor: dict, relat
     t = asyncio.create_task(run())
     _BG.add(t)
     t.add_done_callback(_BG.discard)
+
+
+def _at(iso: str) -> str:
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York")).strftime("%-I:%M %p")
+
+
+async def send_reminders(db, now: datetime) -> int:
+    """Run by the 15-minute SMS cron: one text per assignee about an hour before a calendar event or timed action item starts."""
+    lo, hi = (now + timedelta(minutes=10)).isoformat(), (now + timedelta(minutes=75)).isoformat()
+    sys_actor, n = {"name": "System", "email": None}, 0
+    async for ev in db.sch_events.find({"status": "active", "start_time": {"$gt": lo, "$lte": hi}, "reminder_sent_at": {"$exists": False}}, {"_id": 0}):
+        if not (await db.sch_events.update_one({"id": ev["id"], "reminder_sent_at": {"$exists": False}}, {"$set": {"reminder_sent_at": now.isoformat()}})).modified_count:
+            continue
+        rows = await _phones(db, ev.get("assigned_staff_ids") or [], [ev["partner_id"]] if ev.get("partner_id") else [], ev.get("assigned_resident_ids") or [])
+        await _send(db, rows, f"TEA reminder: \"{(ev.get('title') or 'Calendar event')[:60]}\" starts at {_at(ev['start_time'])} (in about an hour).",
+                    "event_reminder", "event_reminder", sys_actor, {"type": "sch_event", "id": ev["id"]})
+        n += len(rows)
+    async for it in db.sch_comm_items.find({"all_day": {"$ne": True}, "done": {"$ne": True}, "archived": {"$ne": True}, "deleted": {"$ne": True},
+                                            "start_time": {"$gt": lo, "$lte": hi}, "reminder_sent_at": {"$exists": False}}, {"_id": 0}):
+        if not (await db.sch_comm_items.update_one({"id": it["id"], "reminder_sent_at": {"$exists": False}}, {"$set": {"reminder_sent_at": now.isoformat()}})).modified_count:
+            continue
+        c = await db.sch_comm_cards.find_one({"id": it["card_id"], "archived": {"$ne": True}}, {"_id": 0, "title": 1, "member_ids": 1, "sms_muted_ids": 1})
+        if not c:
+            continue
+        muted = set(c.get("sms_muted_ids") or [])
+        rows = await _phones(db, [m for m in c["member_ids"] if m not in muted])
+        await _send(db, rows, f"TEA reminder: \"{it['title'][:60]}\" on \"{c['title'][:40]}\" starts at {_at(it['start_time'])} (in about an hour).",
+                    "comm_reminder", "event_reminder", sys_actor, {"type": "comm_item", "id": it["id"]})
+        n += len(rows)
+    return n

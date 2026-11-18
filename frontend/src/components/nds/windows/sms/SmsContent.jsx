@@ -8,7 +8,7 @@ import { SmsRules } from "@/components/nds/windows/sms/SmsRules";
 import { SmsPeople } from "@/components/nds/windows/sms/SmsPeople";
 
 const TONE = { Sent: "text-sky-300", Delivered: "text-emerald-300", Failed: "text-red-300" };
-const TRIG = { manual: "Manual message", dues_reminder: "Weekly dues reminder", checkin_due: "Check-in due", sitdown_session: "Sit-down session", ncn_notice: "NCN notice", comm_board: "Communications board", calendar_assign: "Calendar event / task", other: "Other" };
+const TRIG = { manual: "Manual message", dues_reminder: "Weekly dues reminder", checkin_due: "Check-in due", sitdown_session: "Sit-down session", ncn_notice: "NCN notice", comm_board: "Communications board", calendar_assign: "Calendar event / task", event_reminder: "1-hour reminder", other: "Other" };
 export const Card = ({ id, title, Icon, children }) => (
   <section data-testid={`sms-card-${id}`} className="p-4 rounded-md border border-white/10 bg-white/[0.02] space-y-3 h-full">
     <div className="flex items-center gap-2 text-nex-silver font-semibold"><Icon className="h-4 w-4 text-nex-gold" />{title}</div>{children}

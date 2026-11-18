@@ -175,7 +175,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         c = await _card(cid, user)
         await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": now()}}, upsert=True)
         names = {u["id"]: u.get("name") or u["email"] async for u in db.users.find({"id": {"$in": c["member_ids"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
-        return {**c, "pmc": is_pmc(user), "members": [{"id": m, "name": names.get(m, "Removed user")} for m in c["member_ids"]],
+        return {**c, "pmc": is_pmc(user), "sms_muted": user.get("id") in (c.get("sms_muted_ids") or []), "members": [{"id": m, "name": names.get(m, "Removed user")} for m in c["member_ids"]],
                 "messages": await db[MSGS].find({"card_id": cid}, {"_id": 0}).sort("at", 1).to_list(5000),
                 "items": await db[ITEMS].find({"card_id": cid, "deleted": {"$ne": True}}, {"_id": 0}).sort([("done", 1), ("start_time", 1)]).to_list(500)}
 
@@ -208,6 +208,17 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         await db[ITEMS].update_many({"card_id": cid, "deleted": {"$ne": True}}, {"$set": {"archived": False}})
         return {"ok": True}
 
+    class MuteIn(BaseModel):
+        muted: bool
+
+    @r.post("/cards/{cid}/mute")
+    async def mute(cid: str, body: MuteIn, user=Depends(get_user)):
+        """Each member can stop texts from a busy card (portal and email keep working)."""
+        await _card(cid, user)
+        op = "$addToSet" if body.muted else "$pull"
+        await db[CARDS].update_one({"id": cid}, {op: {"sms_muted_ids": user.get("id")}})
+        return {"sms_muted": body.muted}
+
     @r.post("/cards/{cid}/messages")
     async def post_msg(cid: str, body: MsgIn, user=Depends(get_user)):
         c = await _card(cid, user)
@@ -219,7 +230,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": m["at"]}}, upsert=True)
         await _notify(c, user, f"New message · {c['title']}", m["body"])
         text_people(db, msg=f"TEA: {user.get('name') or 'Someone'} posted a new message on \"{c['title'][:60]}\". Open Communications in the portal to read it.",
-                    category="comm_message", trigger="comm_board", actor=user, related={"type": "comm_card", "id": cid}, user_ids=c["member_ids"], skip=[user.get("id")])
+                    category="comm_message", trigger="comm_board", actor=user, related={"type": "comm_card", "id": cid}, user_ids=c["member_ids"], skip=[user.get("id"), *(c.get("sms_muted_ids") or [])])
         return m
 
     @r.post("/cards/{cid}/items")
@@ -233,7 +244,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         await db[CARDS].update_one({"id": cid}, {"$set": {"last_activity_at": i["created_at"]}})
         await _notify(c, user, f"New action item · {c['title']}", f"{i['title']} — due {i['due_date']}")
         text_people(db, msg=f"TEA: New action item on \"{c['title'][:60]}\", due {i['due_date']}. Open Communications in the portal for details.",
-                    category="comm_item", trigger="comm_board", actor=user, related={"type": "comm_item", "id": i["id"]}, user_ids=c["member_ids"], skip=[user.get("id")])
+                    category="comm_item", trigger="comm_board", actor=user, related={"type": "comm_item", "id": i["id"]}, user_ids=c["member_ids"], skip=[user.get("id"), *(c.get("sms_muted_ids") or [])])
         return i
 
     @r.patch("/items/{iid}")

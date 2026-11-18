@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Archive, ArrowLeft, Pencil, RotateCcw, Send } from "lucide-react";
+import { Archive, ArrowLeft, Pencil, RotateCcw, Send, BellOff, BellRing } from "lucide-react";
 import { toast } from "sonner";
 import { schApi, schErr } from "@/lib/schApi";
 import { ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
@@ -62,12 +62,18 @@ export default function CardView({ id, onBack }) {
     if (!c.archived && !window.confirm("Archive this project? It leaves the active list and its calendar entries; it stays searchable under Archived.")) return;
     try { await schApi.post(`/comm/cards/${c.id}/${c.archived ? "restore" : "archive"}`); schChanged(); toast.success(c.archived ? "Project restored" : "Project archived"); onBack(); } catch (e) { toast.error(schErr(e)); }
   };
+  const mute = async () => {
+    try { await schApi.post(`/comm/cards/${c.id}/mute`, { muted: !c.sms_muted }); toast.success(c.sms_muted ? "Texts from this card are back on" : "Texts from this card are muted for you"); reload(); } catch (e) { toast.error(schErr(e)); }
+  };
   return (
     <div data-testid="comm-card-view" className="p-5 space-y-4 text-xs">
       <div className="flex items-center gap-2">
         <button type="button" onClick={onBack} data-testid="comm-card-back" className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold"><ArrowLeft className="h-3 w-3" /> All projects</button>
-        {c.pmc && !c.archived && <button type="button" onClick={() => setEditing(true)} data-testid="comm-card-edit" className="ml-auto inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold"><Pencil className="h-3 w-3" /> Edit</button>}
-        {c.pmc && <button type="button" onClick={flip} data-testid={c.archived ? "comm-card-restore" : "comm-card-archive"} className={`${c.archived ? "ml-auto" : ""} inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-amber-200`}>
+        {!c.archived && <button type="button" onClick={mute} data-testid="comm-card-mute" title={c.sms_muted ? "Texts from this card are off for you" : "Stop texts from this card (portal and email still work)"}
+          className={`ml-auto inline-flex items-center gap-1 font-mono text-[10px] uppercase transition-colors ${c.sms_muted ? "text-amber-200 hover:text-amber-100" : "text-nex-muted hover:text-nex-gold"}`}>
+          {c.sms_muted ? <><BellOff className="h-3 w-3" /> Texts muted</> : <><BellRing className="h-3 w-3" /> Mute texts</>}</button>}
+        {c.pmc && !c.archived && <button type="button" onClick={() => setEditing(true)} data-testid="comm-card-edit" className=" inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold"><Pencil className="h-3 w-3" /> Edit</button>}
+        {c.pmc && <button type="button" onClick={flip} data-testid={c.archived ? "comm-card-restore" : "comm-card-archive"} className={`${c.archived ? "ml-auto" : ""} inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-amber-200`} >
           {c.archived ? <><RotateCcw className="h-3 w-3" /> Restore</> : <><Archive className="h-3 w-3" /> Archive</>}</button>}
       </div>
       <div className="relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] pt-4 pb-3 px-4">

@@ -40,7 +40,8 @@ TRIGGERS = {
     "ncn_notice": {"label": "NCN notice", "day": None, "time": None, "event": True,
                    "message": "Hi {first_name}, a Non-Compliance Notice was recorded on your file. Please see staff."},
 }
-TRIGGER_OF = {"direct_message": "manual", **{k: k for k in TRIGGERS}}
+TRIGGER_OF = {"direct_message": "manual", **{k: k for k in TRIGGERS}, "comm_message": "comm_board", "comm_item": "comm_board",
+              "calendar_task": "calendar_assign", "calendar_event": "calendar_assign", "event_reminder": "event_reminder", "comm_reminder": "event_reminder"}
 SENT = {"sent", "queued", "accepted", "pending"}
 FAILED = {"failure", "gateway_error", "invalid_phone", "no_gateway", "failed"}
 ENGINE = {}
@@ -446,6 +447,11 @@ def build(db, get_user, sms_engine) -> APIRouter:
             if await mirror_on(db):  # a preview that copies live nightly: live sends these texts, so the preview stays quiet
                 return
             now = datetime.now(timezone.utc)
+            from sch_engine.sms_notify import send_reminders  # noqa: PLC0415
+            try:
+                log.info("event reminders sent: %s", await send_reminders(db, now))
+            except Exception:  # noqa: BLE001
+                log.exception("event reminders failed")
             async for rule in db[RULES].find({"enabled": True}, {"_id": 0}):
                 if TRIGGERS.get(rule["trigger"], {}).get("event"):
                     continue
