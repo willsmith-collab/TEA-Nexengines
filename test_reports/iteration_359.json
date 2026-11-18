@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the NCN Compliance Analysis feature (cap_fin_ncn_trend) end to end. Backend: 18/18 pytest pass (tests/test_ncn_trend_iter359.py). Covered: GET /api/fin/c2c-trend with days=2/7/30 (shape, pct formula, dates sorted, residents sorted worst first, trend values); 30 rebuilt days have employed and rent_pact set to null; today is a live row (rebuilt:false); the resident_id filter works; an unknown resident gives an empty result; days is clamped and a non-number gives 422; there is one row per date+resident; the SA snapshot returns 200 and upserts without duplicates; non-SA users get 403 on snapshot; card access works (Edit on cap_fin_ncn_trend can read, View on cap_fin_04 can read, cap_00 only gets 403, no token gets 401/403); morning() with a fake 'now' returns None before 6 AM ET and None when today's snapshot already exists, takes the snapshot once after 6 AM on a new day (a fake 2099 date, cleaned up), and returns None on the second call. UI as QA SA: the Resident Actions window shows the 'NCN Compliance Analysis' card; POP opens fin_ncn_trend; KPIs, arrow, chart (3 recharts lines, 2/7/24 x-ticks for Day/Week/Month), active range styling, resident select (47 options), the one-resident view (legend changes, residents list hidden), clicking a name filters, and the Refresh today toast all work; no console errors. TWO DATA-CORRECTNESS BUGS were found by comparing the live snapshot with the real NCN board (/api/fin/residents + /api/fin/penalties/c2c) for all 46 residents.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "finance_engine/c2c_trend.py pills_on() line 49 (documents pill)", "issue": "The doc_requests filter uses 'created_at': {'$lte': end}, but doc_requests rows have NO created_at field (they use sent_at; 0 of 345 pending rows have created_at). So 'unsigned' is always empty and the Docs pill is ALWAYS GREEN in every snapshot, live and rebuilt. The board shows Docs red for 43 of 46 residents, but the snapshot shows green for all 46. This inflates green counts and % green on every day. Fix: use sent_at (or fall back with $or on sent_at/created_at), then rebuild the 30 rebuilt days and re-take today's live snapshot (rebuild() only runs at startup on an empty collection, so it must be re-run by hand).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/c2c-trend trend / per-resident arrows", "issue": "Rebuilt days leave out employed and rent_pact (null), but the live day counts them. On the first live day the program trend shows 'down' (46% to 42%, red 174 to 240) and 21 of 46 residents show 'Slipping' only because 2 new pills appeared (mostly red), not because anything changed (flips is correctly empty). The arrows should compare only the areas known on both days (e.g. pct/green-red over the shared non-null areas), or skip the rebuilt-to-live step."},
+      {"endpoint": "c2c_trend.pills_on day boundaries", "issue": "end = day+'T23:59:59' is a naive ET date compared as a string with UTC ISO timestamps (submitted_at, signed_at, issued_at, completed_at). Events after about 7 PM ET are counted on the wrong day in rebuilt days. Use _utc(day, True) the same way the schedule window does."},
+      {"endpoint": "c2c_trend.startup / morning", "issue": "The first-build live snapshot (or an SA 'Refresh today' before 6 AM) marks today as taken, so morning() skips the 6 AM snapshot for that day. If the cron misses a day there is no backfill. Snapshot upserts never remove a resident who left mid-day after an earlier snapshot that day."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "NcnTrendContent", "issues": ["The 'Day' range shows only 2 points, so it looks like a single segment (as specified, but a bit thin).", "The window opens over the Resident Actions window and covers it. This is fine, it is just a note."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ncn_trend_iter359.py", "/app/test_reports/pytest/pytest_iter359.xml"],
+  "action_items": [
+    "Fix c2c_trend.pills_on documents filter: doc_requests has no created_at. Use sent_at (e.g. {'$or':[{'sent_at':{'$lte':end}},{'created_at':{'$lte':end}}]}), then re-run rebuild(db) and snapshot(today, live=True) so the stored 30 days and today are corrected.",
+    "Make the trend arrows (program and per resident) compare only the pill areas that are non-null on both days, so the rebuilt-to-live transition doesn't show a false 'Slipping'.",
+    "Use ET-to-UTC day bounds (_utc) for the string timestamp comparisons in pills_on."
+  ],
+  "critical_code_review_comments": [
+    "pills_on documents uses a non-existent field (created_at) on doc_requests, so Docs is always green.",
+    "The mixed denominators (7 vs 9 known pills) make pct and arrows not comparable across the rebuilt/live boundary.",
+    "rebuild() only runs when fin_c2c_daily is empty, so there is no way to correct already stored rebuilt rows after a logic fix without a manual run.",
+    "Penalties rebuild treats reviewed_at as the time the NCN closed. This is an approximation and is acceptable.",
+    "The schedule pill counts any work event even with 0 hours. The board uses !!work_hours. This is a negligible difference."
+  ],
+  "updated_files": ["/app/backend/tests/test_ncn_trend_iter359.py"],
+  "success_rate": {"backend": "100% of endpoint tests (18/18); data correctness: Docs pill wrong for 43/46 residents", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_ staff users (test-ncntrend-*) inserted and removed by the pytest fixture. morning() test wrote fin_c2c_daily rows for 2099-01-05 and deleted them. The SA snapshot endpoint was called (upserts today's rows, allowed).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && . ../frontend/.env && set +a && python -m pytest tests/test_ncn_trend_iter359.py -v. UI path: put the token in localStorage 'nex_token' (POST /api/auth/sign-in), open /admin, click nds-cap-pop-cap_fin_res_actions, then nds-cap-pop-cap_fin_ncn_trend. To check accuracy, compare the c2c-trend residents[].pills with /api/fin/residents (employed/schedule/paycheck) and /api/fin/penalties/c2c?rids= (rent_pact/checkin/session/documents/baseline). After the fix, documents should match the board.",
+  "rca of the issue": "Docs pill always green: c2c_trend.pills_on filters doc_requests by created_at<=end, but doc_requests stores sent_at (no created_at). Mongo $lte on a missing field matches nothing, so the 'unsigned' set is empty and documents=True for everyone. To reproduce, compare GET /api/fin/c2c-trend?days=2 residents[].pills.documents (all true) with GET /api/fin/penalties/c2c?rids=... areas[].documents (false for 43). To fix, filter on sent_at, then regenerate the snapshots."
+}

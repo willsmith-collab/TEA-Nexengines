@@ -42,11 +42,11 @@ async def pills_on(db, day: date, live: bool) -> dict:
             pay.add(p["resident_id"])
     inv = [i["id"] async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}}, {"_id": 0, "id": 1})]
     pay.update(await db[C["invoice_lines"]].distinct("resident_id", {"invoice_id": {"$in": inv}}))
-    since, end = (day - timedelta(days=6)).isoformat(), day.isoformat() + "T23:59:59"
+    since, end = (day - timedelta(days=6)).isoformat(), _utc(day, True)  # end of the ET day, as UTC
     checkin = set(await db["re_checkin_answers"].distinct("resident_id", {"resident_id": {"$in": rids}, "submitted_at": {"$gte": since, "$lte": end}}))
     session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since, "$lte": day.isoformat()},
                                                                    "status": {"$in": ["submitted", "reviewed"]}}))
-    unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "created_at": {"$lte": end},
+    unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "sent_at": {"$lte": end},
                                                                     "$or": [{"status": "pending"}, {"status": "signed", "signed_at": {"$gt": end}}]}))
     base = set(await db["c2c_baseline_records"].distinct("resident_id", {"resident_id": {"$in": rids}, "completed_at": {"$lte": end}}))
     ncn = set(await db["fin_penalties"].distinct("resident_id", {"resident_id": {"$in": rids}, "voided": {"$ne": True}, "archived": {"$ne": True}, "issued_at": {"$lte": end},
@@ -87,7 +87,9 @@ async def morning(db, now: datetime) -> Optional[int]:
 
 async def startup(db) -> None:
     await db[SNAP].create_index([("date", 1), ("resident_id", 1)], unique=True)
-    if not await db[SNAP].find_one({}, {"_id": 1}):
+    if not await db.sys_migrations.find_one({"key": "c2c_trend_v2"}):  # v2: Docs pill read sent_at, ET day ends in UTC — rebuild once
+        await db.sys_migrations.insert_one({"key": "c2c_trend_v2", "at": datetime.now(UTC).isoformat()})
+        await db[SNAP].delete_many({"rebuilt": True})
         async def first():
             try:
                 await rebuild(db)
@@ -97,6 +99,15 @@ async def startup(db) -> None:
         t = asyncio.create_task(first())
         _BG.add(t)
         t.add_done_callback(_BG.discard)
+
+
+def _shared(x: dict, p: Optional[dict]) -> tuple:
+    """(green − red today, green − red yesterday) over only the pills known on both days, so a rebuilt day compares fairly."""
+    if not p:
+        return x["green"] - x["red"], None
+    keys = [a for a in AREAS if x["pills"].get(a) is not None and p["pills"].get(a) is not None]
+    score = lambda q: sum(1 if q["pills"][a] else -1 for a in keys)  # noqa: E731
+    return score(x), score(p)
 
 
 def _arrow(now: float, before: Optional[float]) -> str:
@@ -135,11 +146,15 @@ def build(db, get_user) -> APIRouter:
                 if red or green:
                     flips.append({"resident_id": rid, "name": names.get(rid, ""), "turned_red": red, "turned_green": green})
                 people.append({"resident_id": rid, "name": names.get(rid, ""), "green": x["green"], "red": x["red"], "pills": x["pills"],
-                               "trend": _arrow(x["green"] - x["red"], (p["green"] - p["red"]) if p else None)})
+                               "trend": _arrow(*_shared(x, p))})
         flips.sort(key=lambda f: (-len(f["turned_red"]), f["name"]))
         people.sort(key=lambda y: (-y["red"], y["name"]))
         t, y = (series[-1] if series else None), (series[-2] if len(series) > 1 else None)
-        return {"series": series, "today": t, "yesterday": y, "trend": _arrow(t["pct"], y["pct"] if y else None) if t else "flat",
+        if dates and len(dates) > 1:
+            pairs = [_shared(x, prev[rid]) for rid, x in last.items() if rid in prev]
+            now_s, was_s = sum(a for a, _ in pairs), sum(b for _, b in pairs)
+        program = _arrow(now_s, was_s) if dates and len(dates) > 1 and pairs else "flat"
+        return {"series": series, "today": t, "yesterday": y, "trend": program,
                 "flips": flips, "residents": people, "areas": [[a, LABEL[a]] for a in AREAS]}
 
     @r.post("/snapshot")

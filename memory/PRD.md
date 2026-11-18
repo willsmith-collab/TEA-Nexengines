@@ -1600,3 +1600,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-11-18 — Resident ID upload
 - Portal More → Your documents: State ID / driver licence card (camera or file, image/PDF ≤10MB). /api/lp/portal/resident/id-document (GET/POST, /file). New upload replaces: old row deleted, old file emptied.
 - Staff: shows in resident Documents only with view_resident_phi (list filtered, file 403 otherwise). Tested iteration_358 (100%).
+
+## 2026-11-18 — NCN Compliance Analysis (Resident Actions)
+- New card cap_fin_ncn_trend (window fin_ncn_trend) inside Resident Actions. finance_engine/c2c_trend.py: daily snapshot of all 9 NCN-board pills per resident in fin_c2c_daily; 6 AM ET via the 15-min sms-rules cron (morning()); 30 days rebuilt from history (employed/rent_pact null on rebuilt days); migration c2c_trend_v2 rebuilt after Docs-pill fix.
+- GET /api/fin/c2c-trend?days=2|7|30&resident_id → series, today/yesterday, trend arrow (shared known pills only), flips (turned red/green), residents worst first. POST /snapshot (SA). UI: Day/Week/Month, program or one resident, recharts line chart.
+- Tested iteration_359 (backend 18/18, UI 100%); fixed Docs pill (sent_at), ET day end, fair trend arrows.
