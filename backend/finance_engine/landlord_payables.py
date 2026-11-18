@@ -148,6 +148,14 @@ def build(db, get_user) -> APIRouter:
                 "write_check": {"landlord_id": ll["id"], "landlord": ll["name"], "gross": funded_rent, "less_checks": written, "less_reimbursements": owed_back,
                                 "net": max(due_now, 0.0), "ahead": _r(max(-due_now, 0.0))}}
 
+    @r.get("/fin/landlord-payables/pdf")
+    async def card_pdf(user=Depends(get_user)):
+        """The whole board as a PDF, all time: every check and funding from the start, not just the on-screen window."""
+        from .board_pdf import landlord_story, render  # noqa: PLC0415
+        d = await card(checks_from="2000-01-01", checks_to=date.today().isoformat(), user=user)
+        return render("Invoice Funding & Landlord Payables", "Open employer invoices waiting on funding, rent owed to the landlord once they fund, checks already written, "
+                      "reimbursements and the net check to write · all time", landlord_story(d), f"invoice-funding-landlord-payables-{date.today().isoformat()}.pdf")
+
     @r.get("/fin/rent-awaiting-invoice")
     async def rent_awaiting(user=Depends(get_user)):
         """Per resident: rent on employer invoices not paid yet (paystub rent, or expected rent when no paystub)."""

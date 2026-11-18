@@ -151,6 +151,14 @@ def build(db, get_user) -> APIRouter:
         landlord = {"rent_owed": round(rent_owed, 2), "paid": round(paid, 2), "outstanding": round(rent_owed - paid, 2)}
         return {"month": month, "months": months, "totals": {**tot, "held": round(tot["received"] - tot["distributed"], 2)}, "weeks": rows, "landlord": landlord}
 
+    @r.get("/pdf")
+    async def org_ledger_pdf(user=Depends(get_user)):
+        """All-time summary PDF: totals, one line per pay week and the landlord escrow."""
+        from .board_pdf import org_story, render  # noqa: PLC0415
+        d = await org_ledger(month="all", user=user)
+        return render("TEA Organization Ledger", "TEA's own money by pay week: invoiced to employers, received, distributed to residents and net position · all time",
+                      org_story(d), f"tea-organization-ledger-{date.today().isoformat()}.pdf")
+
     @r.post("/adjust")
     async def adjust(body: AdjustIn, user=Depends(get_user)):
         require_super(user, "edit rent or case management on the TEA Organization Ledger")

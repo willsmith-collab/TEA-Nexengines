@@ -1574,3 +1574,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Per-card text mute: POST /api/sch/comm/cards/{cid}/mute; CardView "Mute texts" button; muted members skipped for message/item/reminder texts.
 - SMS log "Other" filter excludes comm/calendar/reminder categories (TRIGGER_OF).
 - Tested iteration_356 (100%). Open minor: rescheduled events don't re-arm reminder; /api/sms/log triggers list missing new triggers.
+
+## 2026-11-18 — Board PDFs
+- "Download PDF" on Invoice Funding & Landlord Payables (GET /api/fin/landlord-payables/pdf, all-time checks/funding) and TEA Organization Ledger (GET /api/fin/org-ledger/pdf, all-time summary: totals, per-week lines, landlord escrow). finance_engine/board_pdf.py (reportlab, landscape). Self-tested via curl + PDF review.

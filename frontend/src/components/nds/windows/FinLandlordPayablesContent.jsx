@@ -3,6 +3,7 @@ import { finApi, money } from "@/lib/financeApi";
 import { useLoad, Loading, ErrorBox, field } from "@/components/nds/windows/finance/parts";
 import { Awaiting, Payables } from "@/components/nds/windows/finance/payables/Parts1";
 import { Checks, Reimbursements, FundingLog } from "@/components/nds/windows/finance/payables/Parts2";
+import { BoardPdfButton } from "@/components/nds/windows/finance/BoardPdfButton";
 
 /** Finance Engine card: Invoice Funding & Landlord Payables (reads invoices, paystubs, landlord checks and reimbursables; writes nothing). */
 export default function FinLandlordPayablesContent() {
@@ -17,6 +18,7 @@ export default function FinLandlordPayablesContent() {
           <p className="text-xs text-nex-muted">The gap between paystubs already issued and employer invoices not yet funded.</p></div>
         <label className="ml-auto text-[10px] text-nex-muted">Checks from<input type="date" value={win.from} onChange={(e) => setWin((w) => ({ ...w, from: e.target.value }))} className={`${field} !py-1 ml-1`} data-testid="lp-checks-from" /></label>
         <label className="text-[10px] text-nex-muted">to<input type="date" value={win.to} onChange={(e) => setWin((w) => ({ ...w, to: e.target.value }))} className={`${field} !py-1 ml-1`} data-testid="lp-checks-to" /></label>
+        <BoardPdfButton path="/landlord-payables/pdf" filename="invoice-funding-landlord-payables.pdf" testid="lp-download-pdf" />
       </div>
       {state.loading && !d && <Loading testid="lp-loading" />}
       {state.error && <ErrorBox testid="lp-error" error={state.error} onRetry={load} />}

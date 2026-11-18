@@ -4,6 +4,7 @@ import { finApi, money } from "@/lib/financeApi";
 import { Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { LandlordSummary, OrgLedgerResidents } from "@/components/nds/windows/finance/OrgLedgerParts";
+import { BoardPdfButton } from "@/components/nds/windows/finance/BoardPdfButton";
 
 const COLS = [["invoiced", "Invoice Sent"], ["received", "Payment Received from Employer"], ["distributed", "Distributed to Residents"], ["net", "TEA Net Position"]];
 const TOTALS = [["invoiced", "Total invoiced to employers"], ["received", "Total received from employers"], ["distributed", "Total distributed to residents"], ["held", "Total currently held by TEA"]];
@@ -67,6 +68,7 @@ export default function FinOrgLedgerContent() {
         {!allTime && <select value={month || d.month} onChange={(e) => setMonth(e.target.value)} data-testid="org-ledger-month" className="[color-scheme:dark] bg-black/40 border border-white/10 text-nex-silver text-xs px-2 py-1.5 rounded-sm">
           {(d.months.length ? d.months : [d.month]).slice().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>}
+        <BoardPdfButton path="/org-ledger/pdf" filename="tea-organization-ledger.pdf" testid="org-ledger-download-pdf" />
       </div>
       <Totals t={d.totals} />
       {d.weeks.length ? (
