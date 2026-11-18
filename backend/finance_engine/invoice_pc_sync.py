@@ -158,12 +158,7 @@ async def sync(db, rid: str | None = None, dry: bool = False) -> dict:
         ts, pid, g = now(), new_id(), round(ln["line_pay"], 2)
         if not (await db[lc].update_one({"id": ln["id"], "paycheck_id": ln.get("paycheck_id")}, {"$set": {"paycheck_id": pid, "paycheck_linked_by": "invoice_pc_sync"}})).modified_count:
             continue
-        if g < CM + RENT - 0.005:  # short check: Safety Floor, 35% Rent + 35% PACT Fee paid in full
-            split = default_split(g, ln["resident_id"])
-        else:
-            rent = round(min(RENT, g), 2)
-            cm = round(min(CM, g - rent), 2)
-            split = {"rent": rent, "case_management": cm, "savings": 0.0, "checking": round(g - rent - cm, 2), "tithe": 0.0}  # the rest is the resident's Cash in Hand
+        split = default_split(g, ln["resident_id"])  # Safety Floor under $428.57 (35% Rent, 35% PACT Fee, 30% resident); else Rent + PACT Fee, rest Cash in Hand
         vn = vendors.get(inv.get("vendor_id"), "Employer")
         what = f"Auto-logged from labor invoice {inv['invoice_number']} · ledger only, no cash movement"
         await db[pc].insert_one({

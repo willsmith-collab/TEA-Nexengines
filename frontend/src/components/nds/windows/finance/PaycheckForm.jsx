@@ -95,10 +95,13 @@ export default function PaycheckForm(props) {
   const [owed, setOwed] = useState(props.invoices?.length ? props.invoices : null);
   useEffect(() => {  // opened without the board's week invoices: find this resident's invoice pay still to log
     if (owed) return;
-    Promise.all([finApi.get("/paychecks-owed"), finApi.get("/residents", { status: "all" })]).then(([d, rs]) => {
+    Promise.all([finApi.get("/paychecks-owed"), finApi.get("/residents", { status: "all" }), finApi.get("/paychecks", { resident_id: props.residentId, limit: 50 }).catch(() => ({ paychecks: [] }))]).then(([d, rs, pcs]) => {
       const open = (d.owed || []).filter((o) => o.resident_id === props.residentId).map((o) => ({ ...o, amount: o.line_pay, pay_date: o.period_end, logged: false }));
       const week = ((rs.residents || []).find((x) => x.id === props.residentId)?.week_invoices || []).filter((w) => !open.some((o) => o.line_id === w.line_id));
-      setOwed([...open, ...week]);
+      const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);  // invoice paychecks already logged in the last 2 weeks (e.g. waiting on the employer)
+      const recent = (pcs.paychecks || []).filter((p) => p.invoice_id && p.status !== "voided" && (p.pay_period_end || "") >= since && ![...open, ...week].some((w) => w.line_id === p.invoice_line_id))
+        .map((p) => ({ line_id: p.invoice_line_id || p.id, invoice_number: p.source_info?.invoice_short_id || "", vendor_name: p.employer, amount: p.gross_amount, pay_date: p.pay_period_end, logged: true }));
+      setOwed([...open, ...week, ...recent]);
     }).catch(() => setOwed([]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!owed) return <div className="p-4 text-xs text-nex-muted" data-testid="fin-paycheck-form-loading">Checking for invoices…</div>;
@@ -159,7 +162,7 @@ function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCance
       {invoices.length > 0 && <InvoicePicker invoices={invoices} line={line} onPick={pick} onClear={clear} />}
       {done.length > 0 && !second ? (
         <div data-testid="fin-paycheck-already-logged" className="p-3 border border-emerald-400/40 rounded-sm bg-emerald-500/[0.05] space-y-2">
-          <p className="text-sm text-emerald-100">This week's paycheck is already logged from invoice {done.map((x) => `#${x.invoice_number} (${x.vendor_name} · ${money(x.amount)})`).join(", ")}.</p>
+          <p className="text-sm text-emerald-100">This paycheck is already logged from invoice {done.map((x) => `#${x.invoice_number} (${x.vendor_name} · ${money(x.amount)})`).join(", ")}.</p>
           <p className="text-[11px] text-nex-muted">Only add another invoice if they also worked a 2nd job for a different employer this week.</p>
           <button type="button" onClick={() => setSecond(true)} data-testid="fin-paycheck-add-second-job" className={btnGold}>Add a 2nd-job invoice</button>
         </div>
