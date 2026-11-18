@@ -78,6 +78,7 @@ const DEFAULT_SIZE = {
   re_incidents: { w: 960, h: 780 },
   sms_panel: { w: 980, h: 800 },
   sms_log: { w: 900, h: 760 },
+  fin_ncn_trend: { w: 1100, h: 820 },
   par_assignments: { w: 900, h: 720 },
   par_referrals: { w: 940, h: 760 },
   par_sponsorships: { w: 900, h: 740 },

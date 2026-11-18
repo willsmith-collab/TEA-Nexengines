@@ -1,0 +1,151 @@
+"""NCN Compliance Analysis: a daily snapshot of every resident's NCN-board pills (red / green), what flipped since yesterday,
+trend arrows and a progress line. Snapshots are taken each morning at 6 AM ET by the 15-minute SMS cron; the 30 days before
+tracking started were rebuilt from history (rent & PACT and employment can't be dated, so those days leave them out)."""
+import asyncio
+import logging
+from datetime import date, datetime, time, timedelta
+from typing import Optional
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from .common import C, RESIDENTS
+
+ET, UTC = ZoneInfo("America/New_York"), ZoneInfo("UTC")
+SNAP = "fin_c2c_daily"
+AREAS = ["employed", "schedule", "paycheck", "rent_pact", "checkin", "session", "documents", "baseline", "ncn"]
+LABEL = {"employed": "Employed", "schedule": "Schedule", "paycheck": "Paycheck", "rent_pact": "Rent & PACT", "checkin": "Check-in",
+         "session": "CM session", "documents": "Docs", "baseline": "Baseline", "ncn": "No NCN"}
+log = logging.getLogger("c2c_trend")
+_BG: set = set()
+
+
+def _utc(d: date, end=False) -> str:
+    return datetime.combine(d + timedelta(days=1) if end else d, time.min, ET).astimezone(UTC).isoformat()
+
+
+async def pills_on(db, day: date, live: bool) -> dict:
+    """{rid: {area: True/False/None}} for active residents on `day` (None = can't be known for a rebuilt day)."""
+    from .pay_source import _pc_day  # noqa: PLC0415
+    res = await db[RESIDENTS].find({"status": {"$nin": ["archived", "inactive", "discharged"]}, "intake_date": {"$lte": day.isoformat() + "T23:59:59"}},
+                                   {"_id": 0, "id": 1, "fin_employed": 1, "fin_employer_id": 1}).to_list(2000)
+    rids = [r["id"] for r in res]
+    sat = day - timedelta(days=(day.weekday() - 5) % 7)
+    ws, we, lo, hi = sat.isoformat(), (sat + timedelta(days=6)).isoformat(), _utc(sat), _utc(sat + timedelta(days=6), True)
+    work = set()
+    async for e in db["sch_events"].find({"category": "work", "status": "active", "start_time": {"$gte": lo, "$lt": hi}}, {"_id": 0, "assigned_resident_ids": 1}):
+        work.update(e.get("assigned_resident_ids") or [])
+    pay = set()
+    async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
+                                           {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1}):
+        if ws <= (_pc_day(p) or "") <= we:
+            pay.add(p["resident_id"])
+    inv = [i["id"] async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}}, {"_id": 0, "id": 1})]
+    pay.update(await db[C["invoice_lines"]].distinct("resident_id", {"invoice_id": {"$in": inv}}))
+    since, end = (day - timedelta(days=6)).isoformat(), day.isoformat() + "T23:59:59"
+    checkin = set(await db["re_checkin_answers"].distinct("resident_id", {"resident_id": {"$in": rids}, "submitted_at": {"$gte": since, "$lte": end}}))
+    session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since, "$lte": day.isoformat()},
+                                                                   "status": {"$in": ["submitted", "reviewed"]}}))
+    unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "created_at": {"$lte": end},
+                                                                    "$or": [{"status": "pending"}, {"status": "signed", "signed_at": {"$gt": end}}]}))
+    base = set(await db["c2c_baseline_records"].distinct("resident_id", {"resident_id": {"$in": rids}, "completed_at": {"$lte": end}}))
+    ncn = set(await db["fin_penalties"].distinct("resident_id", {"resident_id": {"$in": rids}, "voided": {"$ne": True}, "archived": {"$ne": True}, "issued_at": {"$lte": end},
+                                                                 "$or": [{"status": "issued"}, {"reviewed_at": {"$gt": end}}]}))
+    rent = {}
+    if live:
+        from .c2c_compliance import compliance  # noqa: PLC0415
+        rent = {k: v["rent_pact"] for k, v in (await compliance(db, rids)).items()}
+    return {r["id"]: {"employed": bool(r.get("fin_employed") and r.get("fin_employer_id")) if live else None, "schedule": r["id"] in work, "paycheck": r["id"] in pay,
+                      "rent_pact": rent.get(r["id"]) if live else None, "checkin": r["id"] in checkin, "session": r["id"] in session,
+                      "documents": r["id"] not in unsigned, "baseline": r["id"] in base, "ncn": r["id"] not in ncn} for r in res}
+
+
+async def snapshot(db, day: date, live: bool) -> int:
+    pills = await pills_on(db, day, live)
+    for rid, p in pills.items():
+        known = [v for v in p.values() if v is not None]
+        await db[SNAP].update_one({"date": day.isoformat(), "resident_id": rid},
+                                  {"$set": {"pills": p, "green": sum(known), "red": len(known) - sum(known), "rebuilt": not live, "at": datetime.now(UTC).isoformat()}}, upsert=True)
+    return len(pills)
+
+
+async def rebuild(db, days: int = 30) -> None:
+    today = datetime.now(ET).date()
+    for n in range(days, 0, -1):
+        d = today - timedelta(days=n)
+        if not await db[SNAP].find_one({"date": d.isoformat(), "rebuilt": False}, {"_id": 1}):
+            await snapshot(db, d, live=False)
+
+
+async def morning(db, now: datetime) -> Optional[int]:
+    """Called by the 15-minute cron: once a day, from 6 AM ET, take today's live snapshot."""
+    t = now.astimezone(ET)
+    if t.hour < 6 or await db[SNAP].find_one({"date": t.date().isoformat(), "rebuilt": False}, {"_id": 1}):
+        return None
+    return await snapshot(db, t.date(), live=True)
+
+
+async def startup(db) -> None:
+    await db[SNAP].create_index([("date", 1), ("resident_id", 1)], unique=True)
+    if not await db[SNAP].find_one({}, {"_id": 1}):
+        async def first():
+            try:
+                await rebuild(db)
+                await snapshot(db, datetime.now(ET).date(), live=True)
+            except Exception:  # noqa: BLE001
+                log.exception("c2c trend first build failed")
+        t = asyncio.create_task(first())
+        _BG.add(t)
+        t.add_done_callback(_BG.discard)
+
+
+def _arrow(now: float, before: Optional[float]) -> str:
+    return "flat" if before is None or abs(now - before) < 0.005 else ("up" if now > before else "down")
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/c2c-trend", tags=["finance-c2c-trend"])
+
+    @r.get("")
+    async def trend(days: int = 7, resident_id: Optional[str] = None, user=Depends(get_user)):
+        days = max(2, min(days, 92))
+        start = (datetime.now(ET).date() - timedelta(days=days - 1)).isoformat()
+        flt = {"date": {"$gte": start}, **({"resident_id": resident_id} if resident_id else {})}
+        rows = await db[SNAP].find(flt, {"_id": 0}).sort("date", 1).to_list(100000)
+        by_day = {}
+        for x in rows:
+            d = by_day.setdefault(x["date"], {"date": x["date"], "green": 0, "red": 0, "residents": 0, "rebuilt": x.get("rebuilt"), **{a: 0 for a in AREAS}})
+            d["green"] += x["green"]
+            d["red"] += x["red"]
+            d["residents"] += 1
+            for a in AREAS:
+                d[a] += 1 if x["pills"].get(a) else 0
+        series = [{**d, "pct": round(100 * d["green"] / max(d["green"] + d["red"], 1), 1)} for d in by_day.values()]
+        dates = sorted(by_day)
+        names = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip() async for x in db[RESIDENTS].find({"id": {"$in": list({x["resident_id"] for x in rows})}},
+                                                                                                                     {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
+        flips, people = [], []
+        if dates:
+            last = {x["resident_id"]: x for x in rows if x["date"] == dates[-1]}
+            prev = {x["resident_id"]: x for x in rows if len(dates) > 1 and x["date"] == dates[-2]}
+            for rid, x in last.items():
+                p = prev.get(rid)
+                red = [LABEL[a] for a in AREAS if p and p["pills"].get(a) is True and x["pills"].get(a) is False]
+                green = [LABEL[a] for a in AREAS if p and p["pills"].get(a) is False and x["pills"].get(a) is True]
+                if red or green:
+                    flips.append({"resident_id": rid, "name": names.get(rid, ""), "turned_red": red, "turned_green": green})
+                people.append({"resident_id": rid, "name": names.get(rid, ""), "green": x["green"], "red": x["red"], "pills": x["pills"],
+                               "trend": _arrow(x["green"] - x["red"], (p["green"] - p["red"]) if p else None)})
+        flips.sort(key=lambda f: (-len(f["turned_red"]), f["name"]))
+        people.sort(key=lambda y: (-y["red"], y["name"]))
+        t, y = (series[-1] if series else None), (series[-2] if len(series) > 1 else None)
+        return {"series": series, "today": t, "yesterday": y, "trend": _arrow(t["pct"], y["pct"] if y else None) if t else "flat",
+                "flips": flips, "residents": people, "areas": [[a, LABEL[a]] for a in AREAS]}
+
+    @r.post("/snapshot")
+    async def take_now(user=Depends(get_user)):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super Admins only")
+        return {"residents": await snapshot(db, datetime.now(ET).date(), live=True)}
+
+    return r

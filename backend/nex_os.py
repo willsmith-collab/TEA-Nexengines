@@ -326,6 +326,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_03", "Savings and Withdrawals", "LIVE",         "live",   "piggy-bank",      "Resident savings balances and withdrawal approval workflow",                    "fin_savings", "/admin",                       1, 0),
         ("cap_fin_review", "Paycheck Review", "LIVE",             "live",   "copy-check",      "Who is paid through our invoices, who logs their own paychecks and who is missing this week — plus paychecks owed from invoices and flagged duplicates", "fin_paycheck_review", "/admin", 1, 0),
         ("cap_fin_04", "Penalties",           "LIVE",             "live",   "gavel",           "NCN, breach, restitution and forfeiture ledger",                            "fin_penalties", "/admin",                     1, 0),
+        ("cap_fin_ncn_trend", "NCN Compliance Analysis", "LIVE",     "live",   "line-chart",      "Daily tracker of NCN-board pills turning red or green, trend arrows and a progress line (week / month).", "fin_ncn_trend", "/admin", 1, 0),
         ("cap_fin_05", "Landlord Invoicing",  "LIVE",             "live",   "file-text",       "Labor and landlord invoice management with automated pay-date calculation",    "fin_invoicing", "/admin",                     1, 0),
         ("cap_fin_06", "Case Session Payouts", "LIVE",            "live",   "hand-coins",      "Staff payouts for facilitating case management and life-skills sessions",      "fin_session_payouts", "/admin",               1, 0),
         ("cap_fin_07", "Rent Roll",           "LIVE",             "live",   "house",           "Per-resident rent obligations by period with payments, waivers and overdue tracking", "fin_rent_roll", "/admin",             1, 0),
@@ -383,7 +384,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     ]
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_memos", "cap_re_lifepass", "cap_re_portal_as", "cap_re_conduct", "cap_ops_problems", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents", "cap_people"], "resident_engine"),
-        **dict.fromkeys(["cap_fin_res_actions", "cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
+        **dict.fromkeys(["cap_fin_res_actions", "cap_fin_ncn_trend", "cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_fin_18", "cap_fin_19", "cap_fin_20", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05", "cap_par_06"], "partner_engine"),
         **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03", "cap_sch_04", "cap_sch_05"], SCH_VERTICAL_ID),
@@ -792,7 +793,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         for mig, cap_id in (("add_cap_re_conduct", "cap_re_conduct"), ("add_cap_re_notes", "cap_re_notes"),
                             ("add_cap_re_memos", "cap_re_memos"), ("add_cap_fin_review", "cap_fin_review"),
                             ("add_cap_pillar_board", "cap_pillar_board"), ("add_cap_re_lifepass", "cap_re_lifepass"),
-                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18"), ("add_cap_fin_19", "cap_fin_19"), ("add_cap_fin_20", "cap_fin_20"), ("add_cap_sch_04", "cap_sch_04"), ("add_cap_sch_05", "cap_sch_05"), ("add_cap_people", "cap_people"), ("add_cap_sms_log", "cap_sms_log")):
+                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18"), ("add_cap_fin_19", "cap_fin_19"), ("add_cap_fin_20", "cap_fin_20"), ("add_cap_sch_04", "cap_sch_04"), ("add_cap_sch_05", "cap_sch_05"), ("add_cap_people", "cap_people"), ("add_cap_sms_log", "cap_sms_log"), ("add_cap_fin_ncn_trend", "cap_fin_ncn_trend")):
             if mig in doc.get("migrations", []):
                 continue
             tpl = doc.get("capabilities_template", [])
@@ -1383,7 +1384,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
 # ============================================================
 # STARTUP — seed / migrate
 # ============================================================
-RESIDENT_ACTION_CAPS = ["cap_fin_11", "cap_fin_02", "cap_fin_review", "cap_fin_01", "cap_fin_03", "cap_fin_04"]
+RESIDENT_ACTION_CAPS = ["cap_fin_11", "cap_fin_02", "cap_fin_review", "cap_fin_01", "cap_fin_03", "cap_fin_04", "cap_fin_ncn_trend"]
 RESIDENT_ACTIONS_ID = "cap_fin_res_actions"
 
 

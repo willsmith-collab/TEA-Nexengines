@@ -447,6 +447,11 @@ def build(db, get_user, sms_engine) -> APIRouter:
             if await mirror_on(db):  # a preview that copies live nightly: live sends these texts, so the preview stays quiet
                 return
             now = datetime.now(timezone.utc)
+            from finance_engine.c2c_trend import morning  # noqa: PLC0415
+            try:
+                log.info("ncn compliance snapshot: %s", await morning(db, now))
+            except Exception:  # noqa: BLE001
+                log.exception("ncn compliance snapshot failed")
             from sch_engine.sms_notify import send_reminders  # noqa: PLC0415
             try:
                 log.info("event reminders sent: %s", await send_reminders(db, now))

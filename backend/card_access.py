@@ -71,7 +71,7 @@ CARD_SECTIONS = {
     "cap_doc_center": ["Templates", "Assignments", "Signatures", "Vault"], "cap_sch_01": ["Calendar", "Events", "Tasks", "Resident grid"],
     "cap_sch_02": ["Conflicts", "Overrides"], "cap_sch_04": ["Availability", "Quick-Book"], "cap_sch_05": ["Project cards", "Thread", "Action items"], "cap_sch_03": ["Scheduler audit log"], "cap_par_01": ["Partner directory"],
     "cap_par_02": ["Assignments"], "cap_par_03": ["Referrals", "Questionnaires"], "cap_par_04": ["Sponsorships"],
-    "cap_par_05": ["Program stats"], "cap_par_06": ["Partner memos"], "cap_sms": ["SMS log", "Rules", "Recipients and opt-outs"], "cap_sms_log": ["Delivered texts", "Sent, failed and skipped"],
+    "cap_par_05": ["Program stats"], "cap_par_06": ["Partner memos"], "cap_sms": ["SMS log", "Rules", "Recipients and opt-outs"], "cap_sms_log": ["Delivered texts", "Sent, failed and skipped"], "cap_fin_ncn_trend": ["Turned red / green today", "Trend arrows", "Progress line (week / month)"],
     "cap_pillar_board": ["Pillar board", "Verification"],
     BANK: ["Bank accounts", "Citizens ...5039 (primary)", "TEA-First Reliance ...1403", "Petty Cash", "Deposits"],
     DEBT: ["Nov 1 cutover", "Exhibit A / B debt schedule", "Bills", "Monthly outflow calendar", "Operating reimbursements"],
@@ -137,6 +137,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/fin/bank-ledger(/|$)", ["cap_fin_17"]),
     _r(r"^/api/fin/(cutover|recurring)(/|$)|^/api/finance/bills(/|$)", [DEBT]),
     _r(r"^/api/fin/landlord-payables(/|$)", ["cap_fin_18"]),
+    _r(r"^/api/fin/c2c-trend(/|$)", ["cap_fin_ncn_trend"], ["cap_fin_04"]),
     _r(r"^/api/fin/org-ledger(/|$)", ["cap_fin_19"]),
     _r(r"^/api/fin/fin-admin(/|$)", ["cap_fin_20"], [*FIN_ALL], write=["cap_fin_20", "cap_fin_01", "cap_fin_res_actions"]),  # role gate (financial_admin / SA / PMC) lives in the route
     _r(r"^/api/finance/distributions(/|$)|^/api/fin/closeout(/|$)", ["cap_18"]),

@@ -1,6 +1,6 @@
 /** Resident Actions folder card: six resident-focused finance cards live inside it instead of loose on the grid. */
 export const RESIDENT_ACTIONS_ID = "cap_fin_res_actions";
-export const RESIDENT_ACTION_CAPS = ["cap_fin_11", "cap_fin_02", "cap_fin_review", "cap_fin_01", "cap_fin_03", "cap_fin_04"];
+export const RESIDENT_ACTION_CAPS = ["cap_fin_11", "cap_fin_02", "cap_fin_review", "cap_fin_01", "cap_fin_03", "cap_fin_04", "cap_fin_ncn_trend"];
 const CHILD = new Set(RESIDENT_ACTION_CAPS);
 const ANCHOR = "cap_fin_05";
 
