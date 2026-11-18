@@ -5,7 +5,10 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .common import C, CATEGORIES, EVENT_TYPES, VISIBILITY, actor, audit, is_admin, is_group, new_id, now, to_utc
+from zoneinfo import ZoneInfo
+
+from .common import C, CATEGORIES, EVENT_TYPES, TZ, VISIBILITY, actor, audit, is_admin, is_group, new_id, now, to_utc
+from .sms_notify import text_people
 from .availability import build as build_availability
 from .avail_grid import build as build_avail_grid
 from .tasks import build as build_tasks
@@ -222,6 +225,11 @@ def build(db, get_user) -> APIRouter:
             await audit(db, user, "create", after=d, note=f"group booking · {len(d['assigned_resident_ids'])} residents" if len(d["assigned_resident_ids"]) > 1 else "")
             await _log_exceptions(user, d, d["conflicts"])
             await sync_payouts(db, d, user)
+        when = datetime.fromisoformat(docs[0]["start_time"].replace("Z", "+00:00")).astimezone(ZoneInfo(TZ)).strftime("%b %-d at %-I:%M %p") if docs else ""
+        text_people(db, msg=f"TEA: You've been added to a new calendar event on {when}{' (repeats)' if series_id else ''}. Open the calendar in the portal for details.",
+                    category="calendar_event", trigger="calendar_assign", actor=user, related={"type": "sch_event", "id": docs[0]["id"] if docs else None},
+                    user_ids=base.get("assigned_staff_ids") or [], partner_ids=[base["partner_id"]] if base.get("partner_id") else [],
+                    resident_ids=base.get("assigned_resident_ids") or [], skip=[user.get("id")]) if docs else None
         return {"events": docs, "count": len(docs), "series_id": series_id}
 
     async def _targets(ev: dict, apply_to: str) -> list:

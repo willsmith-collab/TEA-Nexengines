@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .common import TZ, new_id, now, to_utc
+from .sms_notify import text_people
 
 CARDS, MSGS, ITEMS, READS = "sch_comm_cards", "sch_comm_messages", "sch_comm_items", "sch_comm_reads"
 _BG: set = set()  # keep fire-and-forget email tasks alive
@@ -217,6 +218,8 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         await db[CARDS].update_one({"id": cid}, {"$set": {"last_activity_at": m["at"]}})
         await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": m["at"]}}, upsert=True)
         await _notify(c, user, f"New message · {c['title']}", m["body"])
+        text_people(db, msg=f"TEA: {user.get('name') or 'Someone'} posted a new message on \"{c['title'][:60]}\". Open Communications in the portal to read it.",
+                    category="comm_message", trigger="comm_board", actor=user, related={"type": "comm_card", "id": cid}, user_ids=c["member_ids"], skip=[user.get("id")])
         return m
 
     @r.post("/cards/{cid}/items")
@@ -229,6 +232,8 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         await db[ITEMS].insert_one({**i})
         await db[CARDS].update_one({"id": cid}, {"$set": {"last_activity_at": i["created_at"]}})
         await _notify(c, user, f"New action item · {c['title']}", f"{i['title']} — due {i['due_date']}")
+        text_people(db, msg=f"TEA: New action item on \"{c['title'][:60]}\", due {i['due_date']}. Open Communications in the portal for details.",
+                    category="comm_item", trigger="comm_board", actor=user, related={"type": "comm_item", "id": i["id"]}, user_ids=c["member_ids"], skip=[user.get("id")])
         return i
 
     @r.patch("/items/{iid}")

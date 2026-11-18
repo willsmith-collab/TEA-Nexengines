@@ -8,7 +8,7 @@ import { SmsRules } from "@/components/nds/windows/sms/SmsRules";
 import { SmsPeople } from "@/components/nds/windows/sms/SmsPeople";
 
 const TONE = { Sent: "text-sky-300", Delivered: "text-emerald-300", Failed: "text-red-300" };
-const TRIG = { manual: "Manual message", dues_reminder: "Weekly dues reminder", checkin_due: "Check-in due", sitdown_session: "Sit-down session", ncn_notice: "NCN notice", other: "Other" };
+const TRIG = { manual: "Manual message", dues_reminder: "Weekly dues reminder", checkin_due: "Check-in due", sitdown_session: "Sit-down session", ncn_notice: "NCN notice", comm_board: "Communications board", calendar_assign: "Calendar event / task", other: "Other" };
 export const Card = ({ id, title, Icon, children }) => (
   <section data-testid={`sms-card-${id}`} className="p-4 rounded-md border border-white/10 bg-white/[0.02] space-y-3 h-full">
     <div className="flex items-center gap-2 text-nex-silver font-semibold"><Icon className="h-4 w-4 text-nex-gold" />{title}</div>{children}
@@ -51,8 +51,8 @@ function Delivery() {
   );
 }
 
-function SentLog() {
-  const [f, setF] = useState({ q: "", status: "", type: "", trigger: "", date_from: "", date_to: "" });
+export function SentLog({ status = "", title = "Sent log" }) {
+  const [f, setF] = useState({ q: "", status, type: "", trigger: "", date_from: "", date_to: "" });
   const [d, setD] = useState(null);
   const key = JSON.stringify(f);
   useEffect(() => {
@@ -64,17 +64,18 @@ function SentLog() {
   }).catch(() => toast.error("Couldn't export"));
   const sel = (k, opts) => <select value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-testid={`sms-log-filter-${k}`} className={`${field} py-1`}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
   return (
-    <Card id="log" title="Sent log" Icon={MessageSquare}>
+    <Card id="log" title={title} Icon={MessageSquare}>
       <Delivery />
       <div className="flex flex-wrap gap-2">
         <input value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder="Search name or phone" data-testid="sms-log-search" className={`${field} py-1 flex-1 min-w-[160px]`} />
-        {sel("status", [["", "Any status"], ["sent", "Sent"], ["delivered", "Delivered"], ["failed", "Failed"], ["skipped", "Skipped"]])}
+        {sel("status", [["", "Any status"], ["delivered", "Delivered"], ["sent", "Sent"], ["failed", "Failed"], ["skipped", "Skipped"]])}
         {sel("type", [["", "Anyone"], ["resident", "Residents"], ["staff", "Staff"], ["partner", "Partners"], ["contact", "Contacts"]])}
         {sel("trigger", [["", "Any trigger"], ...Object.entries(TRIG)])}
         <input type="date" value={f.date_from} onChange={(e) => setF({ ...f, date_from: e.target.value })} data-testid="sms-log-from" className={`${field} py-1`} />
         <input type="date" value={f.date_to} onChange={(e) => setF({ ...f, date_to: e.target.value })} data-testid="sms-log-to" className={`${field} py-1`} />
         <button type="button" onClick={exportCsv} data-testid="sms-log-export" className={`${btnGold} inline-flex items-center gap-1`}><Download className="h-3 w-3" /> CSV</button>
       </div>
+      {d?.rows && <p className="text-[11px] text-nex-muted" data-testid="sms-log-count">{d.rows.length}{d.rows.length === 500 ? "+" : ""} text{d.rows.length === 1 ? "" : "s"}</p>}
       {!d ? <Loading testid="sms-log-loading" /> : d.error ? <p className="text-sm text-red-300">{d.error}</p> : d.rows.length
         ? <div className="max-h-[420px] overflow-y-auto" data-testid="sms-log-list">{d.rows.map((x) => <Row key={x.id} x={x} />)}</div>
         : <Empty testid="sms-log-empty">No texts match.</Empty>}

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 LEVELS = ("view", "edit")
 WRITE = ("POST", "PUT", "PATCH", "DELETE")
-SA_ONLY = {"cap_re_sa", "cap_10", "cap_11", "cap_sms", "cap_fin_17", "cap_fin_18", "cap_fin_19",
+SA_ONLY = {"cap_re_sa", "cap_10", "cap_11", "cap_sms", "cap_sms_log", "cap_fin_17", "cap_fin_18", "cap_fin_19",
            "sys_admin_roi", "sys_admin_pillar_health", "sys_admin_lesson_voice", "sys_admin_archived_funds", "sys_admin_db"}  # never grantable to partners or vendors
 VENDOR_BLOCKED = ("/api/re/", "/api/re-")  # vendors on the desk see resident data only through a granted card
 PILLARS = ["cap_pillar_board", "cap_p1", "cap_p2", "cap_p3", "cap_p4"]
@@ -38,7 +38,7 @@ STAFF_PERM_CARDS = {
 }
 # Permissions that only need See on a card (never grant Edit). view_resident_pin stays a separate special permission.
 STAFF_PERM_VIEW = {"view_resident_phi": ["cap_00", "cap_re_intake", "cap_re_notes", "cap_re_docs", "cap_re_memos", "cap_re_checkin"],
-                   "sms_view_log": ["cap_sms"], "export_resident_contacts": ["cap_re_sa"]}
+                   "sms_view_log": ["cap_sms", "cap_sms_log"], "export_resident_contacts": ["cap_re_sa"]}
 PARTNER_PERM_CARDS = {
     "submit_referrals": ["cap_par_03", "cap_re_intake"],
     "book_resident_sessions": ["cap_sch_01"],
@@ -61,7 +61,7 @@ CARD_SECTIONS = {
     "cap_doc_center": ["Templates", "Assignments", "Signatures", "Vault"], "cap_sch_01": ["Calendar", "Events", "Tasks", "Resident grid"],
     "cap_sch_02": ["Conflicts", "Overrides"], "cap_sch_04": ["Availability", "Quick-Book"], "cap_sch_05": ["Project cards", "Thread", "Action items"], "cap_sch_03": ["Scheduler audit log"], "cap_par_01": ["Partner directory"],
     "cap_par_02": ["Assignments"], "cap_par_03": ["Referrals", "Questionnaires"], "cap_par_04": ["Sponsorships"],
-    "cap_par_05": ["Program stats"], "cap_par_06": ["Partner memos"], "cap_sms": ["SMS log", "Rules", "Recipients and opt-outs"],
+    "cap_par_05": ["Program stats"], "cap_par_06": ["Partner memos"], "cap_sms": ["SMS log", "Rules", "Recipients and opt-outs"], "cap_sms_log": ["Delivered texts", "Sent, failed and skipped"],
     "cap_pillar_board": ["Pillar board", "Verification"],
     BANK: ["Bank accounts", "Citizens ...5039 (primary)", "TEA-First Reliance ...1403", "Petty Cash", "Deposits"],
     DEBT: ["Nov 1 cutover", "Exhibit A / B debt schedule", "Bills", "Monthly outflow calendar", "Operating reimbursements"],
@@ -147,7 +147,8 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/sch/availability-grid(/|$)", ["cap_sch_01", "cap_sch_04"]),
     _r(r"^/api/sch/(?!portal|public|residents-picker|comm/)", ["cap_sch_01", "cap_sch_02", "cap_sch_04"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02", "cap_sch_04"]),
     _r(r"^/api/people(/|$)", ["cap_people"]),
-    _r(r"^/api/sms/(log|log\.csv|people|rules|webhooks|simulate-reply)(/|$)", ["cap_sms"]),
+    _r(r"^/api/sms/(log|log\.csv)(/|$)", ["cap_sms", "cap_sms_log"]),
+    _r(r"^/api/sms/(people|rules|webhooks|simulate-reply)(/|$)", ["cap_sms"]),
     _r(r"^/api/problems(/|$)", ["cap_ops_problems"]),
     _r(r"^/api/crm/", ["cap_15", "cap_03"], write=["cap_15", "cap_03"]),
 ]

@@ -77,6 +77,7 @@ const DEFAULT_SIZE = {
   re_room_assignments: { w: 920, h: 740 },
   re_incidents: { w: 960, h: 780 },
   sms_panel: { w: 980, h: 800 },
+  sms_log: { w: 900, h: 760 },
   par_assignments: { w: 900, h: 720 },
   par_referrals: { w: 940, h: 760 },
   par_sponsorships: { w: 900, h: 740 },

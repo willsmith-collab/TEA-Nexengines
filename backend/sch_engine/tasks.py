@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .common import TZ, actor, new_id, now
+from .sms_notify import text_people
 
 T = "sch_tasks"
 
@@ -91,6 +92,9 @@ def build(db, get_user) -> APIRouter:
                "moves": 0, "history": [{"action": "created", "at": now(), "by": actor(user)}], "created_by": actor(user),
                "created_at": now(), "updated_at": now()}
         await db[T].insert_one(dict(doc))
+        text_people(db, msg=f"TEA: You've been assigned a new task for {doc['date']}. Open the calendar in the portal for details.",
+                    category="calendar_task", trigger="calendar_assign", actor=user, related={"type": "sch_task", "id": doc["id"]},
+                    user_ids=doc["staff_ids"], partner_ids=doc["partner_ids"], skip=[user.get("id")])
         return shape(doc)
 
     @r.patch("/tasks/{tid}")
