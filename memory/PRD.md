@@ -1586,3 +1586,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - PaycheckForm: invoice paychecks already logged in the last 14 days show "already logged from invoice #…" instead of "create an invoice".
 - box_truth.paycheck_boxes savings = full savings ledger (owner choice) → header matches week card.
 - Owner rule: LOC charges every stay week since move-in (header). dues.since_move_in() adds the gap as loc_opening carry on GET /fin/flow/dues/{rid} so week-card Balance + LOC total = header. Locked old-portal savings_week shifts can still make card savings differ (e.g. Robert Jefferson Smith).
+
+## 2026-11-18 — Add partner + no cards for new people
+- System Console · Accounts · Partners: "+ Add partner" (POST /api/console/partners) creates an active partner, a partner desk login and a PIN setup link.
+- New staff (POST /api/console/users, non-SA) and new partners start with card_access {} + cards_pending (no cards, no Program Stats) until a SA saves cards in SA Controls · Access or assigns a role (both clear cards_pending).

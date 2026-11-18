@@ -189,7 +189,7 @@ def build(db, get_user) -> APIRouter:
                                                                   "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "status": p.get("status") or "pending"},
                                                          "$setOnInsert": {"created_at": ca.now(), "password_hash": None, "staff_permissions": []}}, upsert=True)
         stamp = {"by": _who(user), "at": ca.now()}
-        await db.users.update_one({"id": u["id"]}, {"$set": {"card_access": new, "visible_cards": sorted(new), "card_access_updated": stamp}})
+        await db.users.update_one({"id": u["id"]}, {"$set": {"card_access": new, "visible_cards": sorted(new), "card_access_updated": stamp}, "$unset": {"cards_pending": ""}})
         changes = [(c, old.get(c), new.get(c)) for c in sorted(set(old) | set(new)) if old.get(c) != new.get(c)]
         label = eff.get("partner_name") or u.get("name") or pid
         for c, a, b in changes:

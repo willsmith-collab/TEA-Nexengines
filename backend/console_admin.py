@@ -180,6 +180,8 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
                "mobile_phone_number": clean_phone(body.mobile_phone_number or ""), "sms_alerts_enabled": False,
                "staff_permissions": clean_perms(body.staff_permissions), "password_hash": None,
                "must_change_password": False, "created_at": now(), "created_by": who(user)}
+        if body.role != "super_admin":  # new people start with no cards until a Super Admin assigns them in SA Controls
+            doc.update(card_access={}, visible_cards=[], cards_pending=True)
         await db.users.insert_one(dict(doc))
         await audit(user, "staff", doc["id"], email, "created",
                     {k: {"from": None, "to": doc[k]} for k in ("name", "email", "role", "title", "staff_permissions")})
@@ -344,6 +346,41 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         await db[PC["partners"]].update_one({"id": pid}, {"$set": {**upd, "updated_at": now()}, "$push": {"history": entry}})
         await audit(user, "partner", pid, upd.get("email", cur["email"]), "updated", changes)
         return await get_partner(pid)
+
+    class PartnerNew(BaseModel):
+        first_name: str
+        last_name: str
+        email: str
+        phone: str = ""
+        organization: str = ""
+        type: str
+        notes: str = ""
+
+    @r.post("/partners", status_code=201)
+    async def create_partner(body: PartnerNew, request: Request, user=Depends(require_sa)):
+        """Add a partner from System Console · Accounts: active, PIN setup link issued, and no cards until assigned in SA Controls."""
+        email = body.email.strip().lower()
+        if not body.first_name.strip() or not body.last_name.strip() or "@" not in email:
+            raise HTTPException(status_code=422, detail="First name, last name and a valid email are required")
+        if body.type not in PARTNER_TYPES:
+            raise HTTPException(status_code=422, detail=f"Type must be one of {list(PARTNER_TYPES)}")
+        if await db[PC["partners"]].find_one({"email": email}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="A partner with that email already exists")
+        if await db.users.find_one({"email": email, "status": {"$ne": "disabled"}}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="That email belongs to an active staff account · a person can only be in one place (use Move instead)")
+        pid, ts = str(uuid.uuid4()), now()
+        doc = {"id": pid, "first_name": body.first_name.strip(), "last_name": body.last_name.strip(), "email": email, "phone": body.phone.strip(),
+               "type": body.type, "organization": body.organization.strip(), "notes": body.notes.strip(), "status": "active", "invite_sent_at": None,
+               "last_login_at": None, "password_hash": None, "created_at": ts, "updated_at": ts, "created_by": who(user),
+               "history": [{"at": ts, "actor": who(user), "from_status": None, "to_status": "active", "note": "Added in System Console · no cards until assigned"}]}
+        await db[PC["partners"]].insert_one(dict(doc))
+        await db.users.update_one({"id": f"par-{pid}"}, {"$set": {"email": f"{pid}@partner.desk", "name": f"{doc['first_name']} {doc['last_name']}", "role": "partner_user",
+                                                                 "partner_id": pid, "status": "active", "card_access": {}, "visible_cards": [], "cards_pending": True},
+                                                        "$setOnInsert": {"created_at": ts, "password_hash": None, "staff_permissions": []}}, upsert=True)
+        await audit(user, "partner", pid, email, "created", {k: {"from": None, "to": doc[k]} for k in ("first_name", "last_name", "email", "type")})
+        origin = request.headers.get("Origin") or request.headers.get("Referer") or str(request.base_url)
+        inv = await make_invite(db, doc, origin.split("/admin")[0])
+        return {"partner": {k: v for k, v in doc.items() if k not in ("password_hash", "history")}, "invite_url": inv.get("invite_url")}
 
     @r.post("/partners/{pid}/reset-access")
     async def partner_reset(pid: str, request: Request, user=Depends(require_sa)):

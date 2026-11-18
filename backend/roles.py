@@ -168,6 +168,8 @@ def build(db, require_sa) -> APIRouter:
     async def assign(rid: str, body: AssignIn):
         role = await _get(rid)
         res = await db[members_coll[role["audience"]]].update_many({"id": {"$in": body.member_ids}}, {"$set": {"role_id": rid}})
+        desk = body.member_ids if role["audience"] == "staff" else [f"par-{m}" for m in body.member_ids]  # a role is a card assignment: lift the "no cards yet" hold
+        await db.users.update_many({"id": {"$in": desk}, "cards_pending": True}, {"$unset": {"card_access": "", "visible_cards": "", "cards_pending": ""}})
         return {"assigned": res.modified_count}
 
     @r.post("/{rid}/unassign")
@@ -339,7 +341,7 @@ async def apply_partner_desk(db, user: dict) -> dict:
            "allowed_resident_ids": allowed, "role_title": role["title"] if role else "Partner", "role_id": p.get("role_id"),
            "partner_name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "partner_type": p.get("type")}
     res = {**out, **(await resolve_access(db, user, role, cards, granted, partner=True))}
-    if isinstance(res.get("visible_cards"), list) and "cap_par_05" not in res["visible_cards"]:  # every partner can open Program Stats (Forecast Report)
+    if isinstance(res.get("visible_cards"), list) and "cap_par_05" not in res["visible_cards"] and not user.get("cards_pending"):  # every partner can open Program Stats (Forecast Report)
         res["visible_cards"] = sorted([*res["visible_cards"], "cap_par_05"])
         res["card_access"] = {**(res.get("card_access") or {}), "cap_par_05": "view"}
     return res

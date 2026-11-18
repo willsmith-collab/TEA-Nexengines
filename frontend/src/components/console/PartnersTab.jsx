@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { apiClient, formatApiError } from "@/lib/auth";
 import { Btn, Pill, when } from "./kit";
 import { PartnerEditDialog } from "./PartnerEditDialog";
+import { PartnerAddDialog } from "./PartnerAddDialog";
 import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
 import { PreviewAsButton, LoginAsButton } from "./PreviewAs";
 import { ArchiveButton, ArchivedToggle, DocsButton } from "./AccountActions";
@@ -13,6 +14,7 @@ export const PartnersTab = ({ meta }) => {
   const [rows, setRows] = useState([]);
   const [edit, setEdit] = useState(null);
   const [arch, setArch] = useState(false);
+  const [adding, setAdding] = useState(false);
   const gone = (p) => p.status === "inactive";
   const shown = rows.filter((p) => gone(p) === arch);
   const load = () => apiClient.get("/console/partners").then(({ data }) => setRows(data.partners)).catch((e) => toast.error(formatApiError(e)));
@@ -20,7 +22,8 @@ export const PartnersTab = ({ meta }) => {
   useLoginPinRefresh(load);
   return (
     <div className="space-y-4" data-testid="console-partners-tab">
-      <div className="flex flex-wrap items-center gap-4"><p className="text-sm text-white/60">{shown.length} partner portal accounts{arch ? " · archived" : ""} · new partners are added from the Partner Engine</p>
+      <div className="flex flex-wrap items-center gap-4"><p className="text-sm text-white/60">{shown.length} partner portal accounts{arch ? " · archived" : ""}</p>
+        <Btn data-testid="partner-add" onClick={() => setAdding(true)}>+ Add partner</Btn>
         <ArchivedToggle on={arch} set={setArch} count={rows.filter(gone).length} testId="partners-show-archived" /></div>
       <div className="overflow-x-auto border border-white/10 rounded-sm">
         <table className="w-full text-sm">
@@ -43,6 +46,7 @@ export const PartnersTab = ({ meta }) => {
           </tbody>
         </table>
       </div>
+      {adding && <PartnerAddDialog meta={meta} onClose={() => setAdding(false)} onSaved={load} />}
       {edit && <PartnerEditDialog partnerId={edit} meta={meta} onClose={() => setEdit(null)} onSaved={load} />}
     </div>
   );
