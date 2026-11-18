@@ -1596,3 +1596,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Removed other editors: Console staff/partner/vendor dialogs, Partner Directory Permissions tab. Old write endpoints return 410.
 - Roles = quick-fill: staff role assign copies cards + switches; staff role perms no longer merge live. Migration access_one_source_v1 copied role perms onto staff.
 - Tested iteration_357 (backend 12/12, frontend all flows). Open: partner role defaults still live; actions tickable on No-access cards; switching person drops unsaved changes; "staff access" wording in cap_re_sa subtitle.
+
+## 2026-11-18 — Resident ID upload
+- Portal More → Your documents: State ID / driver licence card (camera or file, image/PDF ≤10MB). /api/lp/portal/resident/id-document (GET/POST, /file). New upload replaces: old row deleted, old file emptied.
+- Staff: shows in resident Documents only with view_resident_phi (list filtered, file 403 otherwise). Tested iteration_358 (100%).

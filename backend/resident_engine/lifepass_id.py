@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
-from documents import get_object
+from documents import get_object, put_object
 
 from .common import C, new_id, now
 from .documents import store_file
@@ -43,7 +43,10 @@ def build(db, get_user) -> APIRouter:
         if ctype not in OK_TYPES:
             raise HTTPException(status_code=422, detail="Please upload a photo (JPG, PNG or HEIC) or a PDF")
         path = await store_file(res["id"], file.filename or "state-id.jpg", data, ctype)
-        await col.delete_many(mine(res["id"]))  # owner rule: a new copy replaces and deletes the old one
+        async for old in col.find(mine(res["id"]), {"_id": 0, "storage_path": 1}):  # owner rule: a new copy replaces and deletes the old one (file emptied too)
+            if old.get("storage_path"):
+                await asyncio.to_thread(put_object, old["storage_path"], b"", "application/octet-stream")
+        await col.delete_many(mine(res["id"]))
         who, doc_id = resident_actor(res), new_id()
         doc = {"id": doc_id, "resident_id": res["id"], "document_type": "id_government", "label": "State ID / driver's licence",
                "file_url": f"/api/re/documents/{doc_id}/file", "file_name": file.filename or "state-id", "content_type": ctype, "size_bytes": len(data),

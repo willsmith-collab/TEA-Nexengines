@@ -1,0 +1,35 @@
+{
+  "summary": "Tested resident State ID / driver's licence upload (Life Pass portal) end to end. Backend: 8/8 pytest pass (tests/test_lp_id_upload.py). Covered: GET returns {document:null} at first; bad token gives 401 on GET, POST and file; file gives 404 when nothing is uploaded; a .txt file gives 422, a file over 10 MB gives 413, an empty file gives 422, and none of these create a row; upload gives 201 with document_type id_government, is_phi true, source resident_portal_id, the right label, and no storage_path or _id; the file stream returns the exact bytes; a second (PDF) upload leaves exactly 1 active resident_portal_id row (the new one). Staff side: the SA list includes the ID (can_view_phi true) and the download returns the bytes; a TEST_ staff with only cap_re_docs/cap_00 and no actions does not see the ID in the list and gets 403 on the file; after view_resident_phi is switched on, the same staff sees it and gets 200. Frontend at mobile 390x844: More tab shows portal-id-card with the empty text, 'Take photo' (capture=environment, accept image/*) and 'Choose a file' (accept image/*,application/pdf). Picking a .txt shows portal-id-error. A camera upload shows portal-id-preview and 'Uploaded <date>', the button changes to 'Retake photo', the error clears, and the photo is still there after a reload. Desktop staff: in the SA Resident Files window the row shows 'State ID / driver's licence' with a PHI pill; DocPreview shows the image; both the row download (document-download-{id}) and the preview download save id_test.jpg. For the TEST_ staff without PHI the same window shows 'No documents yet.'",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/lp/portal/resident/id-document", "issue": "Replace deletes the old DB row (delete_many), but the old file stays in object storage. It is never overwritten with empty bytes, unlike signed-copy replace in documents.py (put_object(path, b'')). The owner rule was 'a new upload replaces and deletes the old one', and the old ID image is still stored."},
+      {"endpoint": "POST /api/lp/portal/resident/id-document", "issue": "The steps are store, then delete_many, then insert, and they are not atomic. Two uploads at the same moment (double tap or a retry) can leave 2 active ID rows. Consider a unique partial index, or a find_one_and_replace/upsert keyed on resident_id+source."},
+      {"endpoint": "resident-detail-doc-count / card_summary.py:62", "issue": "The doc count badge counts all active re_documents, including the resident's ID. Staff without PHI can see '1 active doc' while their list says 'No documents yet'. The /re/documents active_count itself is filtered correctly."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Portal More > State ID card", "issues": ["The text is inconsistent. Empty state: 'Only staff who handle private records can see it'. After upload: 'staff can see it in your file', which suggests all staff can see it."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lp_id_upload.py", "/app/backend/tests/lp_id_fixture.py", "/app/test_reports/pytest/lp_id_upload.xml"],
+  "action_items": [
+    "On replace, overwrite the old storage_path with empty bytes (or delete it) so the old ID image is really gone",
+    "Make the replace atomic so double uploads cannot leave 2 active IDs",
+    "Optional: leave resident_portal_id rows out of resident-detail doc count for staff without PHI; align the wording on the portal card"
+  ],
+  "critical_code_review_comments": [
+    "lifepass_id.py: the old file blob is not removed on replace (privacy: an old government ID stays in storage)",
+    "lifepass_id.py: the delete_many + insert_one pair is not atomic",
+    "lifepass_id.py: the 10 MB check runs after await file.read(), so the whole body is read into memory first (fine for now)"
+  ],
+  "updated_files": ["/app/backend/tests/test_lp_id_upload.py", "/app/backend/tests/lp_id_fixture.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary data, all removed with `python3 tests/lp_id_fixture.py rm`: TEST_LpId Resident (re_residents test-lpid-res-0001), a c2c_baseline_records row so the baseline gate is skipped, its doc_requests set to excused so the sign wall is skipped, and TEST_LpId Staff (users test-lpid-staff-0001, test.lpidstaff@theexchangealliance.org PIN 975310). Afterwards 0 resident_portal_id docs remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Setup: cd /app/backend && python3 tests/lp_id_fixture.py make. Run: python -m pytest tests/test_lp_id_upload.py -v -n 0. Cleanup: python3 tests/lp_id_fixture.py rm. For the UI, a new resident hits the WelcomeTour, the BaselineGate and the SignWall. Mark welcome seen (POST /api/re/portal/resident/welcome/seen?token=), insert a c2c_baseline_records row {resident_id, superseded_at:null, completed_at}, and set doc_requests for that person_id to status excused. New staff also hit the SignWall: excuse their doc_requests as well. Staff UI path: /admin, then nds-cap-pop-cap_re_docs, then re-docs-picker-search, then re-docs-picker-row-{rid}. Do not press Escape while in DocPreview: it also closes the window."
+}

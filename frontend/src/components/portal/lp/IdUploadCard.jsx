@@ -38,7 +38,7 @@ export function IdUploadCard({ token }) {
         <div className="space-y-2" data-testid="portal-id-current">
           {img ? <img src={img} alt="Your ID" className="w-full max-h-56 object-contain rounded-md border border-white/10 bg-black/40" data-testid="portal-id-preview" />
             : <div className="text-sm text-white/70">{doc.file_name}</div>}
-          <p className="text-xs text-white/50 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Uploaded {when(doc.uploaded_at)} · staff can see it in your file</p>
+          <p className="text-xs text-white/50 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Uploaded {when(doc.uploaded_at)} · only staff who handle private records can see it</p>
         </div>
       ) : <p className="text-sm text-white/60" data-testid="portal-id-empty">Take a clear photo of the front of your State ID or driver's licence. Only staff who handle private records can see it.</p>}
       <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={send} data-testid="portal-id-camera-input" />
