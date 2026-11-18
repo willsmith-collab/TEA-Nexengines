@@ -1590,3 +1590,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-11-18 — Add partner + no cards for new people
 - System Console · Accounts · Partners: "+ Add partner" (POST /api/console/partners) creates an active partner, a partner desk login and a PIN setup link.
 - New staff (POST /api/console/users, non-SA) and new partners start with card_access {} + cards_pending (no cards, no Program Stats) until a SA saves cards in SA Controls · Access or assigns a role (both clear cards_pending).
+
+## 2026-11-18 — Access Matrix = one source of truth
+- Staff Access tab removed from SA Controls. Access Matrix shows every card (See/Edit) + "Actions on this card" switches (staff_permissions / partner portal permissions; homes in card_access.STAFF_ACTION_HOME / PARTNER_ACTION_HOME). PUT /api/access/person/{kind}/{id} saves card_access + actions.
+- Removed other editors: Console staff/partner/vendor dialogs, Partner Directory Permissions tab. Old write endpoints return 410.
+- Roles = quick-fill: staff role assign copies cards + switches; staff role perms no longer merge live. Migration access_one_source_v1 copied role perms onto staff.
+- Tested iteration_357 (backend 12/12, frontend all flows). Open: partner role defaults still live; actions tickable on No-access cards; switching person drops unsaved changes; "staff access" wording in cap_re_sa subtitle.

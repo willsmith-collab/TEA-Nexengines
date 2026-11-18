@@ -143,6 +143,7 @@ def build(db, get_user) -> APIRouter:
     @r.put("/staff/{uid}/permissions")
     async def set_staff_perm(uid: str, body: PermIn, user=Depends(get_user)):
         require_sa(user, "manage staff access")
+        raise HTTPException(status_code=410, detail="Access is set in one place only: SA Controls · Access Matrix")
         if body.key not in STAFF_PERMS:
             raise HTTPException(status_code=422, detail="Unknown permission key")
         u = await db.users.find_one({"id": uid}, {"_id": 0, "role": 1})

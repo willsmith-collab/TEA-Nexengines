@@ -2,12 +2,12 @@ import React from "react";
 import { parApi, parPref, PARTNER_TYPES, typeLabel } from "@/lib/partnerApi";
 import WorkflowContent from "@/components/nds/windows/finance/WorkflowContent";
 import { when } from "@/components/nds/windows/finance/parts";
-import { InviteBox, PartnerAssignmentsTab, PartnerPermissionsTab } from "@/components/nds/windows/partner/PartnerTabs";
+import { InviteBox, PartnerAssignmentsTab } from "@/components/nds/windows/partner/PartnerTabs";
 
 const CFG = {
   key: "directory", api: "/partners", client: parApi, pref: parPref, testid: "par-dir", label: "Partner", plural: "partners",
   saOnly: true, noLedger: true, noDocs: true, tabLabels: { details: "Profile", history: "Activity Log" },
-  extraTabs: [["assignments", "Assignments", PartnerAssignmentsTab], ["permissions", "Permissions", PartnerPermissionsTab]],
+  extraTabs: [["assignments", "Assignments", PartnerAssignmentsTab]],  // permissions live only in SA Controls · Access Matrix
   summaryTone: "yellow", summaryText: (s) => `${s.count} pending invite${s.count === 1 ? "" : "s"}`,
   chips: { pending: ["yellow", "Pending"], active: ["green", "Active"], inactive: ["grey", "Inactive"] },
   form: [{ k: "first_name", label: "First name", type: "text" }, { k: "last_name", label: "Last name", type: "text" }, { k: "email", label: "Email", type: "email" },

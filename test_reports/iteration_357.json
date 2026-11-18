@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the change that makes the Access Matrix the one place access is set, on both backend and frontend. Backend: 12 of 12 pytest checks pass (tests/test_access_one_source.py). Covered: catalog actions (25 staff and 13 partner, every home card is in the catalog); GET person actions for staff, partner, vendor (null) and super admin (null, and PUT gives 422); PUT saving cards and actions together; leaving out actions keeps them; an empty list clears them; unknown keys are dropped; audit rows action:<key> on/off; partner overrides make the effective list match the chosen list; role assign copies the role's cards and permissions once, and later role edits don't reach members; the access_one_source_v1 migration row exists. Frontend: the SA Controls tabs match the spec exactly and there is no Staff access tab. The Access matrix flow works end to end: per-card 'x/y actions' counts add up to 25 for staff and 13 for partners; am-action checkboxes mark the matrix dirty; Undo reverts; Save persists to the DB; Copy from the Leadership role fills its 12 actions; Save as role stores the permissions; super admin shows the banner with no Save and no action counts. The am-loose-actions box doesn't appear, because every action's home card is in the catalog. The Console Staff edit and add dialogs, the Partner edit dialog and the Vendor dialog show the moved notes and have no permission or card pickers. One HIGH gap: the Partner Directory window still has a working Permissions tab, so partner access can still be changed outside the matrix.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/par/partners/{id}/permissions/{key}, PATCH /api/console/partners/{pid} {permissions}, PATCH /api/console/users/{uid} {staff_permissions}, PUT /api/re/sa/staff/{uid}/permissions", "issue": "Old write paths for action switches still work. They skip the Access Matrix audit (card_access_changed / action:<key>) and work against the one-source goal. The UI for all but the partner one has been removed."},
+      {"endpoint": "card_access.py CARD_SECTIONS['cap_re_sa'] and nex_os.py cap_re_sa description", "issue": "Still say 'Staff access' ('...agreement + intake audits, staff access'). The SA Controls card and window subtitle show this old wording."},
+      {"endpoint": "roles: partner audience", "issue": "Partner role permissions still apply live through partner_role_defaults/effective_permissions. Keys without an override follow later role edits, so partner roles are not pure quick-fill templates the way staff roles now are."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ParDirectoryContent -> PartnerPermissionsTab (Partner Directory window, Permissions tab)", "issue": "Still lets you grant, deny or reset all 13 partner portal permissions (Switches par-perm-{key}-toggle). This is a second place to change access, against the 'ONE source of truth' requirement. Confirmed live on a TEST_ partner.", "selector": "[data-testid=par-perm-tab]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Access matrix", "issues": ["Actions can be ticked on a card set to 'No access' (See unchecked), so a person can hold a switch for a card they can't open. Consider disabling the action checkboxes, or warning, when See is off.", "Picking another person while there are unsaved changes throws them away without asking."]},
+      {"screen": "SA Controls window header", "issues": ["The subtitle still says 'staff access'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_access_one_source.py", "/app/backend/tests/ui_one_source_fixture.py", "/app/test_reports/pytest/pytest_one_source.xml"],
+  "action_items": [
+    "Remove (or make read-only with a pointer to SA Controls · Access Matrix) the 'Permissions' extra tab in ParDirectoryContent.jsx (PartnerPermissionsTab).",
+    "Retire or lock down the old write endpoints: PUT /api/par/partners/{id}/permissions/{key}, PUT /api/re/sa/staff/{uid}/permissions, and the permissions/staff_permissions fields on the console PATCH endpoints. Or route them through the matrix audit.",
+    "Update the cap_re_sa description (nex_os.py) and CARD_SECTIONS so they no longer list 'Staff access'.",
+    "Delete the dead StaffAccess component in SaParts.jsx, the unused perms state in StaffEditDialog, and the reset-permission helper in PartnerEditDialog (line 30)."
+  ],
+  "critical_code_review_comments": [
+    "access_matrix.save writes card_access before validating/saving actions, with no transaction. If _save_actions fails partway, cards are saved and actions are only partly saved.",
+    "roles.assign (staff) replaces staff_permissions wholesale and writes no sys_console_audit row. This quick-fill can silently remove switches.",
+    "doCopy only copies actions when the source person is the same kind; copying from another kind silently keeps the current actions. A toast hint would help.",
+    "Old tests are stale: tests/test_access_matrix.py and test_roles_permissions.py use the removed QA partner and /auth/login (410). 4 failures and 3 errors, not caused by this change."
+  ],
+  "updated_files": ["/app/backend/tests/test_access_one_source.py", "/app/backend/tests/ui_one_source_fixture.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "~90% (all requested flows pass; a second partner-permission editor remains)"},
+  "seed_data_creation": "Temporary TEST_ staff, TEST_ partner and TEST_ roles were created and then deleted by id: users, par-{pid}, par_partners, par_permissions, par_invite_tokens, sys_roles and their audit rows. No real person's access was changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_access_one_source.py -v -n 0. UI fixture: python3 tests/ui_one_source_fixture.py make|rm (roles collection is sys_roles). UI path: set localStorage nex_token to the QA SA token, open /admin, click nds-cap-pop-cap_re_sa, then sa-tab-access, then am-person-staff-{id}. Open the engines with am-engine-toggle-*, then the cards with am-card-toggle-*, then am-action-{key} (Radix checkbox, data-state=checked). Console dialogs are at /admin/users with tabs console-tab-staff/partners/vendors. Partner Directory: nds-cap-pop-cap_par_01, then the partner row, then the Permissions tab (par-perm-tab)."
+}

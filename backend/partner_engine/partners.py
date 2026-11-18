@@ -104,6 +104,7 @@ def build(db, get_user, send_email) -> APIRouter:
     @r.put("/{rid}/permissions/{key}")
     async def set_permission(rid: str, key: str, body: OverrideIn, user=Depends(get_user)):
         require_super(user, "change partner permissions")
+        raise HTTPException(status_code=410, detail="Access is set in one place only: SA Controls · Access Matrix")
         if key not in PERMISSIONS:
             raise HTTPException(status_code=422, detail="Unknown permission key")
         rec = await r.load(rid, user)

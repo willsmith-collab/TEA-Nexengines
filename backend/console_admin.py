@@ -178,7 +178,7 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": body.role,
                "title": (body.title or "").strip() or None, "status": "active",
                "mobile_phone_number": clean_phone(body.mobile_phone_number or ""), "sms_alerts_enabled": False,
-               "staff_permissions": clean_perms(body.staff_permissions), "password_hash": None,
+               "staff_permissions": [], "password_hash": None,  # switches are set only in the Access Matrix
                "must_change_password": False, "created_at": now(), "created_by": who(user)}
         if body.role != "super_admin":  # new people start with no cards until a Super Admin assigns them in SA Controls
             doc.update(card_access={}, visible_cards=[], cards_pending=True)
@@ -236,8 +236,8 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
             if raw["sms_alerts_enabled"] and not phone:
                 raise HTTPException(status_code=422, detail="Add a mobile number before enabling SMS alerts")
             upd["sms_alerts_enabled"] = bool(raw["sms_alerts_enabled"])
-        if raw.get("staff_permissions") is not None:
-            upd["staff_permissions"] = clean_perms(raw["staff_permissions"])
+        if raw.get("staff_permissions") is not None and sorted(clean_perms(raw["staff_permissions"])) != sorted(cur.get("staff_permissions") or []):
+            raise HTTPException(status_code=410, detail="Access is set in one place only: SA Controls · Access Matrix")
         changes = diff(cur, upd)
         if not changes:
             raise HTTPException(status_code=400, detail="Nothing changed")
@@ -305,6 +305,8 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         cur = await load_partner(pid)
         raw = body.model_dump(exclude_unset=True)
         perms = raw.pop("permissions", None)
+        if perms:
+            raise HTTPException(status_code=410, detail="Access is set in one place only: SA Controls · Access Matrix")
         upd = {}
         for k in ("first_name", "last_name", "phone", "organization", "notes"):
             if k in raw:
