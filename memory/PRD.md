@@ -1562,3 +1562,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Startup catch-up retire_past_moves retires sources of earlier moves (fixes Carrie Bolden on prod after deploy).
 - People directory: PMC partner rows fold into the staff card ("PMC partner record" pill); other clashes flagged "Also X · pick one" → POST /api/people/keep-one archives the others.
 - Tested iteration_354 (backend 14/15, frontend 100%). Open minor: move back to a retired kind blocked by email check; email-only keep-one doesn't write linked_accounts; dialog offers keeping a non-SA record vs a Super Admin (403 after save); pmc_lead keep-one via API.
+
+## 2026-11-18 — SMS Log card + Scheduler heads-up texts
+- New board card "SMS Log" (cap_sms_log → window sms_log): SentLog defaulting to Delivered, filters for sent/failed/skipped; SA-only (sms_view_log).
+- backend/sch_engine/sms_notify.py: fire-and-forget heads-up texts (no message body). Comm board new message / action item → all card members except writer. Calendar tasks → staff/partner assignees; events → assigned staff, residents, partner (one text per series).
+- Prod: SMSGate delivery webhook never registered → 0 delivered rows. SA must click "Connect delivery reports" in SMS Log/SMS window on the live site.
+- Tested iteration_355 (13/14). Open minor: "Other" trigger filter also includes comm/calendar texts (TRIGGER_OF in sms_panel.py).

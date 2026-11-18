@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the SMS Log card and the new heads-up texts (Communications board + Calendar tasks/events) on backend and frontend. Backend: 13 of 14 pytest checks pass. The real gateway was used, but only with TEST_ staff, partner and resident records on fake 555 numbers. Every text came back with status 'sent'. Working: (1) cap_sms_log is in the SA schema, and /api/sms/log works for status delivered, any, sent, failed and skipped (401/403 without a token). (2) Posting a message on a card texts every member except the writer: category comm_message, trigger comm_board, the 'TEA: <name> posted a new message on \"<title>\"...' text, the message body is never included, and there is no doubled 'TEA:' prefix. (3) Adding an action item texts the members, comm_item, 'New action item on \"<title>\", due 2026-12-01'. (4) Creating a task with staff_ids [TEST staff, creator] and partner_ids texts the TEST staff and the partner (from the par_partners phone) but not the creator, calendar_task / calendar_assign. (5) Creating an event with a staff member, a resident (phone decrypted) and a partner sends 3 texts, calendar_event. A weekly recurring series sends exactly 1 text containing '(repeats)'. (6) Requests return right away (<5s). The trigger filters comm_board and calendar_assign return the right rows. Frontend: the SMS Log card shows on the board right after SMS. Its POP button (nds-cap-pop-cap_sms_log) opens sms-log-window titled 'SMS log · delivered texts' with the status filter preset to 'delivered' (0 texts). Switching to Any/Sent/Failed/Skipped gives 134/22/110/2. The trigger filter lists 'Communications board' and 'Calendar event / task'. The SMS window's Sent log still works. FAILED: the 'Other' trigger filter also shows every comm/calendar text, both in the API and in the UI (18 TEST rows showed under Other).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/sms/log?trigger=other (and /api/sms/log.csv)", "issue": "log_q builds the 'other' filter as category $nin TRIGGER_OF. The new categories comm_message, comm_item, calendar_task and calendar_event are not in TRIGGER_OF (sms_panel.py line 43), so these texts show under 'Other' as well as under their own trigger. The 'Other' filter should also exclude rows whose trigger is comm_board or calendar_assign. Another option is to add the 4 categories to TRIGGER_OF, mapping them to comm_board and calendar_assign."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SentLog trigger filter", "issue": "Choosing 'Other' shows Communications board and Calendar texts (this comes from the backend bug above).", "selector": "[data-testid='sms-log-filter-trigger']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SMS Log window", "issues": ["The banner says 'Delivery reports are not connected yet, so texts show Sent only'. Because of this, the SMS Log card's default 'Delivered' view is always empty (0 texts) until the SMSGate delivery webhooks are connected. The user asked to see delivered texts, so E1 should connect the webhooks (Connect delivery reports) or tell the user.", "The date filters use the browser's built-in date picker (mm/dd/yyyy) instead of the shadcn calendar. This was already the case before; minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_sms_notify_iter355.py", "/app/test_reports/pytest/iter355.xml"],
+  "action_items": [
+    "Fix the 'Other' trigger filter in sms_panel.log_q (or TRIGGER_OF) so comm_message, comm_item, calendar_task and calendar_event rows are left out.",
+    "Delivered texts only show up once SMSGate delivery webhooks are registered. Connect them, otherwise the SMS Log card's default view stays empty."
+  ],
+  "critical_code_review_comments": [
+    "sms_engine waits about 10s between sends, one at a time across the whole app (_acquire_send_slot, LOCAL_SMS_GATEWAY_QUEUE_DELAY_S=10). A card with N members takes about 10*N seconds to send. During the test, texts from different requests queued behind each other: the last one of 10 took about 60s.",
+    "text_people runs as an in-process asyncio task with no lasting queue. A backend restart or hot reload while texts are waiting their turn (easy with the 10s gap) drops them silently, with no audit row.",
+    "Events: skip=[user.id] doesn't cover partner_id or resident ids. If the creator is a partner_user creating an event for their own partner record, they get texted. Minor.",
+    "The task and event texts don't name the task or event (by design, heads-up only). People with several assignments that day can't tell which one it is. A short title may help; product decision."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_sms_notify_iter355.py"],
+  "success_rate": {"backend": "93% (13/14)", "frontend": "95% (all flows work; the 'Other' filter is wrong)"},
+  "seed_data_creation": "The pytest module adds TEST_smsA/TEST_smsB staff (+18435550191/2), a TEST_smsP partner (+18435550193) and a TEST_smsR resident (+18435550194) through pymongo, then deletes them along with its cards, messages, items, tasks and events. I also deleted the 18 sms_dispatch_audit/sms_message_logs rows and the 8 sch_audit_log rows for these TEST records by id/title. Nothing is left behind.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_sch_sms_notify_iter355.py -p no:xdist -o addopts='' -s (takes about 2 min because of the 10s send spacing). After that, delete the sms_dispatch_audit/sms_message_logs rows whose recipient_user_id starts with TEST_sms*_<tag>, and the sch_audit_log rows for TEST_SmsEvent/Series. UI: sign in via page.request POST /api/auth/sign-in, set localStorage nex_token, go to /admin, click [data-testid=nds-cap-pop-cap_sms_log] (or nds-cap-pop-cap_sms for the SMS panel)."
+}
