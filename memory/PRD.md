@@ -1608,3 +1608,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-18 — People board actions
 - People board: "+ Add" (tab-aware: staff/partner/vendor dialogs; Everyone → menu), row actions Access (embedded Access Matrix via fixed prop — same single source), Move (staff/partner → any group), Archive/Restore. SA only; SA/owner/self rows protected. Tested iteration_360 (100% after NEW_USER fix).
+
+## 2026-11-18 · People board polish + PMC full access
+- Ledger / Landlord Payables PDFs confirmed working (they use reportlab; the "fitz" error came from an old preview script only)
+- Esc closes only the open dialog/menu; the floating window closes on the next Esc (window-capture listener, top window only)
+- Welcome SMS on add (staff → /login link, partner → PIN setup link), logged in SMS Log (category "welcome"); mobile number now REQUIRED to add staff/partner (vendors already required)
+- Vendors can be moved to Staff/Partner/Resident (people_moves contract_vendor)
+- People rows: Access / Move / Delete in a "⋯" menu; mobile hides pills so names show
+- PMC (staff with "pmc" permission, partners type pmc_lead) are never read-only: roles.resolve_access upgrades every card they hold to Edit; pmc_lead partner desk gets "pmc" permission and skips partner path blocks except console/roles/cv admin/re sa
+- Backlog: partner type labels in Move dialog are raw keys (e.g. "pmc lead"); Partner Tile suggestions; Sheets sync for case_notes; Custom Picks to backend; ACH payments

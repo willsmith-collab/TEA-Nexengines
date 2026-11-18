@@ -1,0 +1,28 @@
+{
+  "summary": "Tested backend and frontend as QA SA. Backend: 16/16 pytest pass. Staff and partner adds return 422 without a mobile number and 201 with one. Each add logs a welcome SMS (status sent): staff gets the /login link, partner gets the set-pin?token= link. Vendor to Staff move works: vendor set inactive, both records linked, GET /api/people/contract_vendor/{id}/links works. Access Matrix and /api/auth/me show only 'edit' for TIA SCOTT and Adrienne Battle, and for Heather Alexander (pmc_lead partner) via Login-as. A write by TIA on cap_fin_07, stored as 'view', is not rejected with 'Read only'. Both PDF endpoints return a real PDF. Frontend: at 1920 each row has a '⋯' menu (Access, Move to…, Delete (archive)), and an archived row shows only Restore. All three dialogs open from it. Escape closes only the open menu or dialog (Access, Move, Archive, Add staff even with focus in an input) and the People window stays; Escape again closes the window. staff-save and partner-add-save stay disabled until a phone is entered, and both labels say required. On the Vendors tab, Move offers Staff, Partner and Resident; moving to Partner shows a toast and the vendor leaves the Active list. Archive then Restore works. 22 of 22 names show in full at 1920. Both PDF buttons download. Login-as the PMC partner: no read-only banner on 14 cards opened. One problem: at 390px, names are still hidden in most People rows.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PeopleContent.jsx row (mobile 390px)", "issue": "Names and subtitles shrink to 0px wide in most rows. The pills (Kind, 'N to sign', 'N signed', 'PMC partner record') take the whole row, so you can't see who each row is. Only rows with few pills show a cut-off name ('Adrienne…', 'Carrie …'). On staff rows the '7 signed' pill also overlaps the 'PMC PARTNER RECORD' pill.", "selector": "[data-testid^=people-row-] span.flex-1 > span", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Move dialog, Partner target", "issues": ["The partner type dropdown shows raw keys in lowercase ('volunteer mentor', 'pmc lead'). Use proper labels like 'Volunteer Mentor' and 'PMC Lead'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter361_people_phone_vendor_pmc.py", "/app/backend/tests/ui_iter361_fixture.py", "/app/test_reports/pytest/pytest_iter361.xml"],
+  "action_items": [
+    "Mobile People rows: below the sm breakpoint, hide the 'signed', 'to sign' and kind pills (or move them under the name with flex-wrap), and give the name a min width, e.g. min-w-[120px], so it always shows."
+  ],
+  "critical_code_review_comments": [
+    "Moving someone to Partner (people_moves.py) creates par_partners but no par-{id} desk user and sends no welcome or PIN-setup SMS. Adding a partner directly does both. Check whether moved partners can sign in.",
+    "create_user checks for a phone only after the duplicate-email check, and the phone format is checked only by clean_phone. Fine, but the order of error messages is inconsistent with create_partner.",
+    "TEST_Vendor Joe (id 36ac21d9-...) does NOT exist in cv_vendors on preview, although test_credentials.md lists it. Only the real vendor Tasha Merkel exists. Update the creds file."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter361_people_phone_vendor_pmc.py", "/app/backend/tests/ui_iter361_fixture.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "~93% (all flows pass; 1 mobile layout bug)"},
+  "seed_data_creation": "Created and then deleted by id: TEST_ staff and partners (with par- desk users), TEST_ vendors, and the users and partners they were moved into. Real people were not touched. A Login-as session for Heather Alexander (partner) was started and ended via /exit.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "People window testid is nds-floating-window-people_profiles (opened via nds-cap-pop-cap_people). PDF cards: cap_fin_18 = Landlord Payables (lp-download-pdf), cap_fin_19 = Org Ledger (org-ledger-download-pdf). Use python tests/ui_iter361_fixture.py make|rm for a TEST staff and vendor. Radix dialogs keep the node for about 500ms while closing; check data-state, not count. For PMC staff /auth/me, the test signs a short-lived JWT with JWT_SECRET (read only)."
+}
