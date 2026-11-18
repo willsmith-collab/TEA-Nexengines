@@ -57,7 +57,8 @@ def build(db, get_user) -> APIRouter:
                              user=Depends(get_user)):
         await _read_resident(resident_id, user)
         flt = {"resident_id": resident_id, **({"status": status} if status else {}),
-               **({"document_type": document_type} if document_type else {})}
+               **({"document_type": document_type} if document_type else {}),
+               **({} if can_phi(user) else {"source": {"$ne": "resident_portal_id"}})}  # resident-uploaded IDs: only staff with view_resident_phi
         docs = await col.find(flt, HIDE).sort("uploaded_at", -1).to_list(1000)
         active = await col.count_documents({**flt, "status": "active"})
         return {"documents": docs, "types": list(DOC_TYPES), "phi_types": sorted(PHI_TYPES), "active_count": active,
@@ -175,6 +176,8 @@ def build(db, get_user) -> APIRouter:
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
         await _read_resident(doc["resident_id"], user)
+        if doc.get("source") == "resident_portal_id" and not can_phi(user):
+            raise HTTPException(status_code=403, detail="The ID/private-info switch is needed to open a resident's ID")
         data, ctype = await asyncio.to_thread(get_object, doc["storage_path"])
         name = (doc.get("file_name") or "document").replace('"', "")
         return Response(content=data, media_type=doc.get("content_type") or ctype,

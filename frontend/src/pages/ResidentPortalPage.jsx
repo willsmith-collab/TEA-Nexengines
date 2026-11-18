@@ -11,6 +11,7 @@ import MoneyTab from "@/components/portal/lp/MoneyTab";
 import CalendarTab from "@/components/portal/lp/CalendarTab";
 import ProgramTab from "@/components/portal/lp/ProgramTab";
 import { LifePassCard, ProfileCard, RoomReadyCard } from "@/components/portal/lp/HomeCards";
+import { IdUploadCard } from "@/components/portal/lp/IdUploadCard";
 
 function DocsWaitingBanner({ token, onOpen }) {
   const [n, setN] = useState(0);
@@ -199,6 +200,7 @@ export default function ResidentPortalPage() {
                 {replay && <WelcomeTour token={token} replay onDone={() => setReplay(false)} onClose={() => setReplay(false)} />}
                 <section data-testid="portal-documents" className="space-y-3">
                   <h2 className="text-xs uppercase tracking-[0.3em] text-[#d4a017]">Your documents</h2>
+                  <IdUploadCard token={token} />
                   <SignList api={residentDocsApi(token)} base="/resident" prefix="portal-docs" />
                 </section>
                 {signedIn && <button type="button" onClick={signOut} data-testid="more-signout" className="inline-flex items-center gap-2 rounded-md border border-white/15 px-4 py-2.5 text-sm text-white/80"><LogOut className="h-4 w-4" /> Sign out</button>}
