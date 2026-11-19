@@ -53,10 +53,10 @@ export function C2CPills({ r, a, open, onNcn, show }) {
   };
   const v = status(r, a, open);
   return (
-    <div className="flex flex-nowrap gap-1" data-testid={`c2c-pills-${r.id}`}>
+    <div className="flex flex-nowrap gap-1.5" data-testid={`c2c-pills-${r.id}`}>
       {AREAS.filter(([k]) => !show?.length || show.includes(k)).map(([k, label, short]) => {
         const tone = v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
-        const cls = `font-mono text-[9px] tracking-[0.08em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${tone}`;
+        const cls = `font-mono text-[9px] tracking-[0.08em] uppercase px-[7px] py-0.5 rounded-full border whitespace-nowrap transition-colors ${tone}`;
         const tip = `${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"}${byLine(a, k)}`;
         return may(k)
           ? <button type="button" key={k} onClick={(e) => { e.stopPropagation(); go[k](); }} title={`${label}: ${tip} · open to fix`} aria-label={label} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
