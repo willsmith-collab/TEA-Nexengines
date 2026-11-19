@@ -89,8 +89,23 @@ async def rebuild(db, days: int = 30) -> None:
     today = datetime.now(ET).date()
     for n in range(days, 0, -1):
         d = today - timedelta(days=n)
-        if not await db[SNAP].find_one({"date": d.isoformat(), "rebuilt": False}, {"_id": 1}):
+        if not await db[SNAP].find_one({"date": d.isoformat()}, {"_id": 1}):  # only fill missing days; real 6 AM snapshots are never touched
             await snapshot(db, d, live=False)
+
+
+async def heal(db) -> None:
+    """Fill any of the last 30 days that are missing (e.g. lost in a data copy), in the background, one run at a time."""
+    since = (datetime.now(ET).date() - timedelta(days=30)).isoformat()
+    if len(await db[SNAP].distinct("date", {"date": {"$gte": since}})) >= 31 or any(not t.done() for t in _BG):
+        return
+    async def run():
+        try:
+            await rebuild(db)
+        except Exception:  # noqa: BLE001
+            log.exception("c2c trend heal failed")
+    t = asyncio.create_task(run())
+    _BG.add(t)
+    t.add_done_callback(_BG.discard)
 
 
 async def morning(db, now: datetime) -> Optional[int]:
@@ -98,7 +113,9 @@ async def morning(db, now: datetime) -> Optional[int]:
     t = now.astimezone(ET)
     if t.hour < 6 or await db[SNAP].find_one({"date": t.date().isoformat(), "rebuilt": False}, {"_id": 1}):
         return None
-    return await snapshot(db, t.date(), live=True)
+    n = await snapshot(db, t.date(), live=True)
+    await heal(db)
+    return n
 
 
 async def startup(db) -> None:
@@ -115,6 +132,8 @@ async def startup(db) -> None:
         t = asyncio.create_task(first())
         _BG.add(t)
         t.add_done_callback(_BG.discard)
+    else:
+        await heal(db)
 
 
 def _shared(x: dict, p: Optional[dict]) -> tuple:
