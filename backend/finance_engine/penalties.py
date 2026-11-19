@@ -113,10 +113,21 @@ def build(db, get_user) -> APIRouter:
     @r.get("/c2c")
     async def c2c(rids: str = Query(..., max_length=20000), user=Depends(get_user)):  # noqa: ARG001
         from .c2c_compliance import compliance  # noqa: PLC0415
+        from .c2c_review import overrides  # noqa: PLC0415
         from .c2c_warn import sms_states  # noqa: PLC0415
         ids = [x for x in rids.split(",") if x][:500]
-        areas, sms = await compliance(db, ids), await sms_states(db, ids)
-        return {"areas": {k: {**v, "sms_state": sms.get(k, "blue")} for k, v in areas.items()}}
+        areas, sms, rev = await compliance(db, ids), await sms_states(db, ids), await overrides(db, ids)
+        return {"areas": {k: {**v, "sms_state": sms.get(k, "blue"), "review": rev.get(k, {})} for k, v in areas.items()}}
+
+    class ReviewPillIn(BaseModel):
+        pill: str
+        checked: bool
+
+    @r.post("/c2c/{rid}/review")
+    async def c2c_review(rid: str, body: ReviewPillIn, user=Depends(get_user)):
+        """Staff Review: tick a pill green for this week (clears Friday midnight)."""
+        from .c2c_review import set_review  # noqa: PLC0415
+        return {"review": await set_review(db, user, rid, body.pill, body.checked)}
 
     @r.get("/c2c/staff")
     async def c2c_staff(user=Depends(get_user)):  # noqa: ARG001

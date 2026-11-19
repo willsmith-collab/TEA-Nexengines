@@ -1637,3 +1637,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - NCN board SMS pill: red = sent & not acknowledged, green = acknowledged in last 24h, blue = otherwise (grey while loading)
 - APIs: GET /api/lp/portal/resident/compliance, POST /api/lp/portal/resident/compliance/{id}/ack?kind=warning|ncn; c2c route returns sms_state
 - Open question: SignWall (lock-until-signed docs) hides the notice on Home
+
+## 2026-11-19 · NCN board Staff Review pill
+- "Staff review" pill before Open resident: dropdown of all 10 pills with checkboxes (green ticked / red unticked, shows who + when); ticked pill shows green on the board and counts green for warnings and automatic NCNs (no $10)
+- fin_c2c_reviews keyed by program week (Sat→Fri ET): ticks clear by themselves at Friday midnight into Saturday; untick is soft (removed_at/removed_by)
+- Only users with role staff/super_admin can tick; POST /api/fin/penalties/c2c/{rid}/review {pill, checked}; c2c route returns areas[rid].review

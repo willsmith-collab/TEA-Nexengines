@@ -52,6 +52,9 @@ async def live_pills(db, rids: list) -> dict:
         seen = (areas.get(rid) or {}).get("portal_seen")
         p["portal"] = bool(seen) and (datetime.now(ET) - datetime.fromisoformat(seen)) <= timedelta(hours=24)
         out[rid] = {k: bool(v) for k, v in p.items() if v is not None}
+    from .c2c_review import overrides  # noqa: PLC0415
+    for rid, rev in (await overrides(db, rids)).items():  # staff-reviewed pills count as green (no warning line, no NCN)
+        out.setdefault(rid, {}).update({k: True for k in rev})
     return out
 
 

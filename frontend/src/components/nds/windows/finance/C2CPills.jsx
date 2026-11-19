@@ -19,14 +19,16 @@ const TIP = { employed: "Marked employed with an employer", schedule: "Work shif
   rent_pact: "Rent and PACT Fee not behind", checkin: "Weekly check-in in the last 7 days", session: "Case manager session in the last 7 days",
   documents: "Every required document signed", baseline: "C2C baseline completed", ncn: "No open NCN" };
 
-const status = (r, a, open) => ({ employed: r.employed && !!r.employer, schedule: !!r.work_hours, paycheck: r.paycheck_this_week || (r.week_invoices || []).length > 0, ncn: !open, ...(a || {}) });
+const reviewed = (a) => Object.fromEntries(Object.keys(a?.review || {}).map((k) => [k, true]));  // staff-reviewed pills are green this week
+const status = (r, a, open) => ({ employed: r.employed && !!r.employer, schedule: !!r.work_hours, paycheck: r.paycheck_this_week || (r.week_invoices || []).length > 0, ncn: !open, ...(a || {}), ...reviewed(a) });
+const byLine = (a, k) => { const x = a?.review?.[k]; return x ? ` · staff reviewed by ${x.by?.name} on ${new Date(x.at).toLocaleString()}` : ""; };
 const portalOk = (seen) => !!seen && Math.floor((Date.now() - Date.parse(seen)) / 3.6e6) <= 24;
 
 /** How many pills are red for this resident (only the shown ones when a filter is on); used for the worst-to-best sort. */
 export function redCount(r, a, open, show) {
   const v = status(r, a, open);
   const on = (k) => !show?.length || show.includes(k);
-  return AREAS.filter(([k]) => on(k) && !v[k]).length + (a && on("portal") && !portalOk(a.portal_seen) ? 1 : 0);
+  return AREAS.filter(([k]) => on(k) && !v[k]).length + (a && on("portal") && !a.review?.portal && !portalOk(a.portal_seen) ? 1 : 0);
 }
 
 /** Every C2C compliance area for one resident: green met, red not. */
@@ -54,7 +56,7 @@ export function C2CPills({ r, a, open, onNcn, show }) {
       {AREAS.filter(([k]) => !show?.length || show.includes(k)).map(([k, label]) => {
         const tone = v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
         const cls = `font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${tone}`;
-        const tip = `${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"}`;
+        const tip = `${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"}${byLine(a, k)}`;
         return may(k)
           ? <button type="button" key={k} onClick={(e) => { e.stopPropagation(); go[k](); }} title={`${tip} · open to fix`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
               className={`${cls} ${v[k] ? "hover:bg-emerald-500/25" : "hover:bg-red-500/25"}`}>{label}</button>
@@ -65,11 +67,11 @@ export function C2CPills({ r, a, open, onNcn, show }) {
 }
 
 /** Hours since the resident was last in their portal: red after 24h or never. */
-export function PortalPill({ r, seen }) {
+export function PortalPill({ r, seen, review }) {
   const h = seen ? Math.max(0, Math.floor((Date.now() - Date.parse(seen)) / 3.6e6)) : null;
-  const ok = h !== null && h <= 24;
+  const ok = (h !== null && h <= 24) || !!review?.portal;
   const tone = ok ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
-  return <span data-testid={`c2c-portal-${r.id}`} data-ok={ok ? "yes" : "no"} title={seen ? `Last in their portal ${new Date(seen).toLocaleString()}` : "Never signed in to their portal"}
+  return <span data-testid={`c2c-portal-${r.id}`} data-ok={ok ? "yes" : "no"} title={`${seen ? `Last in their portal ${new Date(seen).toLocaleString()}` : "Never signed in to their portal"}${byLine({ review }, "portal")}`}
     className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap ${tone}`}>Portal {h === null ? "never" : `${h}h ago${h > 48 ? ` (${Math.floor(h / 24)}d)` : ""}`}</span>;
 }
 
