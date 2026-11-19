@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { useAuth } from "@/lib/auth";
 import { isSuperAdminUser } from "@/lib/placement";
+import { HistoryPill } from "./C2CWarn";
 
 const CARDS = { employed: ["cap_fin_02"], schedule: ["cap_00"], paycheck: ["cap_fin_02"], rent_pact: ["cap_00"], checkin: ["cap_re_checkin", "cap_00"],
   session: ["cap_re_checkin", "cap_00"], documents: ["cap_re_docs", "cap_doc_center", "cap_00"], baseline: ["cap_00"], ncn: ["cap_fin_04"] };  // board you need to open each pill
@@ -98,6 +99,7 @@ export function TextPill({ r, onSent }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="bg-[#0b1220] border-white/15 text-white" data-testid={`c2c-sms-dialog-${r.id}`}>
         <DialogHeader><DialogTitle>Text {r.first_name} {r.last_name}</DialogTitle></DialogHeader>
+        <HistoryPill rid={r.id} />
         <textarea value={msg} onChange={(e) => setMsg(e.target.value)} rows={4} maxLength={600} placeholder="Type your message" data-testid="c2c-sms-message"
           className="w-full bg-black/40 border border-white/15 rounded-sm p-2 text-sm" />
         <div className="space-y-1" data-testid="c2c-sms-cc">

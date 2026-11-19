@@ -452,6 +452,11 @@ def build(db, get_user, sms_engine) -> APIRouter:
                 log.info("ncn compliance snapshot: %s", await morning(db, now))
             except Exception:  # noqa: BLE001
                 log.exception("ncn compliance snapshot failed")
+            from finance_engine.c2c_warn import enforce  # noqa: PLC0415
+            try:
+                log.info("compliance deadlines enforced: %s", await enforce(db, now))
+            except Exception:  # noqa: BLE001
+                log.exception("compliance deadline enforcement failed")
             from sch_engine.sms_notify import send_reminders  # noqa: PLC0415
             try:
                 log.info("event reminders sent: %s", await send_reminders(db, now))

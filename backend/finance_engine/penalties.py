@@ -133,6 +133,23 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=403, detail="Only Super Admins and case managers can give an NCN")
         return await text_resident(db, rid, body.message, user, body.cc_staff_ids, body.ncn)
 
+    from .c2c_warn import WarnIn  # noqa: PLC0415
+
+    @r.post("/c2c/warn")
+    async def c2c_warn(body: WarnIn, user=Depends(get_user)):
+        """One compliance-warning text per ticked resident (their own red pills); NCNs follow automatically after the deadline."""
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        from .c2c_warn import send_warnings  # noqa: PLC0415
+        return await send_warnings(db, user, body)
+
+    @r.get("/c2c/{rid}/history")
+    async def c2c_history(rid: str, user=Depends(get_user)):
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        from .c2c_warn import history  # noqa: PLC0415
+        return await history(db, rid)
+
     @r.get("/{pid}")
     async def get_penalty(pid: str, user=Depends(get_user)):  # noqa: ARG001
         return await get_or_404(db, "penalties", pid, "Penalty")

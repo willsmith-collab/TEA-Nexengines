@@ -68,12 +68,12 @@ async def text_resident(db, rid: str, message: str, user: dict, cc: list | None 
     return {"status": (out or {}).get("status", "sent"), "sent_at": date.today().isoformat(), "copied": copied, "ncn_penalty_id": pen}
 
 
-async def _give_ncn(db, user: dict, rid: str, message: str) -> str:
+async def _give_ncn(db, user: dict, rid: str, message: str, ref: str = "ncn_board_text") -> str:
     """$10 NCN restitution straight onto the resident's line of credit (same as an incident NCN)."""
     from .loans import straight_to_loc  # noqa: PLC0415
     from .penalties import PenaltyIn, issue  # noqa: PLC0415
-    label = f"NCN · texted from NCN board · {message.strip()[:200]}"
-    pen = await issue(db, user, PenaltyIn(resident_id=rid, penalty_type="restitution", amount=NCN_AMOUNT, reason=label, reference_type="ncn_board_text"))
+    label = f"NCN · {'texted from NCN board' if ref == 'ncn_board_text' else 'compliance deadline'} · {message.strip()[:200]}"
+    pen = await issue(db, user, PenaltyIn(resident_id=rid, penalty_type="restitution", amount=NCN_AMOUNT, reason=label, reference_type=ref))
     t = await db[C["transactions"]].find_one({"id": pen["ledger_txn_id"]}, {"_id": 0})
     if t:
         await straight_to_loc(db, user, {**t, "description": label}, "NCN restitution")
