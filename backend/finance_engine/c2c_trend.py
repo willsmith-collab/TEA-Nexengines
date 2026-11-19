@@ -24,24 +24,37 @@ def _utc(d: date, end=False) -> str:
     return datetime.combine(d + timedelta(days=1) if end else d, time.min, ET).astimezone(UTC).isoformat()
 
 
-async def pills_on(db, day: date, live: bool) -> dict:
-    """{rid: {area: True/False/None}} for active residents on `day` (None = can't be known for a rebuilt day)."""
+def prev_friday(day: date) -> date:
+    """The Friday before `day` (a Friday looks back a full week)."""
+    return day - timedelta(days=((day.weekday() - 4) % 7) or 7)
+
+
+async def paid_prev_friday(db, rids: list, day: date) -> set:
+    """Residents with a paycheck or an invoice line paid in the week ending the previous Friday (Sat→Fri). Never looks at the LOC."""
     from .pay_source import _pc_day  # noqa: PLC0415
-    res = await db[RESIDENTS].find({"status": {"$nin": ["archived", "inactive", "discharged"]}, "intake_date": {"$lte": day.isoformat() + "T23:59:59"}},
-                                   {"_id": 0, "id": 1, "fin_employed": 1, "fin_employer_id": 1}).to_list(2000)
-    rids = [r["id"] for r in res]
-    sat = day - timedelta(days=(day.weekday() - 5) % 7)
-    ws, we, lo, hi = sat.isoformat(), (sat + timedelta(days=6)).isoformat(), _utc(sat), _utc(sat + timedelta(days=6), True)
-    work = set()
-    async for e in db["sch_events"].find({"category": "work", "status": "active", "start_time": {"$gte": lo, "$lt": hi}}, {"_id": 0, "assigned_resident_ids": 1}):
-        work.update(e.get("assigned_resident_ids") or [])
+    fri = prev_friday(day)
+    ws, we = (fri - timedelta(days=6)).isoformat(), fri.isoformat()
     pay = set()
     async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
                                            {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1}):
         if ws <= (_pc_day(p) or "") <= we:
             pay.add(p["resident_id"])
     inv = [i["id"] async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}}, {"_id": 0, "id": 1})]
-    pay.update(await db[C["invoice_lines"]].distinct("resident_id", {"invoice_id": {"$in": inv}}))
+    pay.update(await db[C["invoice_lines"]].distinct("resident_id", {"invoice_id": {"$in": inv}, "resident_id": {"$in": rids}}))
+    return pay
+
+
+async def pills_on(db, day: date, live: bool) -> dict:
+    """{rid: {area: True/False/None}} for active residents on `day` (None = can't be known for a rebuilt day)."""
+    res = await db[RESIDENTS].find({"status": {"$nin": ["archived", "inactive", "discharged"]}, "intake_date": {"$lte": day.isoformat() + "T23:59:59"}},
+                                   {"_id": 0, "id": 1, "fin_employed": 1, "fin_employer_id": 1}).to_list(2000)
+    rids = [r["id"] for r in res]
+    sat = day - timedelta(days=(day.weekday() - 5) % 7)
+    lo, hi = _utc(sat), _utc(sat + timedelta(days=6), True)
+    work = set()
+    async for e in db["sch_events"].find({"category": "work", "status": "active", "start_time": {"$gte": lo, "$lt": hi}}, {"_id": 0, "assigned_resident_ids": 1}):
+        work.update(e.get("assigned_resident_ids") or [])
+    pay = await paid_prev_friday(db, rids, day)
     since, end = (day - timedelta(days=6)).isoformat(), _utc(day, True)  # end of the ET day, as UTC
     checkin = set(await db["re_checkin_answers"].distinct("resident_id", {"resident_id": {"$in": rids}, "submitted_at": {"$gte": since, "$lte": end}}))
     session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since, "$lte": day.isoformat()},
@@ -55,7 +68,7 @@ async def pills_on(db, day: date, live: bool) -> dict:
     if live:
         from .c2c_compliance import compliance  # noqa: PLC0415
         rent = {k: v["rent_pact"] for k, v in (await compliance(db, rids)).items()}
-    return {r["id"]: {"employed": bool(r.get("fin_employed") and r.get("fin_employer_id")) if live else None, "schedule": r["id"] in work, "paycheck": r["id"] in pay,
+    return {r["id"]: {"employed": bool(r.get("fin_employed") and r.get("fin_employer_id")) if live else None, "schedule": r["id"] in work, "paycheck": r["id"] in pay or (live and not (r.get("fin_employed") and r.get("fin_employer_id"))),
                       "rent_pact": rent.get(r["id"]) if live else None, "checkin": r["id"] in checkin, "session": r["id"] in session,
                       "documents": r["id"] not in unsigned, "baseline": r["id"] in base, "ncn": r["id"] not in ncn} for r in res}
 

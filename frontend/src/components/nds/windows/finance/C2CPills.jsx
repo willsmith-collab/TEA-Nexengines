@@ -15,7 +15,7 @@ const satOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay()
 
 export const AREAS = [["employed", "Employed"], ["schedule", "Schedule"], ["paycheck", "Paycheck"], ["rent_pact", "Rent & PACT"], ["checkin", "Check-in"],
   ["session", "CM session"], ["documents", "Docs"], ["baseline", "Baseline"], ["ncn", "No NCN"]];
-const TIP = { employed: "Marked employed with an employer", schedule: "Work shifts on the schedule this week", paycheck: "Paycheck or invoice logged this week",
+const TIP = { employed: "Marked employed with an employer", schedule: "Work shifts on the schedule this week", paycheck: "Working residents: a paycheck or invoice for the previous Friday (not working = green)",
   rent_pact: "Rent and PACT Fee not behind", checkin: "Weekly check-in in the last 7 days", session: "Case manager session in the last 7 days",
   documents: "Every required document signed", baseline: "C2C baseline completed", ncn: "No open NCN" };
 

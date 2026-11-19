@@ -21,11 +21,14 @@ async def compliance(db, rids: list) -> dict:
     unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "status": "pending"}))
     baseline = set(await db["c2c_baseline_records"].distinct("resident_id", {"resident_id": {"$in": rids}}))
     seen = {d["key"][9:]: d.get("last_seen") async for d in db["sys_presence"].find({"key": {"$in": [f"resident:{x}" for x in rids]}}, {"_id": 0, "key": 1, "last_seen": 1})}
+    from .c2c_trend import paid_prev_friday  # noqa: PLC0415
+    paid = await paid_prev_friday(db, rids, today)
+    working = set(await db[RESIDENTS].distinct("id", {"id": {"$in": rids}, "fin_employed": True, "fin_employer_id": {"$nin": [None, ""]}}))
     dues = await asyncio.gather(*(weeks_for(db, rid) for rid in rids), return_exceptions=True)
     out = {}
     for rid, d in zip(rids, dues):
         ok = isinstance(d, dict) and (d.get("rent_behind") or 0) <= 0.005 and (d.get("cm_behind") or 0) <= 0.005
-        out[rid] = {"rent_pact": ok, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "baseline": rid in baseline,
+        out[rid] = {"paycheck": rid in paid or rid not in working, "rent_pact": ok, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "baseline": rid in baseline,
                    "portal_seen": datetime.fromtimestamp(seen[rid], ET).isoformat() if seen.get(rid) else None}
     return out
 

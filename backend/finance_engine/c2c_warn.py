@@ -20,7 +20,7 @@ LABELS = {**LABEL, "portal": "Portal", "ncn": "Open NCN"}
 FIX = {
     "employed": "Get a job and give staff your employer's name (if you already work, tell staff where).",
     "schedule": "Get this week's work shifts on your schedule (send your work schedule to staff).",
-    "paycheck": "Turn in this week's paycheck stub to staff or upload it in your portal.",
+    "paycheck": "Turn in your paycheck stub from last Friday to staff or upload it in your portal.",
     "rent_pact": "Pay your past-due Rent and PACT Fee so your account is current.",
     "checkin": "Complete your weekly check-in in your PACT Life Pass portal.",
     "session": "Meet with your case manager for your weekly sit-down session.",
