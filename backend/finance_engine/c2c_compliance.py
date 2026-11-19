@@ -18,7 +18,10 @@ async def compliance(db, rids: list) -> dict:
     since = (today - timedelta(days=6)).isoformat()
     checkin = set(await db["re_checkin_answers"].distinct("resident_id", {"resident_id": {"$in": rids}, "submitted_at": {"$gte": since}}))
     session = set(await db["re_checkins"].distinct("resident_id", {"resident_id": {"$in": rids}, "checkin_date": {"$gte": since}, "status": {"$in": ["submitted", "reviewed"]}}))
-    unsigned = set(await db["doc_requests"].distinct("person_id", {"person_type": "resident", "person_id": {"$in": rids}, "status": "pending"}))
+    waiting: dict = {}
+    async for q in db["doc_requests"].find({"person_type": "resident", "person_id": {"$in": rids}, "status": "pending"}, {"_id": 0, "person_id": 1, "title": 1}):
+        waiting.setdefault(q["person_id"], []).append(q["title"])
+    unsigned = set(waiting)
     baseline = set(await db["c2c_baseline_records"].distinct("resident_id", {"resident_id": {"$in": rids}}))
     seen = {d["key"][9:]: d.get("last_seen") async for d in db["sys_presence"].find({"key": {"$in": [f"resident:{x}" for x in rids]}}, {"_id": 0, "key": 1, "last_seen": 1})}
     from .c2c_trend import paid_prev_friday, prev_friday  # noqa: PLC0415
@@ -34,7 +37,7 @@ async def compliance(db, rids: list) -> dict:
         pc = rid not in working or rid in paid or bool(w and (w.get("paycheck") or w.get("invoices") or (w.get("paycheck_logged") or 0) > 0))
         owes = isinstance(d, dict) and (d.get("ledger_line_of_credit") or 0) > 0.005
         loc = rid not in working or not owes or (w or {}).get("loc_paid", 0) > 0.005  # paid something toward the LOC in last Friday's week
-        out[rid] = {"paycheck": pc, "rent_pact": ok, "loc": loc, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "baseline": rid in baseline,
+        out[rid] = {"paycheck": pc, "rent_pact": ok, "loc": loc, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "docs_waiting": waiting.get(rid, []), "baseline": rid in baseline,
                    "portal_seen": datetime.fromtimestamp(seen[rid], ET).isoformat() if seen.get(rid) else None}
     return out
 
