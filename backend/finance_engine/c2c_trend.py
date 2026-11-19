@@ -38,8 +38,8 @@ async def paid_prev_friday(db, rids: list, day: date) -> set:
     async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
                                            {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1,
                                             "invoice_week": 1, "pay_period_end": 1}):
-        days = {_pc_day(p), (p.get("invoice_week") or "")[:10], (p.get("pay_period_end") or "")[:10]}  # any paycheck, incl. outside income, for that week
-        if any(d and ws <= d <= we for d in days):
+        d = (p.get("invoice_week") or "")[:10] or _pc_day(p)  # the ledger week it counts for (any paycheck, incl. outside income)
+        if d and ws <= d <= we:
             pay.add(p["resident_id"])
     inv = [i["id"] async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "voided": {"$ne": True}, "archived": {"$ne": True}, "$or": [
         {"pay_date": {"$gte": ws, "$lte": we}}, {"pay_week_override": {"$gte": ws, "$lte": we}}, {"period_end": {"$gte": ws, "$lte": we}}]}, {"_id": 0, "id": 1})]
@@ -70,7 +70,9 @@ async def pills_on(db, day: date, live: bool) -> dict:
     rent = {}
     if live:
         from .c2c_compliance import compliance  # noqa: PLC0415
-        rent = {k: v["rent_pact"] for k, v in (await compliance(db, rids)).items()}
+        comp = await compliance(db, rids)
+        rent = {k: v["rent_pact"] for k, v in comp.items()}
+        pay = {k for k, v in comp.items() if v["paycheck"]}
     return {r["id"]: {"employed": bool(r.get("fin_employed") and r.get("fin_employer_id")) if live else None, "schedule": r["id"] in work, "paycheck": r["id"] in pay or (live and not (r.get("fin_employed") and r.get("fin_employer_id"))),
                       "rent_pact": rent.get(r["id"]) if live else None, "checkin": r["id"] in checkin, "session": r["id"] in session,
                       "documents": r["id"] not in unsigned, "baseline": r["id"] in base, "ncn": r["id"] not in ncn} for r in res}

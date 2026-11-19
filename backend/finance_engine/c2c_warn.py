@@ -21,7 +21,7 @@ FIX = {
     "employed": "Get a job and give staff your employer's name (if you already work, tell staff where).",
     "schedule": "Get this week's work shifts on your schedule (send your work schedule to staff).",
     "paycheck": "Turn in your paycheck stub from last Friday to staff or upload it in your portal.",
-    "rent_pact": "Pay your past-due Rent and PACT Fee so your account is current.",
+    "rent_pact": "Pay last Friday's Rent and PACT Fee (turn in your paycheck so it can be split).",
     "checkin": "Complete your weekly check-in in your PACT Life Pass portal.",
     "session": "Meet with your case manager for your weekly sit-down session.",
     "documents": "Sign every document waiting for you (use the link we texted/emailed or your portal).",
