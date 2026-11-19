@@ -1622,3 +1622,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Every Communications card thread: paperclip attaches up to 5 PDFs (20 MB each) to a note; stored in Emergent Object Storage (nex-engines/comm/{card}/{file}.pdf)
 - POST /api/sch/comm/cards/{cid}/messages/files (multipart body + files), GET /api/sch/comm/cards/{cid}/files/{fid} (members only, PDF magic-byte check)
 - Email/SMS heads-up mention the attachment
+
+## 2026-11-19 · NCN board compliance warnings
+- NCN board (Active tab): tick residents (or "Select all with red pills") → "Send compliance warning" with a Fix-by date → each gets ONE text: their red pills + how to fix each, green pills ("Doing well"), warning of $10 NCN filing fee per infraction
+- fin_c2c_warnings (pending/replaced/charged/cleared/error); enforce() runs in the 15-min SMS cron: after the deadline day (ET) one $10 restitution NCN per still-red pill (open-NCN pill never charged) → LOC, and ONE summary text with all infractions + total
+- SMS dialog "View history": last board text, past warnings, recent NCNs (GET /api/fin/penalties/c2c/{rid}/history)
+- Tests: backend/tests/test_c2c_warn.py (run with -n0, tests are order-dependent)
+- Backlog: NCN board row overflow at 860px; clear ticks on tab switch; long warning texts (~7 SMS segments)

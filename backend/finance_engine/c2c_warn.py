@@ -16,7 +16,7 @@ from .common import RESIDENTS, new_id
 WARN = "fin_c2c_warnings"
 log = logging.getLogger("c2c_warn")
 _BG: set = set()
-LABELS = {**LABEL, "portal": "Portal"}
+LABELS = {**LABEL, "portal": "Portal", "ncn": "Open NCN"}
 FIX = {
     "employed": "Get a job and give staff your employer's name (if you already work, tell staff where).",
     "schedule": "Get this week's work shifts on your schedule (send your work schedule to staff).",
@@ -64,9 +64,9 @@ def warning_text(first: str, pills: dict, deadline: str) -> str:
     green = [k for k in FIX if pills.get(k) is True]
     fees = len([k for k in red if k in CHARGEABLE])
     lines = [f"TEA Compliance Notice · {first}, here is what needs to be fixed by {_nice(deadline)}:"]
-    lines += [f"- {'Open NCN' if k == 'ncn' else LABELS[k]}: {FIX[k]}" for k in red]
+    lines += [f"- {LABELS[k]}: {FIX[k]}" for k in red]
     if green:
-        lines.append(f"Doing well: {', '.join(LABELS[k] for k in green)}. Keep it up!")
+        lines.append(f"Doing well: {', '.join('No NCN' if k == 'ncn' else LABELS[k] for k in green)}. Keep it up!")
     lines.append(f"Not fixing an item by {_nice(deadline)} may result in an NCN (Non Compliance Notice) for each infraction, with a ${NCN_AMOUNT:,.0f} filing fee "
                  f"per infraction (up to ${fees * NCN_AMOUNT:,.2f}) added to your line of credit. Questions? Talk to your case manager.")
     return "\n".join(lines)
@@ -143,7 +143,16 @@ async def enforce(db, now: datetime) -> int:
         if not still:
             await db[WARN].update_one({"id": d["id"]}, {"$set": {"status": "cleared", "enforced_at": now.isoformat(), "charged": [], "total": 0}})
             continue
-        pens = [await _give_ncn(db, d["sent_by"], d["resident_id"], f"{LABELS[k]} not fixed by {d['deadline']}", "ncn_board_warning") for k in still]
+        pens, done = [], []
+        try:
+            for k in still:
+                pens.append(await _give_ncn(db, d["sent_by"], d["resident_id"], f"{LABELS[k]} not fixed by {d['deadline']}", "ncn_board_warning"))
+                done.append(k)
+        except Exception as e:  # noqa: BLE001
+            log.exception("compliance NCN failed for %s", d["resident_id"])
+            await db[WARN].update_one({"id": d["id"]}, {"$set": {"status": "error", "error": f"{type(e).__name__}: {e}"[:300], "enforced_at": now.isoformat(),
+                                                                 "charged": done, "penalty_ids": pens, "total": round(len(done) * NCN_AMOUNT, 2)}})
+            continue
         total = round(len(still) * NCN_AMOUNT, 2)
         first = d["resident_name"].split(" ")[0]
         msg = (f"TEA NCN (Non Compliance Notice) · {first}, your compliance deadline of {_nice(d['deadline'])} has passed and {len(still)} "
@@ -162,7 +171,8 @@ async def history(db, rid: str) -> dict:
     warns = await db[WARN].find({"resident_id": rid}, {"_id": 0, "message": 0, "ncn_message": 0}).sort("sent_at", -1).to_list(10)
     last = await db.sms_dispatch_audit.find_one({"recipient_user_id": rid, "trigger": {"$regex": "^ncn_board"}}, {"_id": 0, "at": 1, "status": 1, "trigger": 1, "message_preview": 1},
                                                 sort=[("at", -1)])
-    ncns = await db["fin_penalties"].find({"resident_id": rid, "voided": {"$ne": True}}, {"_id": 0, "id": 1, "amount": 1, "reason": 1, "status": 1, "issued_at": 1, "penalty_type": 1}
+    nq = {"resident_id": rid, "voided": {"$ne": True}, "archived": {"$ne": True}}
+    ncns = await db["fin_penalties"].find(nq, {"_id": 0, "id": 1, "amount": 1, "reason": 1, "status": 1, "issued_at": 1, "penalty_type": 1}
                                           ).sort("issued_at", -1).to_list(10)
     return {"warnings": [{**w, "red_labels": [LABELS[k] for k in w.get("red", [])], "charged_labels": [LABELS[k] for k in w.get("charged", [])]} for w in warns],
-            "last_text": last, "ncns": ncns, "ncn_total": await db["fin_penalties"].count_documents({"resident_id": rid, "voided": {"$ne": True}})}
+            "last_text": last, "ncns": ncns, "ncn_total": await db["fin_penalties"].count_documents(nq)}

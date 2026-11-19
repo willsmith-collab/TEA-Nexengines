@@ -54,7 +54,7 @@ export function WarnBar({ picked, redIds, setPicked }) {
   );
 }
 
-const STATUS = { pending: "text-amber-200", charged: "text-red-300", cleared: "text-emerald-300", replaced: "text-white/40", enforcing: "text-amber-200" };
+const STATUS = { error: "text-red-300", pending: "text-amber-200", charged: "text-red-300", cleared: "text-emerald-300", replaced: "text-white/40", enforcing: "text-amber-200" };
 
 /** Last text sent and a short NCN history, inside the resident's SMS dialog. */
 export function HistoryPill({ rid }) {

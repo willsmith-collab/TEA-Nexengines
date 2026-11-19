@@ -1,0 +1,38 @@
+{
+  "summary": "NCN board compliance warnings tested on backend and frontend. Backend: 10/10 pytest pass (tests/test_c2c_warn.py). They cover POST /c2c/warn (422 for a past date, a bad date format or an empty list; partner gets 401 and the resident role gets 403; statuses sending / no_phone / not_found; a fin_c2c_warnings pending doc is written and the SMS audit row has trigger ncn_board_warning with status sent; a second warning marks the older one 'replaced'; duplicate ids are de-duped). They cover enforce(): nothing happens before the deadline. After the deadline it gives one $10 restitution NCN per still-red chargeable pill (never for the 'ncn' pill), sets status 'charged' with the right total and sends ONE ncn_board_warning_ncn text. Running it again changes nothing. If every pill was fixed, status is 'cleared' with no charge. They also cover GET /c2c/{rid}/history (warnings with red_labels and charged_labels, no message field, last_text, ncns, ncn_total). The all_green branch was checked only through warning_text in-process (too hard to make every pill green for a fresh resident). Frontend (1920 desktop, QA SA): opened via Resident Actions (cap_fin_res_actions) Pop, then the (NCN) Non-Compliance Notice tile Pop (cap_fin_04). Kicker '// FINANCE · PENALTIES' is present. The warn bar shows '0 selected' with Send disabled. Ticking a row checkbox does not open the detail and makes the count '1 selected' with Send enabled. 'Select all with red pills (46)' selects 46 and Clear resets to 0. The dialog has a date input (type=date, min=today 2026-11-19, default today+3 = 2026-11-22), the terms text and a 'Send 1 warning' button. Escape closes it. Archived and All views hide the bar and checkboxes, and the bar comes back on Active. The SMS pill opens the dialog with 'View history', which shows the panel (last text, warnings, NCNs). For a resident with an NCN it lists 1 NCN row (c2c-history-ncn-*). Network capture confirmed that NO send POST was made to real residents.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "finance_engine.c2c_warn.enforce", "issue": "The warning is claimed with status 'enforcing' before the NCNs are issued. If _give_ncn throws partway (for example straight_to_loc fails), the exception reaches the cron's catch-all. The warning stays 'enforcing' forever, some NCNs are already charged and the resident never gets a text. Nothing retries it or alerts anyone. Wrap each warning in try/except and set status 'error' (or roll back to 'pending' with an attempts counter)."},
+      {"endpoint": "GET /api/fin/penalties/c2c/{rid}/history", "issue": "'ncns' and 'ncn_total' count EVERY non-voided fin_penalties row (any penalty_type, archived included), but the UI labels them 'NCNs'. The board's ncn pill excludes archived ones. Filter by penalty_type 'restitution' / reference_type ncn_* and archived != true, or relabel as 'Penalties'."},
+      {"endpoint": "history red_labels", "issue": "For a red 'ncn' pill, red_labels shows 'No NCN' (LABELS['ncn']) while the SMS says 'Open NCN'. That is confusing in the history list. Map ncn to 'Open NCN' in red_labels."},
+      {"endpoint": "POST /api/fin/penalties/c2c/warn", "issue": "The warning text is multi-line with one line per red pill (about 80-110 chars each). A resident with 9 red pills gets about 1000 characters, roughly 7 SMS segments per resident, and 'Select all with red pills (46)' multiplies that. This is a cost risk only and works as designed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "NCN board rows (default 860px window)", "issues": ["Row content (checkbox, 9 pills, portal pill, SMS, Open resident) is wider than the window, so the list scrolls sideways. Clicking SMS scrolled the list and hid the resident names column."]},
+      {"screen": "WarnBar", "issues": ["The ticked selection is kept when switching Active -> Archived -> Active. Clear 'picked' when the view changes.", "The date input min uses the browser's local date while the backend checks the ET date, so they can disagree near midnight for users outside ET (minor)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_c2c_warn.py", "/app/test_reports/pytest/pytest_c2c_warn.xml"],
+  "action_items": [
+    "Make enforce() robust to a failing NCN issue or SMS send per warning, so nothing is left stuck in 'enforcing' with partial charges and no text.",
+    "History: limit 'NCNs' to NCN restitution, non-archived rows (or relabel), and label a red ncn pill 'Open NCN' in red_labels.",
+    "Optional: reset the selection on view change and cut the NCN board row's horizontal overflow."
+  ],
+  "critical_code_review_comments": [
+    "c2c_warn.enforce: there is no per-warning try/except around _give_ncn, so a warning can stay 'enforcing' forever after partial charges.",
+    "c2c_warn.history: ncn_total counts all penalty types, including archived ones.",
+    "Observation: a freshly inserted active resident was sent the intake doc pack in the background (doc_requests pending), which turned the Docs pill red. It was then charged at enforcement. This matches the board's logic but is worth knowing."
+  ],
+  "updated_files": ["/app/backend/tests/test_c2c_warn.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "100% of requested UI checks"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 via POST /api/auth/sign-in (token stored in localStorage nex_token)",
+  "seed_data_creation": "The test creates temporary residents test-warn-{tag} (fake phone +18435550191) and test-warn-np-{tag} (no phone), plus temporary partner_user and resident users. When it finishes it deletes every doc matching resident_id, recipient_user_id or person_id across all collections, plus the residents and users. Verified 0 leftovers in re_residents, fin_c2c_warnings, sms_dispatch_audit and fin_penalties (one late async audit row was removed by hand, and a 4s wait before cleanup now prevents it).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && export $(grep REACT_APP_BACKEND_URL ../frontend/.env) && PYTHONPATH=/app/backend python -m pytest tests/test_c2c_warn.py -n 0 -v. It must be serial (-n 0) because the tests share state; enforce() is called in-process with motor. UI path: /admin, then nds-cap-pop-cap_fin_res_actions, then nds-cap-pop-cap_fin_04. View chips are fin-penalties-filter-{active|archived|all}. Never click c2c-warn-send or c2c-sms-send on real residents."
+}
