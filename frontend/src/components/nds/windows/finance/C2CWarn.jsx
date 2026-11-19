@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AlertTriangle, History } from "lucide-react";
+import { AlertTriangle, Eye, History } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -62,17 +62,42 @@ export function HistoryPill({ rid }) {
   const [open, setOpen] = useState(false);
   const flip = () => { setOpen(!open); if (!open) finApi.get(`/penalties/c2c/${rid}/history`).then(setD).catch((e) => { toast.error(finErr(e)); setD({ warnings: [], ncns: [] }); }); };
   return (
-    <div data-testid={`c2c-history-${rid}`}>
+    <div data-testid={`c2c-history-${rid}`} className="contents">
       <button type="button" onClick={flip} data-testid="c2c-history-toggle" aria-expanded={open}
         className="inline-flex items-center gap-1 font-mono text-[9px] tracking-[0.12em] uppercase px-2 py-0.5 rounded-full border border-white/20 text-white/70 hover:text-nex-gold hover:border-nex-gold/50"><History className="h-3 w-3" /> {open ? "Hide" : "View"} history</button>
-      {open && (!d ? <p className="text-xs text-white/40 mt-2">Loading…</p> : (
-        <div className="mt-2 space-y-2 text-xs max-h-56 overflow-y-auto" data-testid="c2c-history-panel">
+      {open && (!d ? <p className="basis-full order-last text-xs text-white/40">Loading…</p> : (
+        <div className="basis-full order-last space-y-2 text-xs max-h-56 overflow-y-auto" data-testid="c2c-history-panel">
           <p data-testid="c2c-history-last">Last text from this board: <span className="text-white">{when(d.last_text?.at)}</span>{d.last_text ? ` · ${String(d.last_text.status).replace(/_/g, " ")}` : ""}</p>
           <div><p className="text-white/50 mb-1">Compliance warnings</p>{!d.warnings.length ? <p className="text-white/40">None yet</p> : d.warnings.map((w) => (
             <p key={w.id} data-testid={`c2c-history-warn-${w.id}`}>{when(w.sent_at)} · fix by {w.deadline} · {w.red_labels.join(", ")} · <span className={STATUS[w.status] || ""}>{w.status === "charged" ? `charged $${w.total.toFixed(2)} (${w.charged_labels.join(", ")})` : w.status}</span></p>))}</div>
           <div><p className="text-white/50 mb-1">NCNs ({d.ncn_total || 0})</p>{!d.ncns.length ? <p className="text-white/40">No NCNs</p> : d.ncns.map((n) => (
             <p key={n.id} data-testid={`c2c-history-ncn-${n.id}`}>{when(n.issued_at)} · ${Number(n.amount).toFixed(2)} · {n.status} · <span className="text-white/60">{n.reason}</span></p>))}</div>
         </div>))}
+    </div>
+  );
+}
+
+/** What the compliance warning text would say for this resident right now (nothing is sent). */
+export function PreviewPill({ rid }) {
+  const [open, setOpen] = useState(false);
+  const [deadline, setDeadline] = useState(inDays(3));
+  const [d, setD] = useState(null);
+  const load = (dl) => { setD(null); finApi.get(`/penalties/c2c/${rid}/warn-preview`, { deadline: dl }).then(setD).catch((e) => { toast.error(finErr(e)); setD({ message: null, red: 0 }); }); };
+  const flip = () => { setOpen(!open); if (!open) load(deadline); };
+  return (
+    <div data-testid={`c2c-preview-${rid}`} className="contents">
+      <button type="button" onClick={flip} data-testid="c2c-preview-toggle" aria-expanded={open}
+        className="inline-flex items-center gap-1 font-mono text-[9px] tracking-[0.12em] uppercase px-2 py-0.5 rounded-full border border-amber-400/50 text-amber-200 hover:bg-amber-500/15"><Eye className="h-3 w-3" /> {open ? "Hide" : "Preview"} warning text</button>
+      {open && (
+        <div className="basis-full order-last space-y-2 text-xs" data-testid="c2c-preview-panel">
+          <label className="flex items-center gap-2 text-white/60">Fix by
+            <input type="date" min={today()} value={deadline} onChange={(e) => { setDeadline(e.target.value); if (e.target.value) load(e.target.value); }} data-testid="c2c-preview-deadline"
+              className="bg-black/40 border border-white/15 rounded-sm px-2 py-1 text-white" /></label>
+          {!d ? <p className="text-white/40">Loading…</p> : !d.message ? <p className="text-emerald-300" data-testid="c2c-preview-green">All pills are green · no warning would be sent.</p> : (<>
+            <pre data-testid="c2c-preview-message" className="whitespace-pre-wrap font-sans text-[12px] text-white/90 bg-black/40 border border-white/10 rounded-sm p-2 max-h-56 overflow-y-auto">{d.message}</pre>
+            <p className="text-white/40" data-testid="c2c-preview-meta">{d.red} red pill{d.red === 1 ? "" : "s"} · {d.chars} characters{d.has_phone ? "" : " · no mobile number on file, this text can't be sent"}</p>
+          </>)}
+        </div>)}
     </div>
   );
 }

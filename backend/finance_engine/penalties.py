@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import C, ENGINE, actor, get_or_404, new_id, now, post_row, resident_or_404
+from .common import C, ENGINE, RESIDENTS, actor, get_or_404, new_id, now, post_row, resident_or_404
 
 PENALTY_TYPES = ("demerit", "portal_breach", "restitution", "forfeiture")
 STATUSES = ("issued", "paid", "waived", "voided")
@@ -142,6 +142,20 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=403, detail="Staff only")
         from .c2c_warn import send_warnings  # noqa: PLC0415
         return await send_warnings(db, user, body)
+
+    @r.get("/c2c/{rid}/warn-preview")
+    async def c2c_warn_preview(rid: str, deadline: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"), user=Depends(get_user)):
+        """The exact compliance-warning text this resident would get right now (nothing is sent)."""
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        from .c2c_warn import FIX, live_pills, warning_text  # noqa: PLC0415
+        res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "first_name": 1, "mobile_phone_enc": 1})
+        if not res:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        p = (await live_pills(db, [rid])).get(rid) or {}
+        red = [k for k in FIX if p.get(k) is False]
+        msg = warning_text(res.get("first_name") or "there", p, deadline) if red else None
+        return {"message": msg, "red": len(red), "chars": len(msg or ""), "has_phone": bool(res.get("mobile_phone_enc"))}
 
     @r.get("/c2c/{rid}/history")
     async def c2c_history(rid: str, user=Depends(get_user)):

@@ -1629,3 +1629,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - SMS dialog "View history": last board text, past warnings, recent NCNs (GET /api/fin/penalties/c2c/{rid}/history)
 - Tests: backend/tests/test_c2c_warn.py (run with -n0, tests are order-dependent)
 - Backlog: NCN board row overflow at 860px; clear ticks on tab switch; long warning texts (~7 SMS segments)
+- 2026-11-19: SMS dialog 'Preview warning text' pill (GET /api/fin/penalties/c2c/{rid}/warn-preview?deadline=) shows the exact warning for that resident with an editable fix-by date; nothing is sent
