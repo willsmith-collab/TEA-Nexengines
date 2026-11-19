@@ -30,7 +30,8 @@ async def compliance(db, rids: list) -> dict:
     for rid, d in zip(rids, dues):
         w = next((x for x in d.get("weeks_detail") or [] if x.get("week_ending") == fri), None) if isinstance(d, dict) else None
         ok = rid not in working or (isinstance(d, dict) and week_paid(d, fri))
-        pc = rid not in working or (bool(w.get("paycheck") or w.get("invoices") or (w.get("paycheck_logged") or 0) > 0) if w else rid in paid)  # the ledger's own week
+        # the ledger's own week, or a paycheck/invoice for that week's work (e.g. invoice for work ending last Friday, paid the next week)
+        pc = rid not in working or rid in paid or bool(w and (w.get("paycheck") or w.get("invoices") or (w.get("paycheck_logged") or 0) > 0))
         owes = isinstance(d, dict) and (d.get("ledger_line_of_credit") or 0) > 0.005
         loc = rid not in working or not owes or (w or {}).get("loc_paid", 0) > 0.005  # paid something toward the LOC in last Friday's week
         out[rid] = {"paycheck": pc, "rent_pact": ok, "loc": loc, "checkin": rid in checkin, "session": rid in session, "documents": rid not in unsigned, "baseline": rid in baseline,
