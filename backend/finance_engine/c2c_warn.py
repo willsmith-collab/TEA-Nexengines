@@ -218,13 +218,14 @@ async def acknowledge(db, rid: str, wid: str, kind: str) -> dict:
 
 async def sms_states(db, rids: list) -> dict:
     """NCN board SMS pill: red = notice sent, not acknowledged; green = acknowledged in the last 24h; blue = neither."""
-    cut = (datetime.now(ET) - timedelta(hours=24)).isoformat()
+    cut = datetime.now(ET) - timedelta(hours=24)
+    at = lambda x: datetime.fromisoformat(x) if x else None  # noqa: E731
     out = {}
     async for w in db[WARN].find({"resident_id": {"$in": rids}, "status": {"$in": ["pending", "enforcing", "charged", "cleared"]}},
                                  {"_id": 0, "resident_id": 1, "status": 1, "acknowledged_at": 1, "ncn_acknowledged_at": 1}):
         rid, st = w["resident_id"], out.get(w["resident_id"])
         if (w["status"] == "pending" and not w.get("acknowledged_at")) or (w["status"] == "charged" and not w.get("ncn_acknowledged_at")):
             out[rid] = "red"
-        elif st != "red" and max(w.get("acknowledged_at") or "", w.get("ncn_acknowledged_at") or "") >= cut:
+        elif st != "red" and any(t and t >= cut for t in (at(w.get("acknowledged_at")), at(w.get("ncn_acknowledged_at")))):
             out[rid] = "green"
     return out

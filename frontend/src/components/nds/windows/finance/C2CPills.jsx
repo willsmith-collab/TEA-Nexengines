@@ -75,10 +75,10 @@ export function PortalPill({ r, seen }) {
 
 /** Text the resident straight from the board. */
 const SMS_TONE = { red: "border-red-400/70 text-red-200 bg-red-500/15 hover:bg-red-500/25", green: "border-emerald-400/70 text-emerald-200 bg-emerald-500/15 hover:bg-emerald-500/25",
-  blue: "border-sky-400/60 text-sky-200 hover:bg-sky-500/15" };
-const SMS_TIP = { red: "Compliance notice sent · not acknowledged in their portal yet", green: "Acknowledged in their portal in the last 24 hours", blue: "No unacknowledged notice · send a text to this resident" };
+  blue: "border-sky-400/60 text-sky-200 hover:bg-sky-500/15", loading: "border-white/20 text-white/50 hover:bg-white/10" };
+const SMS_TIP = { red: "Compliance notice sent · not acknowledged in their portal yet", green: "Acknowledged in their portal in the last 24 hours", blue: "No unacknowledged notice · send a text to this resident", loading: "Checking notice status…" };
 
-export function TextPill({ r, onSent, state = "blue" }) {
+export function TextPill({ r, onSent, state = "loading" }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [staff, setStaff] = useState(null);

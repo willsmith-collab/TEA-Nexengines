@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the NCN-board compliance notice change on backend and frontend. Backend: 19/19 pytest pass. That is 9 new tests in tests/test_c2c_portal_notice.py plus the 10 existing ones in tests/test_c2c_warn.py, which still pass unchanged because `message` still holds the full notice. Verified: GET /fin/penalties/c2c gives areas[rid].sms_state, which moves blue → red after a warning → green after ack → red after enforce → green after the NCN ack, and back to blue once the ack is more than 24h old. warn-preview returns `sms`. POST /c2c/warn writes sms_text and acknowledged_at=null on fin_c2c_warnings, and the sms_dispatch_audit message_preview starts with 'TEA: You have a Compliance Notice' (status sent). The enforce text starts with 'TEA: Your compliance deadline of'. Portal GET /lp/portal/resident/compliance returns {home, more, banner}. A wrong token gives 401 on GET and on ack. Acking another resident's notice gives 404 and leaves it unchanged. A warning ack moves the notice to more and sets the banner {deadline, deadline_label, count}; a second ack is idempotent. A warning-kind ack on a charged notice gives 404. kind=ncn removes the NCN notice from home. Frontend resident portal (390px): the compliance-notice card shows 8 red items (compliance-red-*), the green line 'Doing well: Baseline, No NCN' and the $10 fee text 'up to $80.00'. The ack hides the card and shows the red compliance-banner at the top of Home. Tapping the banner opens More, where compliance-more shows the notice with no ack button. This survives a reload. After enforce, compliance-ncn shows 7 items and the total '$70.00 has been added'. compliance-ncn-ack removes it and it stays gone after a reload. Staff NCN board (1920): the c2c-sms pill had data-state=green with the emerald class for the acked temp resident. The SMS dialog → c2c-preview-toggle showed c2c-preview-sms (the short text) and c2c-preview-message (the full portal notice). No real resident was sent anything: network capture showed 0 warn/text POSTs from the UI.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "finance_engine/c2c_warn.sms_states", "issue": "Compares ISO timestamp strings that carry ET offsets (-05:00 vs -04:00). Around a DST change the 24h 'green' window can be off by 1h. Compare datetimes instead."},
+      {"endpoint": "finance_engine/c2c_warn.portal_notices", "issue": "Warnings whose enforce failed (status 'error') or that are mid-'enforcing' disappear from the portal and from sms_state with no notice to the resident. Also, after an ack the banner keeps showing a past deadline until the 15-min cron enforces it (acceptable, just noting)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentPortalPage SignWall vs ComplianceHome", "issue": "A resident with 'Lock access until signed' documents waiting (a brand-new active test resident got 12) sees only the full-screen SignWall. They can't see or acknowledge the Compliance Notice, though the spec says they can keep using the whole portal. 'Docs' is often one of the red pills, so this may be intended, but confirm with the owner. Testing had to stub /api/docs/resident locked=0 to reach Home.", "selector": "[data-testid='sign-wall']", "priority": "MEDIUM"},
+      {"component": "FinPenaltiesContent TextPill", "issue": "The rows and SMS pills render before /penalties/c2c (areas) loads, so every pill briefly shows the default 'blue'. Then it flips to red or green. Consider a neutral or loading tone until areas load.", "selector": "[data-testid^='c2c-sms-']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Portal acknowledge", "issue": "ComplianceHome ack() has no catch: an API failure (e.g. a 404 or an expired token) makes an unhandled promise rejection with no toast. The pill just stops spinning.", "affected_selectors": ["[data-testid^='compliance-ack-']", "[data-testid^='compliance-ncn-ack-']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_c2c_portal_notice.py", "/app/backend/tests/test_c2c_warn.py", "/app/backend/tests/ui_c2c_setup.py", "/app/test_reports/pytest/c2c_portal_notice.xml"],
+  "action_items": [
+    "Decide whether the SignWall should let the Compliance Notice / NCN card through, or at least mention it, for residents who have lock-until-signed documents",
+    "Add a catch and an error toast to ComplianceHome ack()",
+    "Optional: use a neutral SMS pill tone until areas load; compare datetimes in sms_states",
+    "Clean up leftovers from the main agent's earlier runs, which are not this run's data: 7 sms_dispatch_audit rows with recipient_user_id test-warn-{35c4bad9,f7921738,0d9b9e13,06c65720,da280c14,7e05b5a1,67c89178} (09:48-09:50 UTC) and 24 doc_requests with person_id test-warn-res-1 / test-warn-res-3 (their residents are already gone)"
+  ],
+  "critical_code_review_comments": [
+    "acknowledge(): 404 only when the notice doesn't exist for this resident in the expected status. The idempotent re-ack returns 200. Good.",
+    "enforce correctly skips pills fixed after the warning: 'portal' went green after the resident opened the portal, so only 7 of 8 were charged.",
+    "Existing test_c2c_warn.py needs no change. `message` still holds the full notice, and the new short SMS is checked in test_c2c_portal_notice.py."
+  ],
+  "updated_files": ["/app/backend/tests/test_c2c_portal_notice.py (new)", "/app/backend/tests/ui_c2c_setup.py (new UI helper: setup / enforce <rid> / rm <rid>)"],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100% of requested flows (with SignWall stubbed)"},
+  "seed_data_creation": "Created temporary residents test-warn-{tag}, test-warn-b-{tag} and test-warn-ui-f616a835 (fake +1843555019x phones) and sent warnings only to them. All docs matching resident_id, recipient_user_id or person_id across all collections were deleted, plus the residents. There are 0 leftovers for this run's ids.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && export REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL ../frontend/.env|cut -d= -f2) && PYTHONPATH=/app/backend python -m pytest tests/test_c2c_portal_notice.py tests/test_c2c_warn.py -n0 -v. For UI: `PYTHONPATH=/app/backend python tests/ui_c2c_setup.py setup` prints rid/token/wid. A new active resident gets about 12 lock-until-signed doc_requests, so the SignWall covers the portal. In Playwright, route /api/docs/resident and set locked=0. Then `ui_c2c_setup.py enforce <rid>`, and `ui_c2c_setup.py rm <rid>` at the end. Staff path: /admin/login → signin-choice-staff → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_04. Wait about 3s after the rows render before reading c2c-sms data-state."
+}

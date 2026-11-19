@@ -56,10 +56,13 @@ function NcnCard({ w, onAck }) {
 /** Home: notices waiting for acknowledgement, then the red deadline reminder banner. */
 export function ComplianceHome({ token, onOpenMore }) {
   const [d, setD] = useCompliance(token);
+  const [err, setErr] = useState(null);
   if (!d) return null;
-  const ack = (w, kind) => lpApi(token).post(`/portal/resident/compliance/${w.id}/ack?kind=${kind}`).then(setD);
+  const ack = (w, kind) => { setErr(null); return lpApi(token).post(`/portal/resident/compliance/${w.id}/ack?kind=${kind}`).then(setD)
+    .catch((e) => setErr(e?.response?.data?.detail || "Couldn't save that. Please try again.")); };
   return (
     <div className="space-y-4" data-testid="compliance-home">
+      {err && <p data-testid="compliance-ack-error" className="text-sm text-red-300">{String(err)}</p>}
       {d.banner && (
         <button type="button" onClick={onOpenMore} data-testid="compliance-banner" className="w-full flex items-center gap-3 rounded-xl border border-red-500/70 bg-red-600/15 p-4 text-left">
           <AlertTriangle className="h-6 w-6 shrink-0 text-red-300" />

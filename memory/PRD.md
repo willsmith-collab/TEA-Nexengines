@@ -1630,3 +1630,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Tests: backend/tests/test_c2c_warn.py (run with -n0, tests are order-dependent)
 - Backlog: NCN board row overflow at 860px; clear ticks on tab switch; long warning texts (~7 SMS segments)
 - 2026-11-19: SMS dialog 'Preview warning text' pill (GET /api/fin/penalties/c2c/{rid}/warn-preview?deadline=) shows the exact warning for that resident with an editable fix-by date; nothing is sent
+
+## 2026-11-19 · Compliance notices move to the resident portal
+- Warning SMS is now short ("open your portal… fix by <date>"); full notice (red items + fixes, doing well, $10/infraction) shows on portal Home with "I acknowledge"
+- After ack: notice moves to More tab + red deadline banner on Home; after deadline NCN notice (items + total) on Home with acknowledge, then gone; NCN SMS also short
+- NCN board SMS pill: red = sent & not acknowledged, green = acknowledged in last 24h, blue = otherwise (grey while loading)
+- APIs: GET /api/lp/portal/resident/compliance, POST /api/lp/portal/resident/compliance/{id}/ack?kind=warning|ncn; c2c route returns sms_state
+- Open question: SignWall (lock-until-signed docs) hides the notice on Home
