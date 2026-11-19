@@ -65,7 +65,7 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
         {list.map((r) => (
           <li key={r.id} className="flex items-center">
             {nameExtra && <>
-              <button type="button" onClick={() => onOpen(r)} title={`${r.first_name} ${r.last_name}`} className={`pl-5 py-3 text-left ${beforeOpen ? "w-[11rem]" : "w-[13rem]"} shrink-0 truncate text-nex-silver font-medium hover:text-nex-gold`}>{r.first_name} {r.last_name}</button>
+              <button type="button" onClick={() => onOpen(r)} title={`${r.first_name} ${r.last_name}`} className={`pl-5 py-3 text-left ${beforeOpen ? "w-[12.5rem]" : "w-[13rem]"} shrink-0 truncate text-nex-silver font-medium hover:text-nex-gold`}>{r.first_name} {r.last_name}</button>
               <div className="shrink-0">{nameExtra(r)}</div>
             </>}
             <button type="button" onClick={() => onOpen(r)} data-testid={`${prefix}-row-${r.id}`}
