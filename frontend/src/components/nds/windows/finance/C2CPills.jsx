@@ -13,8 +13,8 @@ const CARDS = { employed: ["cap_fin_02"], schedule: ["cap_00"], paycheck: ["cap_
 
 const satOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7) + 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  // Monday of this Sat→Fri week
 
-export const AREAS = [["employed", "Employed"], ["schedule", "Schedule"], ["paycheck", "Paycheck"], ["rent_pact", "Rent & PACT"], ["loc", "LOC"], ["checkin", "Check-in"],
-  ["session", "CM session"], ["documents", "Docs"], ["baseline", "Baseline"], ["ncn", "No NCN"]];
+export const AREAS = [["employed", "Employed", "EMP"], ["schedule", "Schedule", "SCH"], ["paycheck", "Paycheck", "PAY"], ["rent_pact", "Rent & PACT", "R&P"], ["loc", "LOC", "LOC"],
+  ["checkin", "Check-in", "CHK"], ["session", "CM session", "CM"], ["documents", "Docs", "DOC"], ["baseline", "Baseline", "BASE"], ["ncn", "No NCN", "NCN"]];
 const TIP = { employed: "Marked employed with an employer", schedule: "Work shifts on the schedule this week", paycheck: "Working residents: a paycheck or invoice for the previous Friday (not working = green)",
   rent_pact: "Working residents: last Friday's Rent and PACT Fee paid (not working = green)", loc: "Working residents who owe on their line of credit: paid something toward it in last Friday's week (not working or nothing owed = green)", checkin: "Weekly check-in in the last 7 days", session: "Case manager session in the last 7 days",
   documents: "Every required document signed", baseline: "C2C baseline completed", ncn: "No open NCN" };
@@ -53,15 +53,15 @@ export function C2CPills({ r, a, open, onNcn, show }) {
   };
   const v = status(r, a, open);
   return (
-    <div className="flex flex-wrap gap-1" data-testid={`c2c-pills-${r.id}`}>
-      {AREAS.filter(([k]) => !show?.length || show.includes(k)).map(([k, label]) => {
+    <div className="flex flex-nowrap gap-1" data-testid={`c2c-pills-${r.id}`}>
+      {AREAS.filter(([k]) => !show?.length || show.includes(k)).map(([k, label, short]) => {
         const tone = v[k] ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
-        const cls = `font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${tone}`;
+        const cls = `font-mono text-[9px] tracking-[0.08em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap transition-colors ${tone}`;
         const tip = `${TIP[k]} · ${v[k] ? "in compliance" : "not in compliance"}${byLine(a, k)}`;
         return may(k)
-          ? <button type="button" key={k} onClick={(e) => { e.stopPropagation(); go[k](); }} title={`${tip} · open to fix`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
-              className={`${cls} ${v[k] ? "hover:bg-emerald-500/25" : "hover:bg-red-500/25"}`}>{label}</button>
-          : <span key={k} title={`${tip} · you don't have access to open this area`} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"} data-locked="yes" className={`${cls} cursor-not-allowed opacity-80`}>{label}</span>;
+          ? <button type="button" key={k} onClick={(e) => { e.stopPropagation(); go[k](); }} title={`${label}: ${tip} · open to fix`} aria-label={label} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"}
+              className={`${cls} ${v[k] ? "hover:bg-emerald-500/25" : "hover:bg-red-500/25"}`}>{short}</button>
+          : <span key={k} title={`${label}: ${tip} · you don't have access to open this area`} aria-label={label} data-testid={`c2c-${k}-${r.id}`} data-ok={v[k] ? "yes" : "no"} data-locked="yes" className={`${cls} cursor-not-allowed opacity-80`}>{short}</span>;
       })}
     </div>
   );
@@ -72,8 +72,8 @@ export function PortalPill({ r, seen, review }) {
   const h = seen ? Math.max(0, Math.floor((Date.now() - Date.parse(seen)) / 3.6e6)) : null;
   const ok = (h !== null && h <= 24) || !!review?.portal;
   const tone = ok ? "border-emerald-400/60 text-emerald-300 bg-emerald-500/10" : "border-red-400/60 text-red-300 bg-red-500/10";
-  return <span data-testid={`c2c-portal-${r.id}`} data-ok={ok ? "yes" : "no"} title={`${seen ? `Last in their portal ${new Date(seen).toLocaleString()}` : "Never signed in to their portal"}${byLine({ review }, "portal")}`}
-    className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap ${tone}`}>Portal {h === null ? "never" : `${h}h ago${h > 48 ? ` (${Math.floor(h / 24)}d)` : ""}`}</span>;
+  return <span data-testid={`c2c-portal-${r.id}`} data-ok={ok ? "yes" : "no"} title={`Portal login: ${seen ? `last in their portal ${new Date(seen).toLocaleString()}` : "Never signed in to their portal"}${byLine({ review }, "portal")}`}
+    className={`font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border whitespace-nowrap ${tone}`}>PRT {h === null ? "—" : h > 48 ? `${Math.floor(h / 24)}d` : `${h}h`}</span>;
 }
 
 /** Text the resident straight from the board. */

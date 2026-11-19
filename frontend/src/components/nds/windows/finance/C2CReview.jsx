@@ -24,9 +24,9 @@ export function StaffReviewPill({ r, review = {}, onChange }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <span role="button" tabIndex={0} onClick={stop} onKeyDown={stop} data-testid={`c2c-review-${r.id}`} title="Staff Review: tick pills green for this week"
+        <span role="button" tabIndex={0} onClick={stop} onKeyDown={stop} data-testid={`c2c-review-${r.id}`} title={`Staff Review: tick pills green for this week${n ? ` · ${n} ticked` : ""}`} aria-label="Staff review"
           className={`inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded-sm border font-mono text-[9px] tracking-[0.14em] uppercase cursor-pointer transition-colors ${n ? "border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/15" : "border-white/25 text-white/70 hover:bg-white/10"}`}>
-          <ClipboardCheck className="h-3 w-3" /> Staff review{n ? ` · ${n}` : ""}</span>
+          <ClipboardCheck className="h-3 w-3" /> Rev{n ? ` ${n}` : ""}</span>
       </PopoverTrigger>
       <PopoverContent align="end" onClick={stop} className="w-72 bg-[#0b1220] border-white/15 text-white p-3" data-testid={`c2c-review-menu-${r.id}`}>
         <p className="text-xs font-medium mb-1">Staff review · {r.first_name} {r.last_name}</p>
