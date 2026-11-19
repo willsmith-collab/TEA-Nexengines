@@ -95,7 +95,9 @@ def build(db, get_user) -> APIRouter:
         await _read_resident(resident_id, user)
         rows = await db.doc_requests.find({"person_type": "resident", "person_id": resident_id, "status": "signed"},
                                           {"_id": 0, "id": 1, "title": 1, "kind": 1, "signed_at": 1, "signed_at_local": 1}).sort("signed_at", -1).to_list(500)
-        return {"signed": rows, "can_replace": has(user, "case_manager")}
+        waiting = await db.doc_requests.find({"person_type": "resident", "person_id": resident_id, "status": "pending"},
+                                             {"_id": 0, "id": 1, "title": 1, "kind": 1, "sent_at": 1}).sort("sent_at", -1).to_list(200)
+        return {"signed": rows, "waiting": waiting, "can_replace": has(user, "case_manager")}
 
     @r.get("/signed/{qid}/file")
     async def signed_file(qid: str, user=Depends(get_user)):

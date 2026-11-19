@@ -1650,3 +1650,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-11-19: NCN board rows fit on one line: pill abbreviations EMP SCH PAY R&P LOC CHK CM DOC BASE NCN, PRT <age>, Rev, icon-only Open resident; full names in hover titles
 - 2026-11-19 fix: Paycheck pill green if ledger week row has paycheck/invoice OR paid_prev_friday (paycheck/invoice whose pay day, invoice_week, pay_week_override or period_end falls in last Friday's week) — e.g. C. Scott Hyder invoice for work ending Nov 13 paid Nov 20
 - 2026-11-19: DOC pill hover lists the waiting doc titles (compliance returns docs_waiting). Note: Campus Residents Documents tab shows uploads only; signing requests live in Document Engine grid + resident portal
+- 2026-11-19: Resident Documents tab: agreements waiting to sign now listed in red above the signed (green) ones (GET /api/re/documents/signed returns waiting)

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Download, Loader2, RefreshCw } from "lucide-react";
+import { CheckCircle2, CircleAlert, Download, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import ReplaceSigned from "./ReplaceSigned";
 import { reApi, errMsg, fmtDateTime, saveBlob } from "@/lib/residentApi";
@@ -10,12 +10,13 @@ const fileName = (t, who) => `${[t, who].filter(Boolean).join(" - ").replace(/[^
 /** Signed agreements from the Document Engine, read-only for every staff member. */
 export default function SignedDocs({ resident, onChanged }) {
   const [rows, setRows] = useState(null);
+  const [waiting, setWaiting] = useState([]);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [hidden, setHidden] = useState(false);
   const [canReplace, setCanReplace] = useState(false);
   const [replacing, setReplacing] = useState(null);
-  const load = () => reApi.get("/documents/signed", { resident_id: resident.id }).then((d) => { setRows(d.signed); setCanReplace(!!d.can_replace); }).catch((e) => (e?.response?.status === 403 ? setHidden(true) : setError(errMsg(e))));
+  const load = () => reApi.get("/documents/signed", { resident_id: resident.id }).then((d) => { setRows(d.signed); setWaiting(d.waiting || []); setCanReplace(!!d.can_replace); }).catch((e) => (e?.response?.status === 403 ? setHidden(true) : setError(errMsg(e))));
   useEffect(() => { load(); }, [resident.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const download = async (q) => {
     setBusy(q.id); setError(null);
@@ -26,8 +27,19 @@ export default function SignedDocs({ resident, onChanged }) {
   if (hidden) return null;
   return (
     <section data-testid="signed-docs" className="space-y-2">
-      <h4 className="font-mono text-[10px] uppercase tracking-wider text-nex-muted">Signed agreements · {rows ? rows.length : "…"}</h4>
+      <h4 className="font-mono text-[10px] uppercase tracking-wider text-nex-muted">Agreements · {rows ? `${rows.length} signed` : "…"}{waiting.length ? <span className="text-red-300"> · {waiting.length} waiting to sign</span> : ""}</h4>
       <ErrorLine testId="signed-docs-error">{error}</ErrorLine>
+      {waiting.length > 0 && (
+        <ul className="divide-y divide-white/5 border border-red-400/30 rounded-sm" data-testid="waiting-docs">
+          {waiting.map((q) => (
+            <li key={q.id} data-testid={`waiting-doc-${q.id}`} className="px-3 py-2 flex items-center gap-3 text-sm bg-red-500/[0.05]">
+              <CircleAlert className="h-4 w-4 text-red-400 shrink-0" />
+              <span className="truncate flex-1 min-w-0 text-nex-silver">{q.title}</span>
+              <span className="text-[11px] text-red-300 whitespace-nowrap">Waiting to sign · sent {fmtDateTime(q.sent_at)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {!rows ? (!error && <Loader2 className="h-4 w-4 animate-spin text-nex-muted" />) : !rows.length ? (
         <p data-testid="signed-docs-empty" className="text-[11px] text-nex-muted">No signed agreements yet.</p>
       ) : (
