@@ -1643,3 +1643,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - fin_c2c_reviews keyed by program week (Sat→Fri ET): ticks clear by themselves at Friday midnight into Saturday; untick is soft (removed_at/removed_by)
 - Only users with role staff/super_admin can tick; POST /api/fin/penalties/c2c/{rid}/review {pill, checked}; c2c route returns areas[rid].review
 - 2026-11-19: Paycheck pill = green unless resident is employed (fin_employed + employer) AND has no paycheck/invoice line paid in the week ending the previous Friday (Fri looks back a full week); never uses LOC. Shared helper c2c_trend.paid_prev_friday used by board, warnings/NCNs and daily snapshots
+- 2026-11-19 fix: paycheck pill now counts outside-income paychecks and matches the week by pay day, invoice_week or pay_period_end; invoices match by pay_date, pay_week_override or period_end (Charisse Farris case: invoice paid Nov 19 for week ending Nov 13)

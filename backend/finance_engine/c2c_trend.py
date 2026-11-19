@@ -35,11 +35,14 @@ async def paid_prev_friday(db, rids: list, day: date) -> set:
     fri = prev_friday(day)
     ws, we = (fri - timedelta(days=6)).isoformat(), fri.isoformat()
     pay = set()
-    async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
-                                           {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1}):
-        if ws <= (_pc_day(p) or "") <= we:
+    async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+                                           {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1,
+                                            "invoice_week": 1, "pay_period_end": 1}):
+        days = {_pc_day(p), (p.get("invoice_week") or "")[:10], (p.get("pay_period_end") or "")[:10]}  # any paycheck, incl. outside income, for that week
+        if any(d and ws <= d <= we for d in days):
             pay.add(p["resident_id"])
-    inv = [i["id"] async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}}, {"_id": 0, "id": 1})]
+    inv = [i["id"] async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "voided": {"$ne": True}, "archived": {"$ne": True}, "$or": [
+        {"pay_date": {"$gte": ws, "$lte": we}}, {"pay_week_override": {"$gte": ws, "$lte": we}}, {"period_end": {"$gte": ws, "$lte": we}}]}, {"_id": 0, "id": 1})]
     pay.update(await db[C["invoice_lines"]].distinct("resident_id", {"invoice_id": {"$in": inv}, "resident_id": {"$in": rids}}))
     return pay
 
