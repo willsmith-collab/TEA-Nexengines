@@ -113,7 +113,10 @@ def build(db, get_user) -> APIRouter:
     @r.get("/c2c")
     async def c2c(rids: str = Query(..., max_length=20000), user=Depends(get_user)):  # noqa: ARG001
         from .c2c_compliance import compliance  # noqa: PLC0415
-        return {"areas": await compliance(db, [x for x in rids.split(",") if x][:500])}
+        from .c2c_warn import sms_states  # noqa: PLC0415
+        ids = [x for x in rids.split(",") if x][:500]
+        areas, sms = await compliance(db, ids), await sms_states(db, ids)
+        return {"areas": {k: {**v, "sms_state": sms.get(k, "blue")} for k, v in areas.items()}}
 
     @r.get("/c2c/staff")
     async def c2c_staff(user=Depends(get_user)):  # noqa: ARG001
@@ -148,14 +151,14 @@ def build(db, get_user) -> APIRouter:
         """The exact compliance-warning text this resident would get right now (nothing is sent)."""
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
-        from .c2c_warn import FIX, live_pills, warning_text  # noqa: PLC0415
+        from .c2c_warn import FIX, live_pills, warning_sms, warning_text  # noqa: PLC0415
         res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "first_name": 1, "mobile_phone_enc": 1})
         if not res:
             raise HTTPException(status_code=404, detail="Resident not found")
         p = (await live_pills(db, [rid])).get(rid) or {}
         red = [k for k in FIX if p.get(k) is False]
         msg = warning_text(res.get("first_name") or "there", p, deadline) if red else None
-        return {"message": msg, "red": len(red), "chars": len(msg or ""), "has_phone": bool(res.get("mobile_phone_enc"))}
+        return {"message": msg, "sms": warning_sms(deadline) if red else None, "red": len(red), "chars": len(msg or ""), "has_phone": bool(res.get("mobile_phone_enc"))}
 
     @r.get("/c2c/{rid}/history")
     async def c2c_history(rid: str, user=Depends(get_user)):

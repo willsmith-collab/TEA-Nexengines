@@ -74,7 +74,11 @@ export function PortalPill({ r, seen }) {
 }
 
 /** Text the resident straight from the board. */
-export function TextPill({ r, onSent }) {
+const SMS_TONE = { red: "border-red-400/70 text-red-200 bg-red-500/15 hover:bg-red-500/25", green: "border-emerald-400/70 text-emerald-200 bg-emerald-500/15 hover:bg-emerald-500/25",
+  blue: "border-sky-400/60 text-sky-200 hover:bg-sky-500/15" };
+const SMS_TIP = { red: "Compliance notice sent · not acknowledged in their portal yet", green: "Acknowledged in their portal in the last 24 hours", blue: "No unacknowledged notice · send a text to this resident" };
+
+export function TextPill({ r, onSent, state = "blue" }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [staff, setStaff] = useState(null);
@@ -94,8 +98,8 @@ export function TextPill({ r, onSent }) {
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   return <>
-    <button type="button" onClick={show} data-testid={`c2c-sms-${r.id}`} title="Send a text to this resident"
-      className="inline-flex items-center gap-1 font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border border-sky-400/60 text-sky-200 hover:bg-sky-500/15"><MessageSquare className="h-3 w-3" /> SMS</button>
+    <button type="button" onClick={show} data-testid={`c2c-sms-${r.id}`} data-state={state} title={SMS_TIP[state] || SMS_TIP.blue}
+      className={`inline-flex items-center gap-1 font-mono text-[9px] tracking-[0.12em] uppercase px-1.5 py-0.5 rounded-full border transition-colors ${SMS_TONE[state] || SMS_TONE.blue}`}><MessageSquare className="h-3 w-3" /> SMS</button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="bg-[#0b1220] border-white/15 text-white" data-testid={`c2c-sms-dialog-${r.id}`}>
         <DialogHeader><DialogTitle>Text {r.first_name} {r.last_name}</DialogTitle></DialogHeader>

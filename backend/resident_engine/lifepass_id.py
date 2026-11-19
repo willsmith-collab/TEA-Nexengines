@@ -26,6 +26,18 @@ def build(db, get_user) -> APIRouter:
     def mine(rid: str) -> dict:
         return {"resident_id": rid, "source": SOURCE, "status": "active"}
 
+    @r.get("/portal/resident/compliance")
+    async def my_compliance(token: Optional[str] = None):
+        from finance_engine.c2c_warn import portal_notices  # noqa: PLC0415
+        res = await resident_for_token(db, token or "")
+        return await portal_notices(db, res["id"])
+
+    @r.post("/portal/resident/compliance/{wid}/ack")
+    async def ack_compliance(wid: str, kind: str = "warning", token: Optional[str] = None):
+        from finance_engine.c2c_warn import acknowledge  # noqa: PLC0415
+        res = await resident_for_token(db, token or "")
+        return await acknowledge(db, res["id"], wid, "ncn" if kind == "ncn" else "warning")
+
     @r.get("/portal/resident/id-document")
     async def my_id(token: Optional[str] = None):
         res = await resident_for_token(db, token or "")

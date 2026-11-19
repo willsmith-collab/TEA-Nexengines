@@ -12,6 +12,7 @@ import CalendarTab from "@/components/portal/lp/CalendarTab";
 import ProgramTab from "@/components/portal/lp/ProgramTab";
 import { LifePassCard, ProfileCard, RoomReadyCard } from "@/components/portal/lp/HomeCards";
 import { IdUploadCard } from "@/components/portal/lp/IdUploadCard";
+import { ComplianceHome, ComplianceMore } from "@/components/portal/lp/ComplianceNotices";
 
 function DocsWaitingBanner({ token, onOpen }) {
   const [n, setN] = useState(0);
@@ -163,6 +164,7 @@ export default function ResidentPortalPage() {
               <div className="space-y-6" data-testid="tab-home">
                 <h1 data-testid="portal-greeting" className="text-4xl sm:text-5xl font-semibold">Hi {data.resident.first_name}.</h1>
                 <p className="text-white/60 text-sm">Phase {data.resident.current_phase} · Day {data.participant_state.program_day_current} · {data.participant_state.completion_pct}% of the program complete</p>
+                <ComplianceHome token={token} onOpenMore={() => go("more")} />
                 <AddToHomeScreen />
                 <DocsWaitingBanner token={token} onOpen={() => go("more")} />
                 <RoadmapBanner tasks={rmTasks} onOpen={() => go("program", "homework")} />
@@ -194,6 +196,7 @@ export default function ResidentPortalPage() {
             )}
             {tab === "more" && (
               <div className="space-y-6" data-testid="tab-more">
+                <ComplianceMore token={token} />
                 <ProfileCard token={token} />
                 <button type="button" onClick={() => setReplay(true)} data-testid="more-replay-welcome" className="w-full flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left hover:border-[#d4a017]/60 transition-colors">
                   <PlayCircle className="h-6 w-6 text-[#d4a017]" /><span><span className="block font-medium">Replay welcome tour</span><span className="text-xs text-white/50">Your narrated walk-through of the Baseline and your portal</span></span></button>

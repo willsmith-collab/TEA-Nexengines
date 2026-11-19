@@ -40,12 +40,12 @@ export function WarnBar({ picked, redIds, setPicked }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="bg-[#0b1220] border-white/15 text-white" data-testid="c2c-warn-dialog">
           <DialogHeader><DialogTitle>Compliance warning · {picked.length} resident{picked.length === 1 ? "" : "s"}</DialogTitle></DialogHeader>
-          <p className="text-sm text-white/70">Each resident gets one text with their own red pills, what to do to fix each one, and what they're doing well.</p>
+          <p className="text-sm text-white/70">Each resident gets a short text asking them to open their portal. Their home screen shows their own red pills, what to do to fix each one, what they're doing well, and an "I acknowledge" button. Their SMS pill stays red until they acknowledge, then turns green for 24 hours.</p>
           <label className="block text-xs text-white/60">Fix by
             <input type="date" min={today()} value={deadline} onChange={(e) => setDeadline(e.target.value)} data-testid="c2c-warn-deadline"
               className="mt-1 block w-full bg-black/40 border border-white/15 rounded-sm p-2 text-sm text-white" /></label>
           <p className="text-xs text-amber-200/90 bg-amber-500/10 border border-amber-400/30 rounded-sm p-2" data-testid="c2c-warn-terms">
-            The morning after this date, every pill still red becomes an NCN (Non Compliance Notice) with a $10 filing fee per infraction, added to their line of credit. They get one text listing every infraction and the total.</p>
+            The morning after this date, every pill still red becomes an NCN (Non Compliance Notice) with a $10 filing fee per infraction, added to their line of credit. They get a short text and a notice on their portal home screen listing every infraction and the total.</p>
           <div className="flex justify-end"><button type="button" disabled={busy || !deadline} onClick={send} data-testid="c2c-warn-send" className="tick-btn-primary !py-1 !px-3 text-xs">
             {busy ? "Sending…" : `Send ${picked.length} warning${picked.length === 1 ? "" : "s"}`}</button></div>
         </DialogContent>
@@ -69,7 +69,7 @@ export function HistoryPill({ rid }) {
         <div className="basis-full order-last space-y-2 text-xs max-h-56 overflow-y-auto" data-testid="c2c-history-panel">
           <p data-testid="c2c-history-last">Last text from this board: <span className="text-white">{when(d.last_text?.at)}</span>{d.last_text ? ` · ${String(d.last_text.status).replace(/_/g, " ")}` : ""}</p>
           <div><p className="text-white/50 mb-1">Compliance warnings</p>{!d.warnings.length ? <p className="text-white/40">None yet</p> : d.warnings.map((w) => (
-            <p key={w.id} data-testid={`c2c-history-warn-${w.id}`}>{when(w.sent_at)} · fix by {w.deadline} · {w.red_labels.join(", ")} · <span className={STATUS[w.status] || ""}>{w.status === "charged" ? `charged $${w.total.toFixed(2)} (${w.charged_labels.join(", ")})` : w.status}</span></p>))}</div>
+            <p key={w.id} data-testid={`c2c-history-warn-${w.id}`}>{when(w.sent_at)} · fix by {w.deadline} · {w.red_labels.join(", ")} · <span className={STATUS[w.status] || ""}>{w.status === "charged" ? `charged $${w.total.toFixed(2)} (${w.charged_labels.join(", ")})` : w.status}</span>{w.acknowledged_at ? ` · acknowledged ${when(w.acknowledged_at)}` : w.status === "pending" ? " · not acknowledged" : ""}{w.status === "charged" ? (w.ncn_acknowledged_at ? ` · NCN acknowledged ${when(w.ncn_acknowledged_at)}` : " · NCN not acknowledged") : ""}</p>))}</div>
           <div><p className="text-white/50 mb-1">NCNs ({d.ncn_total || 0})</p>{!d.ncns.length ? <p className="text-white/40">No NCNs</p> : d.ncns.map((n) => (
             <p key={n.id} data-testid={`c2c-history-ncn-${n.id}`}>{when(n.issued_at)} · ${Number(n.amount).toFixed(2)} · {n.status} · <span className="text-white/60">{n.reason}</span></p>))}</div>
         </div>))}
@@ -94,8 +94,11 @@ export function PreviewPill({ rid }) {
             <input type="date" min={today()} value={deadline} onChange={(e) => { setDeadline(e.target.value); if (e.target.value) load(e.target.value); }} data-testid="c2c-preview-deadline"
               className="bg-black/40 border border-white/15 rounded-sm px-2 py-1 text-white" /></label>
           {!d ? <p className="text-white/40">Loading…</p> : !d.message ? <p className="text-emerald-300" data-testid="c2c-preview-green">All pills are green · no warning would be sent.</p> : (<>
+            <p className="text-white/50">Text they get</p>
+            <p data-testid="c2c-preview-sms" className="text-[12px] text-white/90 bg-sky-500/10 border border-sky-400/30 rounded-sm p-2">{d.sms}</p>
+            <p className="text-white/50">Notice on their portal home screen</p>
             <pre data-testid="c2c-preview-message" className="whitespace-pre-wrap font-sans text-[12px] text-white/90 bg-black/40 border border-white/10 rounded-sm p-2 max-h-56 overflow-y-auto">{d.message}</pre>
-            <p className="text-white/40" data-testid="c2c-preview-meta">{d.red} red pill{d.red === 1 ? "" : "s"} · {d.chars} characters{d.has_phone ? "" : " · no mobile number on file, this text can't be sent"}</p>
+            <p className="text-white/40" data-testid="c2c-preview-meta">{d.red} red pill{d.red === 1 ? "" : "s"}{d.has_phone ? "" : " · no mobile number on file, this text can't be sent"}</p>
           </>)}
         </div>)}
     </div>
