@@ -13,8 +13,8 @@ from .common import C, RESIDENTS
 
 ET, UTC = ZoneInfo("America/New_York"), ZoneInfo("UTC")
 SNAP = "fin_c2c_daily"
-AREAS = ["employed", "schedule", "paycheck", "rent_pact", "checkin", "session", "documents", "baseline", "ncn"]
-LABEL = {"employed": "Employed", "schedule": "Schedule", "paycheck": "Paycheck", "rent_pact": "Rent & PACT", "checkin": "Check-in",
+AREAS = ["employed", "schedule", "paycheck", "rent_pact", "loc", "checkin", "session", "documents", "baseline", "ncn"]
+LABEL = {"employed": "Employed", "schedule": "Schedule", "paycheck": "Paycheck", "rent_pact": "Rent & PACT", "loc": "LOC", "checkin": "Check-in",
          "session": "CM session", "documents": "Docs", "baseline": "Baseline", "ncn": "No NCN"}
 log = logging.getLogger("c2c_trend")
 _BG: set = set()
@@ -72,9 +72,10 @@ async def pills_on(db, day: date, live: bool) -> dict:
         from .c2c_compliance import compliance  # noqa: PLC0415
         comp = await compliance(db, rids)
         rent = {k: v["rent_pact"] for k, v in comp.items()}
+        loc = {k: v["loc"] for k, v in comp.items()}
         pay = {k for k, v in comp.items() if v["paycheck"]}
     return {r["id"]: {"employed": bool(r.get("fin_employed") and r.get("fin_employer_id")) if live else None, "schedule": r["id"] in work, "paycheck": r["id"] in pay or (live and not (r.get("fin_employed") and r.get("fin_employer_id"))),
-                      "rent_pact": rent.get(r["id"]) if live else None, "checkin": r["id"] in checkin, "session": r["id"] in session,
+                      "rent_pact": rent.get(r["id"]) if live else None, "loc": loc.get(r["id"]) if live else None, "checkin": r["id"] in checkin, "session": r["id"] in session,
                       "documents": r["id"] not in unsigned, "baseline": r["id"] in base, "ncn": r["id"] not in ncn} for r in res}
 
 

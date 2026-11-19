@@ -8,15 +8,15 @@ import { useAuth } from "@/lib/auth";
 import { isSuperAdminUser } from "@/lib/placement";
 import { HistoryPill, PreviewPill } from "./C2CWarn";
 
-const CARDS = { employed: ["cap_fin_02"], schedule: ["cap_00"], paycheck: ["cap_fin_02"], rent_pact: ["cap_00"], checkin: ["cap_re_checkin", "cap_00"],
+const CARDS = { employed: ["cap_fin_02"], schedule: ["cap_00"], paycheck: ["cap_fin_02"], rent_pact: ["cap_00"], loc: ["cap_00"], checkin: ["cap_re_checkin", "cap_00"],
   session: ["cap_re_checkin", "cap_00"], documents: ["cap_re_docs", "cap_doc_center", "cap_00"], baseline: ["cap_00"], ncn: ["cap_fin_04"] };  // board you need to open each pill
 
 const satOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7) + 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };  // Monday of this Sat→Fri week
 
-export const AREAS = [["employed", "Employed"], ["schedule", "Schedule"], ["paycheck", "Paycheck"], ["rent_pact", "Rent & PACT"], ["checkin", "Check-in"],
+export const AREAS = [["employed", "Employed"], ["schedule", "Schedule"], ["paycheck", "Paycheck"], ["rent_pact", "Rent & PACT"], ["loc", "LOC"], ["checkin", "Check-in"],
   ["session", "CM session"], ["documents", "Docs"], ["baseline", "Baseline"], ["ncn", "No NCN"]];
 const TIP = { employed: "Marked employed with an employer", schedule: "Work shifts on the schedule this week", paycheck: "Working residents: a paycheck or invoice for the previous Friday (not working = green)",
-  rent_pact: "Working residents: last Friday's Rent and PACT Fee paid (not working = green)", checkin: "Weekly check-in in the last 7 days", session: "Case manager session in the last 7 days",
+  rent_pact: "Working residents: last Friday's Rent and PACT Fee paid (not working = green)", loc: "Working residents who owe on their line of credit: paid something toward it in last Friday's week (not working or nothing owed = green)", checkin: "Weekly check-in in the last 7 days", session: "Case manager session in the last 7 days",
   documents: "Every required document signed", baseline: "C2C baseline completed", ncn: "No open NCN" };
 
 const reviewed = (a) => Object.fromEntries(Object.keys(a?.review || {}).map((k) => [k, true]));  // staff-reviewed pills are green this week
@@ -44,6 +44,7 @@ export function C2CPills({ r, a, open, onNcn, show }) {
     schedule: () => openWindow("res_work_schedule", { title: `Work schedule · ${name}`, residentId: r.id, startWeek: satOf() }),
     paycheck: () => openWindow("fin_paycheck_form", { title: `Log paycheck · ${name}`, residentId: r.id }),
     rent_pact: () => file("financial", "rent"),
+    loc: () => file("financial", "loc"),
     checkin: () => file("checkins", "checkin"),
     session: () => openWindow("re_session", { title: `Sit-Down Session · ${name}`, residentId: r.id, name }),
     documents: () => file("documents", "docs"),

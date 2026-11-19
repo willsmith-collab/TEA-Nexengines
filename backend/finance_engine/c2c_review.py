@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from .c2c_compliance import ET
 
 REVIEW = "fin_c2c_reviews"
-PILLS = ("employed", "schedule", "paycheck", "rent_pact", "checkin", "session", "documents", "baseline", "ncn", "portal")
+PILLS = ("employed", "schedule", "paycheck", "rent_pact", "loc", "checkin", "session", "documents", "baseline", "ncn", "portal")
 
 
 def week_start() -> str:
