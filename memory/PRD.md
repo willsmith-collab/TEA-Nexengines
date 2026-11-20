@@ -1675,3 +1675,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Collection `site_staff` (soft delete). The 3 PMC people are seeded once (seed pmc_v1) with the headshots from the old 4 Pillars page (Will = marble photo, Heather = stone wall, Andrew = green shirt), titles from the PMC partner records, and drafted excerpts.
 - Public: GET /api/site/staff, plus /api/site/staff/{id}/photo for uploaded photos. StaffSection sits at the top of /supporters.
 - Desk card cap_site_staff "Website Staff" (modal site_staff, SiteStaffContent) on routes /api/site-admin/staff*: edit, reorder, show/hide, add, remove, photo upload. Tested in iteration_367.
+- Photo framing per person (photo_fit cover/contain, photo_zoom, photo_y), set once by the framing pmc_v1 migration (Will 1.8×, Heather 1.12×, Andrew whole photo with blurred edges). It can be adjusted in the desk card with sliders. A new upload resets the framing.

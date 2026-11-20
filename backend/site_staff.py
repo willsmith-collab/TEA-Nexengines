@@ -38,6 +38,9 @@ class StaffIn(BaseModel):
     display_order: int = 0
     published: bool = True
     photo_url: str = Field("", max_length=500)
+    photo_fit: str = Field("cover", pattern="^(cover|contain)$")
+    photo_zoom: float = Field(1.0, ge=0.5, le=3.0)
+    photo_y: int = Field(30, ge=0, le=100)
 
 
 class StaffPatch(BaseModel):
@@ -50,7 +53,8 @@ class StaffPatch(BaseModel):
     photo_url: Optional[str] = Field(None, max_length=500)
 
 
-PUBLIC_KEYS = ("id", "name", "title", "excerpt", "tier", "display_order", "published", "photo_url")
+PUBLIC_KEYS = ("id", "name", "title", "excerpt", "tier", "display_order", "published", "photo_url", "photo_fit", "photo_zoom", "photo_y")
+FRAMING = {"Will Smith": ("cover", 1.8, 38), "Heather Alexander": ("cover", 1.12, 30), "Andrew McDonald, J.D.": ("contain", 1.0, 0)}
 
 
 def _public(d: dict) -> dict:
@@ -64,7 +68,10 @@ async def startup(db):
         await db[COLL].insert_many([{"id": str(uuid.uuid4()), "name": n, "title": t, "photo_url": p, "excerpt": e, "tier": "pmc",
                                      "display_order": i, "published": True, "seed": "pmc_v1", "created_at": ts, "updated_at": ts}
                                     for i, (n, t, p, e) in enumerate(SEED)])
-
+    if not await db[COLL].find_one({"framing": "pmc_v1"}, {"_id": 1}):  # one-time: even out head size across the PMC headshots
+        for name, (fit, zoom, y) in FRAMING.items():
+            await db[COLL].update_one({"seed": "pmc_v1", "name": name, "photo_path": {"$exists": False}},
+                                      {"$set": {"photo_fit": fit, "photo_zoom": zoom, "photo_y": y, "framing": "pmc_v1"}})
 
 def build(db, get_user, put_object, get_object):
     pub = APIRouter(prefix="/site/staff", tags=["public-site"])
@@ -119,7 +126,7 @@ def build(db, get_user, put_object, get_object):
             raise HTTPException(status_code=413, detail="Photo must be under 8 MB")
         path = f"nex-engines/site/staff/{sid}/{uuid.uuid4().hex}"
         await asyncio.to_thread(put_object, path, data, file.content_type)
-        r = await db[COLL].find_one_and_update({"id": sid}, {"$set": {"photo_path": path, "photo_type": file.content_type, "photo_url": "", "updated_at": now(), "updated_by": user.get("email")}},
+        r = await db[COLL].find_one_and_update({"id": sid}, {"$set": {"photo_path": path, "photo_type": file.content_type, "photo_url": "", "photo_fit": "cover", "photo_zoom": 1.0, "photo_y": 30, "updated_at": now(), "updated_by": user.get("email")}},
                                                projection={"_id": 0}, return_document=True)
         return _public(r)
 

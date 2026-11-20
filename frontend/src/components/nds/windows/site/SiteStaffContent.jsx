@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, ImageUp, Plus, Trash2, UserRound } fro
 import { ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { inputCls, GoldButton } from "@/components/nds/windows/resident/ui";
 import { parErr } from "@/lib/partnerApi";
+import { FramedPhoto } from "@/legacy/components/StaffSection";
 
 const ROOT = process.env.REACT_APP_BACKEND_URL;
 const BASE = `${ROOT}/api/site-admin/staff`;
@@ -16,14 +17,15 @@ const api = {
   del: (id) => axios.delete(`${BASE}/${id}`, cfg()).then((r) => r.data),
   photo: (id, form) => axios.post(`${BASE}/${id}/photo`, form, cfg()).then((r) => r.data),
 };
-const src = (p) => (p?.startsWith("/api/") ? `${ROOT}${p}` : p);
 
 const Editor = ({ s, tiers, onSaved }) => {
-  const [f, setF] = useState({ name: s.name, title: s.title || "", excerpt: s.excerpt || "", tier: s.tier });
+  const frame = { photo_fit: s.photo_fit || "cover", photo_zoom: s.photo_zoom || 1, photo_y: s.photo_y ?? 30 };
+  const [f, setF] = useState({ name: s.name, title: s.title || "", excerpt: s.excerpt || "", tier: s.tier, ...frame });
   const [busy, setBusy] = useState(false);
   const pick = useRef(null);
   const run = async (fn, ok) => { setBusy(true); try { await fn(); toast.success(ok); onSaved(); } catch (e) { toast.error(parErr(e)); } finally { setBusy(false); } };
-  const dirty = f.name !== s.name || f.title !== (s.title || "") || f.excerpt !== (s.excerpt || "") || f.tier !== s.tier;
+  const dirty = f.name !== s.name || f.title !== (s.title || "") || f.excerpt !== (s.excerpt || "") || f.tier !== s.tier
+    || f.photo_fit !== frame.photo_fit || f.photo_zoom !== frame.photo_zoom || f.photo_y !== frame.photo_y;
   const upload = (file) => { const form = new FormData(); form.append("file", file); run(() => api.photo(s.id, form), "Photo updated"); };
   return (
     <div className="space-y-2 pt-2">
@@ -35,6 +37,21 @@ const Editor = ({ s, tiers, onSaved }) => {
       </div>
       <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Title" data-testid={`site-staff-title-${s.id}`} className={inputCls} />
       <textarea rows={3} value={f.excerpt} onChange={(e) => setF({ ...f, excerpt: e.target.value })} placeholder="Short bio shown on the Supporters page" data-testid={`site-staff-excerpt-${s.id}`} className={inputCls} />
+      {s.photo && (
+        <div data-testid={`site-staff-framing-${s.id}`} className="flex gap-3 items-start">
+          <FramedPhoto s={{ ...s, ...f }} className="w-24 aspect-[4/5] shrink-0 border border-white/10" />
+          <div className="flex-1 space-y-2">
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Photo framing · match head size across cards</p>
+            <label className="flex items-center gap-2"><span className="w-16 text-nex-muted">Zoom</span>
+              <input type="range" min={0.5} max={3} step={0.05} value={f.photo_zoom} onChange={(e) => setF({ ...f, photo_zoom: +e.target.value })} data-testid={`site-staff-zoom-${s.id}`} className="flex-1 accent-[#d4af37]" />
+              <span className="w-10 text-right font-mono text-nex-silver">{f.photo_zoom.toFixed(2)}×</span></label>
+            <label className="flex items-center gap-2"><span className="w-16 text-nex-muted">Focus up/down</span>
+              <input type="range" min={0} max={100} step={1} value={f.photo_y} onChange={(e) => setF({ ...f, photo_y: +e.target.value })} data-testid={`site-staff-y-${s.id}`} className="flex-1 accent-[#d4af37]" />
+              <span className="w-10 text-right font-mono text-nex-silver">{f.photo_y}%</span></label>
+            <label className="flex items-center gap-2 text-nex-muted"><input type="checkbox" checked={f.photo_fit === "contain"} onChange={(e) => setF({ ...f, photo_fit: e.target.checked ? "contain" : "cover" })} data-testid={`site-staff-fit-${s.id}`} className="accent-[#d4af37]" /> Show whole photo (soft blurred edges)</label>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <GoldButton onClick={() => run(() => api.patch(s.id, f), "Saved")} disabled={!dirty || !f.name.trim() || busy} data-testid={`site-staff-save-${s.id}`}>Save</GoldButton>
         <input ref={pick} type="file" accept="image/jpeg,image/png,image/webp" hidden data-testid={`site-staff-photo-input-${s.id}`} onChange={(e) => { if (e.target.files[0]) upload(e.target.files[0]); e.target.value = ""; }} />
@@ -51,7 +68,7 @@ const Row = ({ s, tiers, first, last, onMove, onSaved }) => {
   return (
     <div data-testid={`site-staff-row-${s.id}`} className="border border-white/10 bg-white/[0.02] rounded-sm p-3">
       <div className="flex items-center gap-3">
-        {s.photo ? <img src={src(s.photo)} alt={s.name} className="h-12 w-12 rounded-full object-cover object-top border border-white/10" /> : <div className="h-12 w-12 rounded-full grid place-items-center bg-white/5"><UserRound className="h-5 w-5 text-nex-muted" /></div>}
+        {s.photo ? <FramedPhoto s={s} className="h-12 w-12 shrink-0 rounded-full border border-white/10" /> : <div className="h-12 w-12 rounded-full grid place-items-center bg-white/5"><UserRound className="h-5 w-5 text-nex-muted" /></div>}
         <button type="button" onClick={() => setOpen(!open)} data-testid={`site-staff-open-${s.id}`} className="min-w-0 flex-1 text-left">
           <div className="text-[13px] text-white font-semibold truncate">{s.name}{!s.published && <span className="ml-2 font-mono text-[9px] uppercase text-amber-200">hidden</span>}</div>
           <div className="text-[11px] text-nex-muted truncate">{s.title}</div>

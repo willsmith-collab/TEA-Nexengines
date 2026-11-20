@@ -3,6 +3,22 @@ import axios from "axios";
 
 const ROOT = process.env.REACT_APP_BACKEND_URL || "";
 const src = (p) => (p?.startsWith("/api/") ? `${ROOT}${p}` : p);
+export const staffSrc = src;
+
+/** Headshot framed by per-person zoom / vertical focus so faces read the same size across cards. */
+export function FramedPhoto({ s, testid, className = "" }) {
+  const url = src(s.photo);
+  const contain = s.photo_fit === "contain";
+  return (
+    <div className={`relative overflow-hidden bg-[#0A0612] ${className}`}>
+      {contain && <img src={url} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl" />}
+      <img src={url} alt={s.name} loading="lazy" data-testid={testid}
+        style={{ objectPosition: `50% ${contain ? 0 : s.photo_y ?? 30}%`, transform: `scale(${s.photo_zoom || 1})`, transformOrigin: `50% ${s.photo_y ?? 30}%` }}
+        className={`relative w-full h-full ${contain ? "object-contain object-top" : "object-cover"}`} />
+    </div>
+  );
+}
+
 const initials = (n) => n.split(/\s+/).filter((w) => /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join("");
 
 function StaffCard({ s, i }) {
@@ -11,8 +27,7 @@ function StaffCard({ s, i }) {
       className="group bg-white border border-[#E8E5DA] hover:border-[#C9A227] transition-colors duration-300 flex flex-col animate-in fade-in slide-in-from-bottom-2 fill-mode-both">
       <div className="aspect-[4/5] bg-[#0A0612] overflow-hidden relative">
         {s.photo ? (
-          <img src={src(s.photo)} alt={s.name} loading="lazy" data-testid={`staff-photo-${s.id}`}
-            className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]" />
+          <FramedPhoto s={s} testid={`staff-photo-${s.id}`} className="w-full h-full transition-transform duration-700 group-hover:scale-[1.03]" />
         ) : (
           <div className="w-full h-full grid place-items-center font-display text-5xl text-[#F4D88A]">{initials(s.name)}</div>
         )}
