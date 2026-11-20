@@ -103,7 +103,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         const cash = Math.round((pc.gross_amount - Object.values(pc.split).reduce((a, v) => a + (v || 0), 0) + (pc.split.checking || 0) + (pc.split.tithe || 0)) * 100) / 100;
         return (
         <div className="flex flex-wrap items-center gap-2" data-testid={`fin-paycheck-cash-row-${pc.id}`}>
-          <span className="text-[11px] text-amber-200">{pc.no_cash ? "Ledger only · " : "Not on the Petty Cash register · "}the Cash in Hand ({money(cash)}) hasn't come out of Petty Cash yet.{pc.verified_at && pc.verified_at < "2026-11-01" ? " Approved before the register started (Nov 1) — only record it if you handed this cash out after Nov 1." : ""}</span>
+          {pc.source !== "ministry_work" && <span className="text-[11px] text-amber-200">{pc.no_cash ? "Ledger only · " : "Not on the Petty Cash register · "}the Cash in Hand ({money(cash)}) hasn't come out of Petty Cash yet.{pc.verified_at && pc.verified_at < "2026-11-01" ? " Approved before the register started (Nov 1) — only record it if you handed this cash out after Nov 1." : ""}</span>}
           {pc.source === "ministry_work" ? <>
             <span className="text-[11px] text-emerald-200">Ministry Work net pay {money(cash)} is the only real cash · pay it out from:</span>
             {[["petty", "Petty Cash"], ["bank", "Bank"]].map(([k, l]) => (

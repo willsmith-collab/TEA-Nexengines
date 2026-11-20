@@ -1651,3 +1651,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-11-19 fix: Paycheck pill green if ledger week row has paycheck/invoice OR paid_prev_friday (paycheck/invoice whose pay day, invoice_week, pay_week_override or period_end falls in last Friday's week) — e.g. C. Scott Hyder invoice for work ending Nov 13 paid Nov 20
 - 2026-11-19: DOC pill hover lists the waiting doc titles (compliance returns docs_waiting). Note: Campus Residents Documents tab shows uploads only; signing requests live in Document Engine grid + resident portal
 - 2026-11-19: Resident Documents tab: agreements waiting to sign now listed in red above the signed (green) ones (GET /api/re/documents/signed returns waiting)
+
+## 2026-11-20 · Ministry Work paycheck type
+- Invoice flag `ministry` (InvoiceForm checkbox "Ministry Work (internal pay)"); assigning a line auto-creates paycheck source `ministry_work` (35% floor, rent+PACT ledger rows "covered by ministry", net "net pay · cash disbursed")
+- Approve on a ministry invoice → status paid (method ministry), no bank/employer payment; /receive blocked
+- Net pay disbursed via hand-out-cash {from_account: petty|bank} → fin_cash_register kind `ministry_payout` (only real money)
+- Covered rent excluded from Landlord Payables card and rent-to-landlord (dues ministry_rent, carried through ledger_override)
+- Invoice detail + PDF show Ministry breakdown; Paychecks tab chip + Petty Cash / Bank payout buttons
+- Tests: backend/tests/test_fin_ministry_work_iter364.py (run -n0)

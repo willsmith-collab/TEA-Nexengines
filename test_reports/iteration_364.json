@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the Ministry Work paycheck type on backend and frontend. Backend: 9 of 10 pytest pass (tests/test_fin_ministry_work_iter364.py, run with -n 0). Working: invoice.ministry=true. Assign creates a ministry_work paycheck (verified, no_cash, split 175/125/200). A $300 line follows the floor (105/105/90). Ledger rows have type ministry_work with 'rent · covered by ministry', 'PACT fee · covered by ministry' and 'net pay · cash disbursed'. Approve sets the invoice to paid, method ministry, paid_amount = total, with 0 cash-register rows; /receive returns 409. hand-out-cash posts one ministry_payout row: bank = acct-tea-first-reliance-1403 -200, petty = acct-petty-cash-clearing -90. A second call returns 409 and a bad from_account returns 422. ministry_breakdown is correct and the PDF contains 'covered by ministry' and 'cash disbursed from the bank'. The ministry invoice is left off /fin/landlord-payables and the dues week shows as paid. Regression: a normal invoice still gives employer_paycheck / paycheck_split, and hand-out with no body gives a Petty Cash payroll_float. FAILED: /fin/rent-to-landlord (the landlord passthrough residents map) counts ministry-covered rent as received and as passed to the landlord. Frontend: all checks pass. The fin-inv-form-ministry checkbox works and creating from the UI saves ministry=true. fin-inv-ministry-badge and fin-inv-ministry-breakdown render (empty state, then the assigned rows). On the resident Financial → Paychecks card, the fin-paycheck-item-ministry chip shows and the Petty Cash / Bank buttons replace 'Hand out cash'. The confirm dialogs work. After paying, it shows 'Net pay cash disbursed from the bank' / 'from Petty Cash' and the buttons go away. DB rows were checked. All temporary data was cleaned up (0 leftovers).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/rent-to-landlord (landlord passthrough residents map)", "issue": "Ministry-covered rent is counted as received and as passed through to the landlord. For the temp residents it returned {received:175, passed:175} and {received:105, passed:105}. RCA: dues._paid() handles invoice lines first (lines 159-190). A ministry invoice is auto-'paid', so v['rent'] += 175 with source='invoice', and ministry_rent is never set. The paycheck branch (line 199-201) that sets ministry_rent is skipped, because the paycheck's pay_period_end is inside the invoice-worked range and source is 'invoice'. So ll_rent() in landlord_payables.py:186 subtracts 0. Fix: add 'ministry' to the invoice projection on dues.py line 161. Then, in the invoice loop, when i.get('ministry') add got['rent'] (the settled rent) to v['ministry_rent'].", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/fin/paychecks/{pid}/hand-out-cash (ministry)", "issue": "paychecks.py line 418 always adds the history entry 'Cash handed out · $X from the Petty Cash drawer' before the ministry branch adds 'cash disbursed from the bank'. A bank payout therefore has a wrong Petty Cash history line, and the UI shows it under 'Show money trail'. Make the line 418 message depend on source == 'ministry_work' and from_account."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Paychecks tab · ministry paycheck cash row", "issues": ["Before payout the amber text still says 'the Cash in Hand ($200.00) hasn't come out of Petty Cash yet' next to the Petty Cash/Bank choice. This is misleading for Ministry Work: use 'Net pay not disbursed yet'."]},
+      {"screen": "Invoice details · ministry invoice", "issues": ["The Direction field still says 'Billed by TEA to this employer', but nobody is billed for Ministry Work.", "The 'Resident paychecks · 0 of 0 posted' header shows even though the ministry paycheck exists (expected-paychecks counter; existing behaviour)."]},
+      {"screen": "InvoiceForm", "issues": ["Uses the native browser date pickers (input type=date), not the shadcn calendar. This is the existing pattern."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_ministry_work_iter364.py", "/app/backend/tests/ui_mw_setup.py", "/app/test_reports/pytest/iter364_ministry.xml"],
+  "action_items": [
+    "HIGH: dues._paid(): count rent on ministry invoices as ministry_rent (project 'ministry' on fin_invoices, line 161), so /fin/rent-to-landlord and passthrough ticks do not treat ministry-covered rent as owed to or paid to the landlord.",
+    "Minor: hand_out_cash ministry branch: do not add the 'from the Petty Cash drawer' history entry for bank payouts.",
+    "Minor: change the ministry cash-row copy ('hasn't come out of Petty Cash yet') and the invoice Direction label for ministry invoices.",
+    "Consider: check whether the dashboard Rent Collected / PACT Fee Collected KPIs (ledger-based) should include ministry_work rows. These are covered amounts, not money in. Not verified."
+  ],
+  "critical_code_review_comments": [
+    "dues._paid invoice path ignores inv.ministry, so ministry_rent is only set on paycheck/for_week paths that never run for invoice-backed ministry paychecks.",
+    "hand_out_cash: the first $push history message is written for every source and is wrong for ministry bank payouts.",
+    "paychecks.py (637 lines) and dues.py (675 lines) are close to the 700-line limit."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_ministry_work_iter364.py", "/app/backend/tests/ui_mw_setup.py"],
+  "success_rate": {"backend": "90% (9/10)", "frontend": "100%"},
+  "seed_data_creation": "Only temporary data: re_residents test-mw-<tag>-a/b/c and test-mw-ui-<tag> (first_name TEST_Ministry, not is_test), TEST_MW*/TEST_MWUI* invoices, and their paychecks, ledger rows and fin_cash_register rows (ref = test paycheck ids). All of it was deleted by id; leftover check = 0.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && PYTHONPATH=/app/backend python -m pytest tests/test_fin_ministry_work_iter364.py -n 0 -v (self-cleaning). test_landlord_exclusion is the failing check for the rent-to-landlord bug. UI: `PYTHONPATH=/app/backend python tests/ui_mw_setup.py setup` prints rid/iids/pids. Clean up with `python tests/ui_mw_setup.py rm <rid> <iid1,iid2,...>`. Staff path: /admin/login → signin-identifier/pin → nds-cap-pop-cap_fin_05 (Landlord Invoicing; search the 'Vendor or invoice #' input, then fin-inv-row-<iid>). Paychecks: nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → fin-paycheck-row-<rid> → 'Financial' card → financial-card-paychecks → fin-paycheck-ministry-pay-bank/petty-<pid> (accept the window.confirm).",
+  "rca of the issue": "Reproduce: create a ministry invoice for a resident, assign the line, then submit and approve (auto-paid). GET /api/fin/rent-to-landlord gives residents[rid] = {received:175, passed:175}. Cause: in dues._paid, the invoice branch sets the week's source to 'invoice' and adds rent without ministry_rent. The later paycheck branch, which tags ministry_rent, is skipped for invoice-backed paychecks. Fix: read inv.ministry in the invoice branch and add the settled rent to v['ministry_rent']."
+}

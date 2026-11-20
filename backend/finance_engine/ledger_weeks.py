@@ -174,6 +174,8 @@ async def ledger_override(db, out: dict, rid: str | None = None) -> None:
                 new[f"hold_{k}"] = round(was - now_, 2) if not d else 0.0  # keeps the LOC roll on the old amount until decided
                 new[f"gap_{k}"] = round(max(was - max(now_, 0), 0), 2) if not d else 0.0
             new["relinked"] = bool(old.get("relinked"))
+            if old.get("ministry_rent"):  # rent covered by ministry stays off what's owed to the landlord
+                new["ministry_rent"] = old["ministry_rent"]
             mine[w] = new
 
 

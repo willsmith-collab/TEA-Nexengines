@@ -415,7 +415,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="This paycheck has no Cash in Hand — fix the split with a ledger correction first")
         claim = await db[C["paychecks"]].update_one({"id": pid, "no_cash": pc.get("no_cash"), "cash_handed_at": {"$exists": False}}, {
             "$set": {"no_cash": False, "split": split, "cash_handed_by": actor(user), "cash_handed_at": now()},
-            "$push": {"history": history_entry(user, "verified", "verified", f"Cash handed out · ${n:,.2f} from the Petty Cash drawer")}})
+            "$push": {"history": history_entry(user, "verified", "verified", f"Ministry Work net pay · ${n:,.2f} cash disbursed from {'the bank' if body and body.from_account == 'bank' else 'Petty Cash'}"
+                                               if pc.get("source") == "ministry_work" else f"Cash handed out · ${n:,.2f} from the Petty Cash drawer")}})
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Cash was already handed out — reload")
         if unplaced >= 0.01:
@@ -426,7 +427,7 @@ def build(db, get_user) -> APIRouter:
         if pc.get("source") == "ministry_work":  # only the net is real money: paid out from the bank or the Petty Cash drawer
             src = (body.from_account if body else None) or "petty"
             acct = OPERATING if src == "bank" else _P
-            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"disbursed_from": src}, "$push": {"history": history_entry(user, "verified", "verified", f"Ministry Work net pay · cash disbursed from {'the bank' if src == 'bank' else 'Petty Cash'}")}})
+            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"disbursed_from": src}})
             await reg_post(db, acct, -n, "ministry_payout", pid, f"Ministry Work net pay · cash disbursed to resident ({'bank' if src == 'bank' else 'Petty Cash'}) · {pc.get('employer') or 'Ministry'} · {pc['pay_period_start']}→{pc['pay_period_end']}",
                            user.get("email"), now(), auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid})
             return await get_or_404(db, "paychecks", pid, "Paycheck")
