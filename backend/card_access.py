@@ -73,6 +73,7 @@ CARD_SECTIONS = {
     "cap_par_02": ["Assignments"], "cap_par_03": ["Referrals", "Questionnaires"], "cap_par_04": ["Sponsorships"],
     "cap_par_05": ["Program stats"], "cap_par_06": ["Partner memos"], "cap_sms": ["SMS log", "Rules", "Recipients and opt-outs"], "cap_sms_log": ["Delivered texts", "Sent, failed and skipped"], "cap_fin_ncn_trend": ["Turned red / green today", "Trend arrows", "Progress line (week / month)"],
     "cap_pillar_board": ["Pillar board", "Verification"],
+    "cap_site_staff": ["Supporters page staff", "Photos, titles and bios", "Order and show / hide"],
     BANK: ["Bank accounts", "Citizens ...5039 (primary)", "TEA-First Reliance ...1403", "Petty Cash", "Deposits"],
     DEBT: ["Nov 1 cutover", "Exhibit A / B debt schedule", "Bills", "Monthly outflow calendar", "Operating reimbursements"],
 }
@@ -158,6 +159,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/sch/availability-grid(/|$)", ["cap_sch_01", "cap_sch_04"]),
     _r(r"^/api/sch/(?!portal|public|residents-picker|comm/)", ["cap_sch_01", "cap_sch_02", "cap_sch_04"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02", "cap_sch_04"]),
     _r(r"^/api/people(/|$)", ["cap_people"]),
+    _r(r"^/api/site-admin/staff(/|$)", ["cap_site_staff"]),
     _r(r"^/api/sms/(log|log\.csv)(/|$)", ["cap_sms", "cap_sms_log"]),
     _r(r"^/api/sms/(people|rules|webhooks|simulate-reply)(/|$)", ["cap_sms"]),
     _r(r"^/api/problems(/|$)", ["cap_ops_problems"]),

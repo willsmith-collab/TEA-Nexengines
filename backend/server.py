@@ -3489,9 +3489,15 @@ from documents import put_object as _site_put_object
 api.include_router(build_public_site(db, send_email_safe, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)),
                                      _site_put_object, (os.environ.get("ADMIN_ALERT_EMAILS") or "").split(",")[0].strip()))
 
+from site_staff import build as build_site_staff, startup as _site_staff_startup
+from documents import get_object as _site_get_object
+for _ss in build_site_staff(db, get_current_user, _site_put_object, _site_get_object):
+    api.include_router(_ss)
+
 @app.on_event("startup")
 async def _public_site_startup():
     await _site_startup(db)
+    await _site_staff_startup(db)
 
 # Document Engine — doc_* collections (/api/doc/*)
 from doc_engine import build_doc_engine, startup as _doc_startup

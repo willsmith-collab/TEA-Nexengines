@@ -358,6 +358,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_sch_03", "Scheduler Audit Log", "LIVE",             "live",   "scroll-text",     "Immutable create / edit / cancel / override trail with before-after snapshots",  "sch_audit", "/admin",              1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         ("cap_sms", "SMS",                   "LIVE",             "live",   "send",            "Who gets texts, every text sent or skipped, delivery status and automatic text rules.", "sms_panel", "/admin", 1, 0),
+        ("cap_site_staff", "Website Staff",  "LIVE",             "live",   "users",           "Staff shown on the public Supporters page: photos, titles, short bios and order, PMC first.", "site_staff", "/admin", 1, 0),
         ("cap_sms_log", "SMS Log",           "LIVE",             "live",   "message-square",  "Every text that reached the phone (delivered), with filters for sent, failed and skipped.", "sms_log", "/admin", 1, 0),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -793,13 +794,13 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         for mig, cap_id in (("add_cap_re_conduct", "cap_re_conduct"), ("add_cap_re_notes", "cap_re_notes"),
                             ("add_cap_re_memos", "cap_re_memos"), ("add_cap_fin_review", "cap_fin_review"),
                             ("add_cap_pillar_board", "cap_pillar_board"), ("add_cap_re_lifepass", "cap_re_lifepass"),
-                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18"), ("add_cap_fin_19", "cap_fin_19"), ("add_cap_fin_20", "cap_fin_20"), ("add_cap_sch_04", "cap_sch_04"), ("add_cap_sch_05", "cap_sch_05"), ("add_cap_people", "cap_people"), ("add_cap_sms_log", "cap_sms_log"), ("add_cap_fin_ncn_trend", "cap_fin_ncn_trend")):
+                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18"), ("add_cap_fin_19", "cap_fin_19"), ("add_cap_fin_20", "cap_fin_20"), ("add_cap_sch_04", "cap_sch_04"), ("add_cap_sch_05", "cap_sch_05"), ("add_cap_people", "cap_people"), ("add_cap_sms_log", "cap_sms_log"), ("add_cap_fin_ncn_trend", "cap_fin_ncn_trend"), ("add_cap_site_staff", "cap_site_staff")):
             if mig in doc.get("migrations", []):
                 continue
             tpl = doc.get("capabilities_template", [])
             if not any(c.get("id") == cap_id for c in tpl):
                 new = next(c for c in _default_schema()["capabilities_template"] if c["id"] == cap_id)
-                anchor = "cap_fin_04" if cap_id.startswith("cap_fin") else "cap_p1" if cap_id == "cap_pillar_board" else "cap_sch_03" if cap_id in ("cap_sch_04", "cap_sch_05") else "cap_21" if cap_id == "cap_sms_log" else "cap_re_sa"
+                anchor = "cap_fin_04" if cap_id.startswith("cap_fin") else "cap_p1" if cap_id == "cap_pillar_board" else "cap_sch_03" if cap_id in ("cap_sch_04", "cap_sch_05") else "cap_21" if cap_id in ("cap_sms_log", "cap_site_staff") else "cap_re_sa"
                 at = next((i for i, c in enumerate(tpl) if c.get("id") == anchor), len(tpl))
                 tpl.insert(at, new)
             doc["capabilities_template"] = tpl

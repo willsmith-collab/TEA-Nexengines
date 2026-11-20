@@ -18,6 +18,7 @@ import axios from "axios";
 import { Loader2, Heart } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import StaffSection from "../components/StaffSection";
 import useDocumentMeta from "../hooks/useDocumentMeta";
 
 const API = (process.env.REACT_APP_BACKEND_URL || "") + "/api/site";
@@ -81,6 +82,8 @@ export default function SupportersPage() {
           more person from crisis to career.
         </p>
       </section>
+
+      <StaffSection />
 
       {/* ── Category filter chips ─────────────────────────── */}
       <section className="px-6 lg:px-10 max-w-7xl mx-auto pb-4">

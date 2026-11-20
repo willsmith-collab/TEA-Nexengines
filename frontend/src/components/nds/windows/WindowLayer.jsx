@@ -68,6 +68,7 @@ import ReRoomAssignmentsContent from "@/components/nds/windows/ReRoomAssignments
 import ReIncidentsContent from "@/components/nds/windows/ReIncidentsContent";
 import SmsContent from "@/components/nds/windows/sms/SmsContent";
 import SmsLogContent from "@/components/nds/windows/sms/SmsLogContent";
+import SiteStaffContent from "@/components/nds/windows/site/SiteStaffContent";
 import NcnTrendContent from "@/components/nds/windows/finance/NcnTrendContent";
 import ParAssignmentsContent from "@/components/nds/windows/ParAssignmentsContent";
 import ParReferralsContent from "@/components/nds/windows/ParReferralsContent";
@@ -159,6 +160,7 @@ export const KIND_MAP = {
   re_incidents: { Content: ReIncidentsContent, kicker: "// RESIDENT · INCIDENT REPORTS" },
   sms_panel: { Content: SmsContent, kicker: "// SMS · WHO, WHEN AND WHAT WAS SENT" },
   sms_log: { Content: SmsLogContent, kicker: "// SMS LOG · DELIVERED TEXTS" },
+  site_staff: { Content: SiteStaffContent, kicker: "// WEBSITE · SUPPORTERS PAGE STAFF" },
   fin_ncn_trend: { Content: NcnTrendContent, kicker: "// RESIDENT ACTIONS · NCN COMPLIANCE ANALYSIS" },
   par_assignments: { Content: ParAssignmentsContent, kicker: "// PARTNER · ASSIGNMENTS" },
   par_referrals: { Content: ParReferralsContent, kicker: "// PARTNER · REFERRALS" },
