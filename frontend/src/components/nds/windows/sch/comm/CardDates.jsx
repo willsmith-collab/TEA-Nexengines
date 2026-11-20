@@ -40,7 +40,8 @@ const Resolver = ({ c, onChanged }) => {
     catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
   };
   return (
-    <label onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="mt-0.5 flex items-center gap-1 min-w-0" title="Who is to resolve">
+    <label onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="flex items-center gap-1 min-w-0" title="Who is to resolve">
+      <span className="sm:hidden font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500 shrink-0">To resolve</span>
       <UserCheck className="h-3 w-3 shrink-0 text-slate-500" />
       <select value={c.resolver_id || ""} disabled={busy || c.archived} onChange={(e) => pick(e.target.value)} data-testid={`comm-resolver-${c.id}`} aria-label="Who is to resolve"
         className={`min-w-0 w-full bg-transparent border-0 p-0 font-mono text-[11px] truncate cursor-pointer focus:outline-none disabled:cursor-default ${c.resolver_id ? "text-slate-100" : "text-amber-200"}`}>
@@ -57,13 +58,11 @@ export const CardDates = ({ c, onChanged }) => {
   const hist = c.resolve_history || [];
   return (
     <div className="border-t border-white/5 pt-2">
-      <div data-testid={`comm-dates-${c.id}`} className="grid grid-cols-3 gap-2">
+      <div data-testid={`comm-dates-${c.id}`} className="grid grid-cols-3 gap-x-2 gap-y-2">
         <Cell label="Created" testid={`comm-created-${c.id}`}>{createdDay(c.created_at)}</Cell>
         <Cell label="Start" testid={`comm-start-${c.id}`}>{fmtDay(c.start_date)}</Cell>
-        <div className="min-w-0">
-          <ResolveBy c={c} open={open} setOpen={setOpen} />
-          <Resolver c={c} onChanged={onChanged} />
-        </div>
+        <ResolveBy c={c} open={open} setOpen={setOpen} />
+        <div className="col-span-3 sm:col-span-1 sm:col-start-3 -mt-1.5 min-w-0"><Resolver c={c} onChanged={onChanged} /></div>
       </div>
       {open && (
         <ul data-testid={`comm-resolve-history-${c.id}`} onClick={(e) => e.stopPropagation()}

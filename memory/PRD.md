@@ -1679,3 +1679,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Will's original photo is the size guide (cover, as-is). Heather's and Andrew's tight crops were extended around their untouched original faces (AI filled only the surroundings, then the original pixels were pasted back) and saved at frontend/public/staff/*.jpg. The framing pmc_v3 migration uses place mode (Heather 0.97/8%, Andrew 0.84/15%) so heads match Will's.
 - 2026-06 (v4): the blur is gone. Heather's and Andrew's photos were re-extended into full 4:5 card photos with their real wall carried to the edges (original faces pasted back): /staff/heather-alexander-card.jpg and /staff/andrew-mcdonald-card.jpg. All three use cover at 1×; migration pmc_v4.
 - 2026-06: the staff headshots now sit inside the "Residents & Staff" category on /supporters, and the filter counts include staff. Sponsors, Donors and Supporters stay for other entries in site_supporters.
+
+## 2026-06 · Communications "Who is to resolve"
+- Each card has a resolver_id, required at creation and limited to card members. Any card member can switch it with PUT /api/sch/comm/cards/{cid}/resolver, and the new person gets a text (SMS category comm_resolver). Removing the resolver from the members clears it.
+- A dropdown sits under the Resolve By date on the tile and in the card header; on mobile it gets its own full-width "To resolve" row. Tested in iteration_368.

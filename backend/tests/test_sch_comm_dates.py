@@ -28,7 +28,7 @@ def made(sa):
 
 
 def _new(sa, made, **kw):
-    body = {"title": f"TEST_dates {uuid.uuid4().hex[:6]}", "description": "t", "member_ids": [], "start_date": "2026-11-10", "resolve_by": "2026-12-01", **kw}
+    body = {"title": f"TEST_dates {uuid.uuid4().hex[:6]}", "description": "t", "member_ids": [], "start_date": "2026-11-10", "resolve_by": "2026-12-01", "resolver_id": "293dc85d-6327-46de-923c-db55950ff745", **kw}
     r = sa.post(f"{API}/sch/comm/cards", json=body, timeout=30)
     if r.status_code == 200:
         made.append(r.json()["id"])

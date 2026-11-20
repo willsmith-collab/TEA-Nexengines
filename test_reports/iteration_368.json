@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the Communications 'Who is to resolve' feature end to end as QA SA. Second member was a temporary phoneless TEST_ user (inserted, then deleted), so no real texts were sent by this run. Backend: 15/15 new pytest pass. Create with no/empty resolver gets 422, and so does create with a non-member resolver. Create with self or a member as resolver persists. The list has resolver_id plus members [{id,name}]. PUT /resolver switches the person and the change persists. A non-member or empty user_id gets 422, an unknown card gets 404, and an archived card gets 409. An older card with no resolver returns null and can be set. PATCH that removes the resolver from members clears resolver_id. PATCH that keeps them keeps it. The Resolve By note flow still works. Picking a phoneless person logs no SMS. Regression test_sch_comm_dates.py had broken because its create calls lacked resolver_id; I updated it and it passes 8/8. Frontend: every requested flow passed. The form select lists me ('QA Super Admin (me)') plus the picked members. Create stays disabled until a resolver is picked. Unpicking the chosen member empties the value and disables Create again. The card view select switches and shows the toast 'TEST_UI Resolver is now responsible'. The tile select sits under the Resolve By date (y 279 vs 297). Changing it on the tile does not open the card, the toast shows, and the value survives a reload. Enter on the focused select does not open the card. An older card (resolver unset on my own TEST card) shows amber 'Pick who resolves' and can be set. An archived card has the select disabled on the tile and in the view. The Resolve By history toggle and the note + date-change flow still work, and the resolver is kept after a date change. At 390px nothing overflows (tile 350, doc 390). But the resolver name is cut off badly (see design issues).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/sch/comm/cards (E1's own curl test)", "issue": "Card eaaa15b8-4763-4e48-9aed-6ae314590c5d 'TEST_resolver card' (created 12:56) is still active. Its resolver is Adam Bagley, a real person, and sms_message_logs shows one comm_resolver text with status 'sent' at 12:56:48. A real person was probably texted during E1's verification. Archive that card and avoid real people as resolvers in tests."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Communications tile at 390px", "issues": ["The global mobile rule in index.css:544 (select font-size 16px !important) makes the resolver select 16px inside the 1/3-width Resolve By cell. It is ~84px wide, so the name shows only as 'QA Su…' / 'Adam …', which is hard to read. The Resolve By date also wraps to 2 lines ('Feb 10,\\n2027'). Suggestion: on mobile, put the resolver on its own full-width row (col-span-3) under the date strip."}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_comm_resolver.py", "/app/backend/tests/test_sch_comm_dates.py", "/app/test_reports/pytest/pytest_iter368_resolver.xml"],
+  "action_items": [
+    "Archive E1's leftover card eaaa15b8-4763-4e48-9aed-6ae314590c5d (real person Adam Bagley as resolver; a comm_resolver SMS was sent)",
+    "Mobile: give the tile resolver select more width (own row) so the name is readable with the forced 16px font"
+  ],
+  "critical_code_review_comments": [
+    "CardForm: unpicking the resolver only hides the value (f.resolver_id is kept). Re-checking that member silently re-selects them as resolver. Harmless, but you could clear resolver_id when the member is unpicked.",
+    "CardForm: the resolver option label briefly shows '…' for a newly checked member because CardForm and MemberPicker each fetch /comm/people separately (duplicate request). Sharing one load would fix both.",
+    "Edit card: removing the resolver from members silently clears resolver_id with no warning in the edit form. The card then shows 'Pick who resolves', which is acceptable, but a hint would help.",
+    "Removed users: after a member user is deleted, list/get show them as 'Removed user'. resolver_id may point to such a user and the select still shows that name. Edge case.",
+    "tests/test_sch_comm.py is stale: it creates cards without dates/resolver and depends on a staff account that no longer exists, so 14 tests fail/skip. It needs a rewrite (not caused by this feature alone)."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_comm_resolver.py (new)", "/app/backend/tests/test_sch_comm_dates.py (added resolver_id to _new)"],
+  "success_rate": {"backend": "100% (15/15 new + 8/8 dates regression)", "frontend": "100% of requested flows; 1 mobile readability design issue"},
+  "seed_data_creation": "Temp users test-comm-resolver-* and test-comm-ui-0001 (TEST_, no phone) were inserted and deleted. TEST_ cards created by pytest and the UI ('TEST_UI resolver card' 8e11ea2b-...) are all archived. To simulate an older card I unset resolver_id only on my own TEST card. No real user data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Go to /admin/w/sch_comm with localStorage nex_token = the QA SA token. Only QA SA exists as a qa.* user, so for a 2nd member insert a phoneless TEST_ user into users (see the tmp_user fixture in test_sch_comm_resolver.py) and delete it afterwards. Run with: pytest tests/test_sch_comm_resolver.py tests/test_sch_comm_dates.py -p no:xdist -o addopts=''. The browser clock is Nov 20 2026, so Resolve By must be after that in UI tests."
+}
