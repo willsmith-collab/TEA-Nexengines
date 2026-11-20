@@ -1,0 +1,39 @@
+{
+  "summary": "Supporters page Staff feature tested end-to-end. Backend: 8/9 pytest passed (public GET, 401 without token, admin list/create/patch/validation/photo upload 415+200/public photo fetch/soft delete/404, cap_site_staff in schema, non-SA without the card gets 403, view-only card allows GET but not POST). Frontend: /supporters shows 3 PMC cards in the right order (Will, Heather, Andrew McDonald, J.D.). Every photo loads (naturalWidth 2000/400/1170) and matches the brief: marble, stone wall, gray hair with green shirt. Titles and excerpts show. The supporters filter bar and list still render below (the list is empty, '0'). No overflow at 390px. Admin /admin/w/site_staff: 3 rows. Edit excerpt, Save, then the public page shows it (restored). Down/up reorder shows on the public page (restored). Up is disabled on the first row and down on the last. Hide removes the person from public (restored). Add staff creates a hidden 'New staff member'. Photo upload via the UI works and shows the toast. Remove asks for confirmation and the row is gone. One real bug: once a person who is hidden (every newly added person) has an uploaded photo, the desk thumbnail is broken.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/site/staff/{id}/photo", "issue": "Only returns photos of published people ({published: True}). The desk thumbnail (SiteStaffContent Row img) uses the same URL, so a hidden person with an uploaded photo shows a broken image (naturalWidth 0). This always happens when adding someone, because Add creates a hidden person and the brief says to upload the photo before showing them. Fix: add an authenticated admin photo route (e.g. GET /api/site-admin/staff/{id}/photo, sent with the Bearer token via blob fetch), or let the public route serve hidden people (but not deleted ones)."},
+      {"endpoint": "PATCH /api/site-admin/staff/{id}", "issue": "Finds the row by id with no deleted filter, so soft-deleted rows can still be edited. If published:true is sent, the row comes back as published+deleted. It stays hidden only because public queries also filter deleted. Low risk."},
+      {"endpoint": "_public()", "issue": "Leaks internal fields photo_type, seed, updated_by (an admin email) in the PUBLIC /api/site/staff response. Strip updated_by and deleted_by from the public payload."},
+      {"endpoint": "DELETE /api/site-admin/staff/{id}", "issue": "Soft delete leaves the uploaded object in storage, so orphaned photos build up. Minor."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SiteStaffContent Row thumbnail", "issue": "Broken image (alt text shown) for a hidden person after a photo upload. Caused by the backend photo route issue above.", "selector": "[data-testid^=site-staff-row-] img", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin window site_staff", "issues": ["The kicker '// WEBSITE · SUPPORTERS PAGE STAFF' appears twice in the header (small kicker and title are the same text)"]},
+      {"screen": "Public StaffSection", "issues": ["Every tier has the eyebrow 'STAFF', so the Staff tier will read 'STAFF / Staff'", "Heather's source photo is only 400px wide and looks soft on desktop cards"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_site_staff.py", "/app/test_reports/pytest/site_staff.xml"],
+  "action_items": [
+    "Serve photos of hidden people to the desk: add an admin-auth photo route or relax the published filter on GET /api/site/staff/{id}/photo (keep blocking deleted ones)",
+    "Strip updated_by, deleted_by and seed from the public /api/site/staff payload",
+    "Optional: make PATCH reject soft-deleted rows with 404"
+  ],
+  "critical_code_review_comments": [
+    "site_staff.py photo(): the published filter breaks the admin preview of hidden people",
+    "_public() leaks the admin email (updated_by) on a public endpoint",
+    "SiteStaffContent move(): sends N PATCHes with Promise.all and no rollback. A partial failure leaves the display_order values out of order (minor)"
+  ],
+  "updated_files": ["/app/backend/tests/test_site_staff.py"],
+  "success_rate": {"backend": "89% (8/9)", "frontend": "95%"},
+  "seed_data_creation": "Temporary: TEST_Staff Temp, TEST_Hidden Photo, New staff member (site_staff, hard-deleted by id afterwards). Temporary user test-sitestaff-nosa-0001 (users), deleted. The 3 PMC docs keep the exact seeded name, title, photo_url, excerpt, display_order 0/1/2 and published. Only updated_at/updated_by changed, from the edit and restore.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "PMC ids: Will ad4be0f0-f3ae-4d8e-9ff2-2f35381be5d4, Heather 7d3b0ef4-8d09-4ece-a975-a9e001534bf6, Andrew 6156c6e0-792e-4997-8e36-8915a243729b. test_site_staff.py::test_hidden_person_photo_for_admin_thumbnail is the regression test for the hidden-photo bug. The non-SA 403 test inserts its own temp user with a bcrypt pin_hash and removes it afterwards. Run with: pytest tests/test_site_staff.py -p no:xdist -o addopts=''"
+}

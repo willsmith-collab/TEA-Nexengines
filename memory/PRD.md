@@ -1670,3 +1670,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - The card front and the card header show Created · Start · Resolve By. Older cards use their created date as Start, and "Not set" for Resolve By.
 - Resolve By can only be changed while adding a note (JSON or PDF note), and only by card members. Each change is recorded in card.resolve_history and tagged on the message (resolve_change).
 - A dropdown on Resolve By lists past changes as dates only. Tested in iteration_366.
+
+## 2026-06 · Supporters page: Staff section (PMC tier)
+- Collection `site_staff` (soft delete). The 3 PMC people are seeded once (seed pmc_v1) with the headshots from the old 4 Pillars page (Will = marble photo, Heather = stone wall, Andrew = green shirt), titles from the PMC partner records, and drafted excerpts.
+- Public: GET /api/site/staff, plus /api/site/staff/{id}/photo for uploaded photos. StaffSection sits at the top of /supporters.
+- Desk card cap_site_staff "Website Staff" (modal site_staff, SiteStaffContent) on routes /api/site-admin/staff*: edit, reorder, show/hide, add, remove, photo upload. Tested in iteration_367.

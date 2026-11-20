@@ -50,9 +50,12 @@ class StaffPatch(BaseModel):
     photo_url: Optional[str] = Field(None, max_length=500)
 
 
+PUBLIC_KEYS = ("id", "name", "title", "excerpt", "tier", "display_order", "published", "photo_url")
+
+
 def _public(d: dict) -> dict:
     photo = f"/api/site/staff/{d['id']}/photo?v={d.get('updated_at', '')}" if d.get("photo_path") else d.get("photo_url") or ""
-    return {**{k: v for k, v in d.items() if k != "photo_path"}, "photo": photo}
+    return {**{k: d.get(k) for k in PUBLIC_KEYS}, "photo": photo}
 
 
 async def startup(db):
@@ -79,7 +82,7 @@ def build(db, get_user, put_object, get_object):
 
     @pub.get("/{sid}/photo")
     async def photo(sid: str):
-        d = await db[COLL].find_one({"id": sid, "published": True, "deleted": {"$ne": True}}, {"_id": 0, "photo_path": 1, "photo_type": 1})
+        d = await db[COLL].find_one({"id": sid, "deleted": {"$ne": True}}, {"_id": 0, "photo_path": 1, "photo_type": 1})
         if not d or not d.get("photo_path"):
             raise HTTPException(status_code=404, detail="Not found")
         data, ctype = await asyncio.to_thread(get_object, d["photo_path"])
@@ -100,14 +103,14 @@ def build(db, get_user, put_object, get_object):
     async def edit(sid: str, body: StaffPatch, user=Depends(get_user)):
         patch = {**body.model_dump(exclude_none=True), "updated_at": now(), "updated_by": user.get("email")}
         unset = {"photo_path": "", "photo_type": ""} if body.photo_url is not None else {}
-        r = await db[COLL].find_one_and_update({"id": sid}, {"$set": patch, **({"$unset": unset} if unset else {})}, projection={"_id": 0}, return_document=True)
+        r = await db[COLL].find_one_and_update({"id": sid, "deleted": {"$ne": True}}, {"$set": patch, **({"$unset": unset} if unset else {})}, projection={"_id": 0}, return_document=True)
         if not r:
             raise HTTPException(status_code=404, detail="Not found")
         return _public(r)
 
     @adm.post("/{sid}/photo")
     async def upload(sid: str, file: UploadFile = File(...), user=Depends(get_user)):
-        if not await db[COLL].find_one({"id": sid}, {"_id": 1}):
+        if not await db[COLL].find_one({"id": sid, "deleted": {"$ne": True}}, {"_id": 1}):
             raise HTTPException(status_code=404, detail="Not found")
         if file.content_type not in IMG_TYPES:
             raise HTTPException(status_code=415, detail="Upload a JPG, PNG or WebP photo")
