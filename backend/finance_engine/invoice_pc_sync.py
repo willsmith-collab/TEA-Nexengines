@@ -5,7 +5,7 @@ invoice's week and the line never reached Invoice Paychecks either. This links e
 from datetime import date, timedelta
 
 from .common import C, ENGINE, RESIDENTS, history_entry, new_id, now, post_row
-from .paychecks import SOURCES, SPLIT_BUCKET
+from .paychecks import MINISTRY_NOTE, SOURCES, SPLIT_BUCKET
 
 RENT, CM = 175.0, 125.0
 SYS = {"id": None, "name": "System · invoice paycheck sync", "role": "super_admin"}
@@ -23,7 +23,7 @@ async def _plan(db, rid: str | None = None) -> tuple:
     q = {"resident_id": rid} if rid else {"resident_id": {"$nin": [None, ""]}}
     lines = await db[lc].find({**q, "line_pay": {"$gt": 0}, "paycheck_dismissed": {"$ne": True}}, {"_id": 0}).to_list(50000)
     invs = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "voided": {"$ne": True}, "status": {"$ne": "voided"}},
-                                                              {"_id": 0, "id": 1, "invoice_number": 1, "period_start": 1, "period_end": 1, "vendor_id": 1, "status": 1})}
+                                                              {"_id": 0, "id": 1, "invoice_number": 1, "period_start": 1, "period_end": 1, "vendor_id": 1, "status": 1, "ministry": 1})}
     rids = list({x["resident_id"] for x in lines})
     pcs = {p["id"]: p async for p in db[pc].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
                                                  {"_id": 0, "id": 1, "resident_id": 1, "gross_amount": 1, "pay_period_end": 1, "invoice_id": 1, "invoice_line_id": 1, "source_info": 1})}
@@ -160,10 +160,12 @@ async def sync(db, rid: str | None = None, dry: bool = False) -> dict:
             continue
         split = default_split(g, ln["resident_id"])  # Safety Floor under $428.57 (35% Rent, 35% PACT Fee, 30% resident); else Rent + PACT Fee, rest Cash in Hand
         vn = vendors.get(inv.get("vendor_id"), "Employer")
-        what = f"Auto-logged from labor invoice {inv['invoice_number']} · ledger only, no cash movement"
+        mw = bool(inv.get("ministry"))
+        what = (f"Ministry Work from invoice {inv['invoice_number']} · Rent & PACT Fee covered by ministry (no money moves) · net pay is cash disbursed to the resident"
+                if mw else f"Auto-logged from labor invoice {inv['invoice_number']} · ledger only, no cash movement")
         await db[pc].insert_one({
             "id": pid, "resident_id": ln["resident_id"], "pay_period_start": inv["period_start"], "pay_period_end": inv["period_end"], "employer": vn,
-            "gross_amount": g, "source": "employer_paycheck", "split": split, "notes": what,
+            "gross_amount": g, "source": "ministry_work" if mw else "employer_paycheck", "split": split, "notes": what,
             "source_info": {"kind": "invoice", "invoice_id": inv["id"], "invoice_short_id": inv["invoice_number"], "line_id": ln["id"],
                             "label": f"Labor invoice {inv['invoice_number']} · work {inv['period_start']} → {inv['period_end']}", "work_start": inv["period_start"], "work_end": inv["period_end"]},
             "invoice_id": inv["id"], "invoice_line_id": ln["id"], "status": "verified", "no_cash": True, "self_reported_at": ts, "self_reported_by": SYS,
@@ -172,8 +174,9 @@ async def sync(db, rid: str | None = None, dry: bool = False) -> dict:
         ids = []
         for k, amt in split.items():
             if amt > 0:
-                t = await post_row(db, SYS, resident_id=ln["resident_id"], type=SOURCES["employer_paycheck"], bucket=SPLIT_BUCKET[k], amount=amt, direction="credit",
-                                   description=f"{vn} · {k.replace('_', ' ')} · {inv['period_start']}→{inv['period_end']}", reference_id=pid, reference_type="fin_paychecks")
+                note = f" · {MINISTRY_NOTE[k]}" if mw and k in MINISTRY_NOTE else ""
+                t = await post_row(db, SYS, resident_id=ln["resident_id"], type=SOURCES["ministry_work" if mw else "employer_paycheck"], bucket=SPLIT_BUCKET[k], amount=amt, direction="credit",
+                                   description=f"{vn} · {'PACT fee' if mw and k == 'case_management' else 'net pay' if mw and k == 'checking' else k.replace('_', ' ')}{note} · {inv['period_start']}→{inv['period_end']}", reference_id=pid, reference_type="fin_paychecks")
                 ids.append(t["id"])
         await db[pc].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
         made.append(pid)

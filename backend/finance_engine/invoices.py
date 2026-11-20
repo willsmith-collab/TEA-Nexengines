@@ -40,6 +40,7 @@ class InvoiceIn(BaseModel):
     period_start: str
     period_end: str
     self_reported: bool = False
+    ministry: bool = False  # Ministry Work: internal pay — Rent & PACT covered by ministry, only the net is real cash
     lines: List[LineIn] = []
 
 
@@ -148,7 +149,7 @@ def build(db, get_user) -> APIRouter:
         doc = {"id": iid, "vendor_id": body.vendor_id, "resident_ids": rids,
                "invoice_number": body.invoice_number.strip() or f"INV-{ts[:10].replace('-', '')}-{iid[:4].upper()}",
                "invoice_date": body.invoice_date, "period_start": body.period_start, "period_end": body.period_end,
-               "pay_date": pay_friday(body.period_end, body.self_reported), "board_week": pay_friday(body.period_end, body.self_reported), "self_reported": body.self_reported,
+               "pay_date": pay_friday(body.period_end, body.self_reported), "board_week": pay_friday(body.period_end, body.self_reported), "self_reported": body.self_reported, "ministry": body.ministry,
                "status": "draft", "voided": False, "total_amount": 0.0, "paid_amount": 0.0, "payments": [],
                "document_url": None, "submitted_by": None, "submitted_at": None, "approved_by": None,
                "approved_at": None, "paid_by": None, "paid_at": None, "void_reason": None,
@@ -208,7 +209,18 @@ def build(db, get_user) -> APIRouter:
         names = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip()
                  async for x in db[RESIDENTS].find({"id": {"$in": need}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
         from .invoice_pdf import resident_rows  # noqa: PLC0415
-        return {**(await _with_vendor([inv]))[0], "lines": lines, "resident_breakdown": resident_rows(lines, names, ids), **extra}
+        mb = []
+        if inv.get("ministry"):
+            pcs = {p["id"]: p async for p in db[C["paychecks"]].find({"id": {"$in": [x["paycheck_id"] for x in lines if x.get("paycheck_id")]}, "status": {"$ne": "voided"}}, {"_id": 0})}
+            for x in lines:
+                p = pcs.get(x.get("paycheck_id"))
+                if p:
+                    sp = p.get("split") or {}
+                    mb.append({"resident_id": p["resident_id"], "name": names.get(p["resident_id"]) or x.get("resident_name") or "—", "paycheck_id": p["id"], "gross": p["gross_amount"],
+                               "rent": sp.get("rent") or 0, "pact": sp.get("case_management") or 0, "savings": sp.get("savings") or 0, "loan": sp.get("loan") or 0,
+                               "cash": round((sp.get("checking") or 0) + (sp.get("tithe") or 0), 2), "disbursed": bool(p.get("cash_handed_at")),
+                               "disbursed_from": {"bank": "the bank", "petty": "Petty Cash"}.get(p.get("disbursed_from"))})
+        return {**(await _with_vendor([inv]))[0], "lines": lines, "resident_breakdown": resident_rows(lines, names, ids), "ministry_breakdown": mb, **extra}
 
     @r.post("/{iid}/lines", status_code=201)
     async def add_line(iid: str, body: LineIn, user=Depends(get_user)):  # noqa: ARG001
@@ -305,6 +317,12 @@ def build(db, get_user) -> APIRouter:
         if missing := [r for r in inv.get("resident_ids") or [] if r not in paid_rids]:
             nm = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip() async for x in db[RESIDENTS].find({"id": {"$in": missing}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
             raise HTTPException(status_code=422, detail=f"No pay line for {', '.join(nm.get(r, 'a resident') for r in missing)} · use 'Assign to resident' on the line that is their pay, so their paycheck is created")
+        if inv.get("ministry"):  # nobody pays this invoice: Rent & PACT are covered by ministry, the net is paid out from each paycheck
+            ts = now()
+            pay = {"amount": inv["total_amount"], "txn_ids": [], "paid_by": actor(user), "paid_at": ts, "received_on": ts[:10], "method": "ministry",
+                   "memo": "Ministry Work · Rent & PACT covered by ministry · no money in"}
+            return _view(await _move(inv, "submitted", "paid", {"approved_by": actor(user), "approved_at": ts, "paid_by": actor(user), "paid_at": ts,
+                                                                 "paid_amount": inv["total_amount"], "payments": [pay]}))
         return _view(await _move(inv, "submitted", "approved", {"approved_by": actor(user), "approved_at": now()}))
 
     @r.patch("/{iid}/pay")
@@ -347,6 +365,8 @@ def build(db, get_user) -> APIRouter:
         """Employer paid a labor invoice TEA billed: full amount only, no resident ledger rows."""
         require_super(user, "record employer payments")
         inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv.get("ministry"):
+            raise HTTPException(status_code=409, detail="Ministry Work invoices aren't paid by anyone · Rent & PACT are covered by ministry and the net is paid out from each paycheck")
         if inv.get("flow") != "receivable" or inv["status"] != "approved":
             raise HTTPException(status_code=409, detail="Only labor invoices awaiting payment can be marked paid")
         if body.method not in RECEIVE_METHODS:

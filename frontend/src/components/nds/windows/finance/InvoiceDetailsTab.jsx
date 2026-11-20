@@ -57,7 +57,7 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
       </div>
       <InvoiceActions inv={inv} onChanged={reload} onDeleted={onDeleted} />
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <Field label="Vendor">{inv.vendor_name} ({inv.vendor_type})</Field>
+        <Field label="Vendor">{inv.vendor_name} ({inv.vendor_type}){inv.ministry && <span data-testid="fin-inv-ministry-badge" className="ml-2 px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/10 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase">Ministry Work</span>}</Field>
         <Field label="Invoice #">{inv.invoice_number}</Field>
         <Field label="Invoice date">{inv.invoice_date}</Field>
         <Field label="Period">{inv.period_start} → {inv.period_end}</Field>
@@ -71,6 +71,7 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
         {inv.cycle && <Field label="Cycle">{inv.cycle}</Field>}
         {inv.memo && <Field label="Memo">{inv.memo}</Field>}
       </div>
+      {inv.ministry && <MinistryBreakdown rows={inv.ministry_breakdown || []} />}
       <ResidentBreakdown rows={inv.resident_breakdown} iid={inv.id} canAssign={isSuper && !inv.legacy_import && inv.status !== "voided"} onDone={reload} />
       {inv.legacy_import && (
         <div data-testid="fin-inv-legacy-note" className="space-y-2 p-3 border border-white/10 rounded-sm bg-white/[0.02]">
@@ -96,6 +97,24 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+const m2 = (n) => `$${Number(n || 0).toFixed(2)}`;
+function MinistryBreakdown({ rows }) {
+  return (
+    <div data-testid="fin-inv-ministry-breakdown" className="rounded-sm border border-emerald-400/30 bg-emerald-500/[0.05] p-3 space-y-2 text-xs">
+      <p className="text-emerald-200">Ministry Work · Rent & PACT Fee are covered by ministry (no money moves, nothing to the landlord or operations). Only the net pay is real cash.</p>
+      {!rows.length ? <p className="text-nex-muted">Assign each line to a resident to create their Ministry Work paycheck.</p> : rows.map((r) => (
+        <div key={r.paycheck_id} data-testid={`fin-inv-ministry-${r.paycheck_id}`} className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className="text-nex-silver font-medium">{r.name} · {m2(r.gross)}</span>
+          <span>Rent {m2(r.rent)} <span className="text-emerald-300">covered by ministry</span></span>
+          <span>PACT Fee {m2(r.pact)} <span className="text-emerald-300">covered by ministry</span></span>
+          {r.savings > 0 && <span>Savings {m2(r.savings)}</span>}
+          {r.loan > 0 && <span>LOC payback {m2(r.loan)}</span>}
+          <span>Net pay {m2(r.cash)} <span className={r.disbursed ? "text-sky-300" : "text-amber-300"}>{r.disbursed ? `cash disbursed${r.disbursed_from ? ` from ${r.disbursed_from}` : ""}` : "cash to disburse"}</span></span>
+        </div>))}
     </div>
   );
 }

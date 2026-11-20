@@ -38,7 +38,7 @@ SOURCES = [("paychecks", "Paycheck"), ("penalties", "Penalty / NCN"), ("rent_rol
 LIVE = {"excluded_from_balance": {"$ne": True}, "type": {"$nin": ["assessment", "assessment_roll"]}}  # weekly charges are non-cash
 SHORT = {"deposit": "Deposit", "withdrawal": "Cash out", "transfer": "Transfer", "fee": "Program fee", "payment": "Payment", "disbursement": "Disbursement",
          "adjustment": "Adjustment", "correction": "Correction", "loan_taken": "Line of credit extended", "loan_repaid": "Line of credit repaid", "savings_deposit": "Saved",
-         "savings_withdrawal": "Savings withdrawn", "penalty": "NCN / penalty", "paycheck_split": "Paycheck", "outside_income": "Outside income",
+         "savings_withdrawal": "Savings withdrawn", "penalty": "NCN / penalty", "paycheck_split": "Paycheck", "outside_income": "Outside income", "ministry_work": "Ministry Work",
          "recoupment": "Recoupment", "archive_sweep": "Archive sweep", "archive_return": "Archive return", "archive_redirect": "Archive redirect", "life_llc_margin": "LIFE LLC margin"}
 ET = ZoneInfo("America/New_York")
 _TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "savings", "savings_withdrawal": "savings", "penalty": "penalty", "paycheck_split": "payroll"}

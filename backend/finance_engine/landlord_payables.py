@@ -86,7 +86,7 @@ def build(db, get_user) -> APIRouter:
     async def card(checks_from: Optional[str] = None, checks_to: Optional[str] = None, user=Depends(get_user)):
         cf, ct = checks_from or CHECKS_FROM, checks_to or CHECKS_TO
         ll = await db[C["vendors"]].find_one({"type": "landlord", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "name": 1}) or {"id": None, "name": "Landlord"}
-        invs = [i async for i in db[C["invoices"]].find({"flow": "receivable", "voided": {"$ne": True}, "status": {"$nin": ["voided", "rejected"]}, "$or": [{"archived": {"$ne": True}}, {"status": "paid"}]},
+        invs = [i async for i in db[C["invoices"]].find({"flow": "receivable", "ministry": {"$ne": True}, "voided": {"$ne": True}, "status": {"$nin": ["voided", "rejected"]}, "$or": [{"archived": {"$ne": True}}, {"status": "paid"}]},
                                                          {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "status": 1, "invoice_date": 1, "submitted_at": 1, "created_at": 1,
                                                           "total_amount": 1, "paid_amount": 1, "payments": 1, "period_start": 1, "period_end": 1})]
         lines = await db[C["invoice_lines"]].find({"invoice_id": {"$in": [i["id"] for i in invs]}}, {"_id": 0, "invoice_id": 1, "resident_id": 1, "resident_name": 1, "line_pay": 1,
@@ -183,8 +183,9 @@ def build(db, get_user) -> APIRouter:
         await apply_moves(db, paid)
         t = friday(date.today())
         pt, ticks = await passthrough(db)
-        rec = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t)) for rid, wp in paid.items()}
-        gone = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t and passed(pt, ticks, rid, w.isoformat(), v["rent"]))) for rid, wp in paid.items()}
+        ll_rent = lambda v: max((v["rent"] or 0) - (v.get("ministry_rent") or 0), 0)  # noqa: E731  ministry-covered rent is never owed on to the landlord
+        rec = {rid: _r(sum(ll_rent(v) for w, v in wp.items() if LANDLORD_START <= w <= t)) for rid, wp in paid.items()}
+        gone = {rid: _r(sum(ll_rent(v) for w, v in wp.items() if LANDLORD_START <= w <= t and passed(pt, ticks, rid, w.isoformat(), ll_rent(v)))) for rid, wp in paid.items()}
         ll = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         named, all_checks = {}, 0.0
         async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": LANDLORD_START.isoformat()},

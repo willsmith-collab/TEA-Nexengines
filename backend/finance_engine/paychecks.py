@@ -1,7 +1,7 @@
 """fin_paychecks — paycheck self-reporting, split verification, and ledger posting on verify."""
 import re
 from datetime import date
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -9,7 +9,8 @@ from pymongo.errors import DuplicateKeyError
 
 from .common import BUCKETS, C, ENGINE, actor, derive_balances, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
 
-SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income", "cash_payment": "deposit"}
+SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income", "cash_payment": "deposit", "ministry_work": "ministry_work"}
+MINISTRY_NOTE = {"rent": "covered by ministry", "case_management": "covered by ministry", "checking": "cash disbursed"}
 SPLIT_KEYS = ("tithe", "rent", "case_management", "savings", "loan", "checking")
 SPLIT_BUCKET = {"rent": "escrow", "case_management": "program_fee", "savings": "savings", "loan": "loan", "checking": "checking"}
 STATUSES = {"pending_verification", "verified", "flagged", "voided"}
@@ -36,6 +37,10 @@ class Split(BaseModel):
 class Received(BaseModel):
     check: float = Field(0, ge=0)  # deposited into the bank (...1403)
     cash: float = Field(0, ge=0)  # into the Petty Cash drawer
+
+
+class HandOutIn(BaseModel):
+    from_account: Literal["petty", "bank"] = "petty"  # Ministry Work net pay: Petty Cash drawer or the bank
 
 
 class PaycheckIn(BaseModel):
@@ -219,7 +224,7 @@ def build(db, get_user) -> APIRouter:
         require_intake(body.entry, user)
         if body.source == "cash_payment" and ((body.split.checking or 0) > 0 or (body.split.tithe or 0) > 0):
             raise HTTPException(status_code=422, detail="A cash payment stays with TEA — put it in Rent, PACT Fee, Line of Credit payback or Savings, not Cash in Hand or tithe")
-        if body.source in ("employer_paycheck", "outside_income") and not body.legacy_backfill:  # owner: every paycheck comes from an invoice
+        if body.source in ("employer_paycheck", "outside_income", "ministry_work") and not body.legacy_backfill:  # owner: every paycheck comes from an invoice
             raise HTTPException(status_code=422, detail="Every paycheck must come from an invoice. Create the employer invoice first "
                                                         "(use LIFE LLC / OUTSIDE SOURCE INCOME when the employer isn't known), then log it from that invoice.")
         if body.source == "employer_paycheck":
@@ -317,7 +322,8 @@ def build(db, get_user) -> APIRouter:
         pcs = await db[C["paychecks"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)
         pcs.sort(key=lambda p: (p.get("for_week") or p.get("pay_period_end") or "", p.get("created_at") or ""), reverse=True)  # by pay week, not by when it was typed
         from .cash_ledger import PETTY, REG  # noqa: PLC0415
-        on_reg = set(await db[REG].distinct("ref", {"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt"]}, "archived": {"$ne": True},
+        from .cash_ledger import OPERATING  # noqa: PLC0415
+        on_reg = set(await db[REG].distinct("ref", {"account_id": {"$in": [PETTY, OPERATING]}, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}, "archived": {"$ne": True},
                                                     "ref": {"$in": [p["id"] for p in pcs if p.get("status") == "verified"]}}))
         for p in pcs:
             p["cash_registered"] = p["id"] in on_reg
@@ -390,13 +396,13 @@ def build(db, get_user) -> APIRouter:
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
     @r.post("/{pid}/hand-out-cash")
-    async def hand_out_cash(pid: str, user=Depends(get_user)):
+    async def hand_out_cash(pid: str, body: Optional[HandOutIn] = None, user=Depends(get_user)):
         """Auto-logged invoice paychecks were approved ledger-only; a super admin hands out the Cash in Hand now and Petty Cash drops by it."""
         if user.get("role") != "super_admin":
             raise HTTPException(status_code=403, detail="Only a super admin can hand out cash")
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
-        from .cash_ledger import PETTY, REG  # noqa: PLC0415
-        posted = await db[REG].find_one({"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
+        from .cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
+        posted = await db[REG].find_one({"account_id": {"$in": [PETTY, OPERATING]}, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
         if pc["status"] != "verified" or pc.get("archived") or (posted and not pc.get("no_cash")):
             raise HTTPException(status_code=409, detail="Only an approved paycheck whose cash isn't on the Petty Cash register yet can be recorded")
         from .cash_ledger import cash_out  # noqa: PLC0415
@@ -417,6 +423,13 @@ def build(db, get_user) -> APIRouter:
                            description=f"{pc.get('employer') or 'Paycheck'} · checking · {pc['pay_period_start']}→{pc['pay_period_end']} · cash handed out",
                            reference_id=pid, reference_type="fin_paychecks")
         from .cash_ledger import PETTY as _P, is_invoiced, post as reg_post  # noqa: PLC0415
+        if pc.get("source") == "ministry_work":  # only the net is real money: paid out from the bank or the Petty Cash drawer
+            src = (body.from_account if body else None) or "petty"
+            acct = OPERATING if src == "bank" else _P
+            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"disbursed_from": src}, "$push": {"history": history_entry(user, "verified", "verified", f"Ministry Work net pay · cash disbursed from {'the bank' if src == 'bank' else 'Petty Cash'}")}})
+            await reg_post(db, acct, -n, "ministry_payout", pid, f"Ministry Work net pay · cash disbursed to resident ({'bank' if src == 'bank' else 'Petty Cash'}) · {pc.get('employer') or 'Ministry'} · {pc['pay_period_start']}→{pc['pay_period_end']}",
+                           user.get("email"), now(), auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid})
+            return await get_or_404(db, "paychecks", pid, "Paycheck")
         inv = await is_invoiced(db, pc)
         await reg_post(db, _P, -n, "payroll_float" if inv else "cash_back", pid,
                        f"{'Payday float' if inv else 'Cash-back to resident'} · cash handed out by a super admin · {pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}",

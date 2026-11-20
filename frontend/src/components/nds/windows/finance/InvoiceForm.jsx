@@ -11,7 +11,7 @@ export default function InvoiceForm({ onDone, onCancel, vendorId, prefill }) {
   const [residents, setResidents] = useState([]);
   const [q, setQ] = useState("");
   const { line: preLine, ...preF } = prefill || {};
-  const [f, setF] = useState({ vendor_id: vendorId || "", invoice_number: "", invoice_date: today(), period_start: today(), period_end: today(), self_reported: false, resident_ids: [], ...preF });
+  const [f, setF] = useState({ vendor_id: vendorId || "", invoice_number: "", invoice_date: today(), period_start: today(), period_end: today(), self_reported: false, ministry: false, resident_ids: [], ...preF });
   const [line, setLine] = useState(preLine || { description: "", quantity: "1", unit_amount: "", bucket: "escrow" });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -49,6 +49,9 @@ export default function InvoiceForm({ onDone, onCancel, vendorId, prefill }) {
         {L({ label: "Period end", children: <input type="date" required value={f.period_end} onChange={set("period_end")} data-testid="fin-inv-form-end" className={`${field} w-full`} /> })}
         <label className="flex items-center gap-2 pt-5 text-sm text-nex-silver">
           <input type="checkbox" checked={f.self_reported} onChange={set("self_reported")} data-testid="fin-inv-form-self-reported" className="accent-[#d4af37]" /> Self-reported
+        </label>
+        <label className="flex items-center gap-2 text-xs text-emerald-200" title="Internal ministry pay: Rent & PACT Fee are covered by ministry (no money moves); only the net is paid out as cash from the bank or Petty Cash">
+          <input type="checkbox" checked={f.ministry} onChange={set("ministry")} data-testid="fin-inv-form-ministry" className="accent-emerald-500" /> Ministry Work (internal pay)
         </label>
       </div>
       <div className="space-y-1">

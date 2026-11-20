@@ -66,6 +66,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         <Chip tone={tone} data-testid={`fin-paycheck-item-status-${pc.id}`}>{label}</Chip>
         {pc.legacy_import && <Chip tone="grey" data-testid={`fin-paycheck-item-imported-${pc.id}`}>Imported</Chip>}
         {pc.received && <span data-testid={`fin-paycheck-item-received-${pc.id}`} className="font-mono text-[10px] text-sky-200">Paid by {[pc.received.check ? `check ${money(pc.received.check)} → bank` : "", pc.received.cash ? `cash ${money(pc.received.cash)} → Petty Cash` : ""].filter(Boolean).join(" + ")}</span>}
+        {pc.source === "ministry_work" && <Chip tone="green" data-testid={`fin-paycheck-item-ministry-${pc.id}`}>Ministry Work · Rent & PACT covered by ministry</Chip>}
         {pc.source_info?.kind === "invoice" && (
           <button type="button" disabled={!pc.invoice_id} onClick={() => setInvOpen(true)} title={`${pc.source_info.label || ""}${pc.invoice_id ? " · click to view the invoice" : ""}`} data-testid={`fin-paycheck-item-invoice-${pc.id}`}
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/10 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase hover:bg-emerald-500/25 transition-colors disabled:cursor-default">
@@ -87,7 +88,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       <div className="text-[11px] text-nex-muted">
         Reported {when(pc.self_reported_at)} by {pc.self_reported_by?.name || "—"}
         {pc.verified_at && <> · Verified {when(pc.verified_at)} by {pc.verified_by?.name}</>}
-        {pc.cash_handed_at && <span data-testid={`fin-paycheck-cash-handed-${pc.id}`} className="text-emerald-300"> · Cash handed out {when(pc.cash_handed_at)} by {pc.cash_handed_by?.name || "—"}</span>}
+        {pc.cash_handed_at && <span data-testid={`fin-paycheck-cash-handed-${pc.id}`} className="text-emerald-300"> · {pc.source === "ministry_work" ? `Net pay cash disbursed from ${pc.disbursed_from === "bank" ? "the bank" : "Petty Cash"}` : "Cash handed out"} {when(pc.cash_handed_at)} by {pc.cash_handed_by?.name || "—"}</span>}
         {pc.notes && <> · <span className="text-nex-silver/80">{pc.notes}</span></>}
       </div>
       {pc.status === "flagged" && !pc.archived && (
@@ -103,8 +104,13 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         return (
         <div className="flex flex-wrap items-center gap-2" data-testid={`fin-paycheck-cash-row-${pc.id}`}>
           <span className="text-[11px] text-amber-200">{pc.no_cash ? "Ledger only · " : "Not on the Petty Cash register · "}the Cash in Hand ({money(cash)}) hasn't come out of Petty Cash yet.{pc.verified_at && pc.verified_at < "2026-11-01" ? " Approved before the register started (Nov 1) — only record it if you handed this cash out after Nov 1." : ""}</span>
-          <button type="button" disabled={busy || !(cash > 0)} data-testid={`fin-paycheck-hand-cash-${pc.id}`} className={btnGreen}
-            onClick={async () => { if (!window.confirm(`Hand out ${money(cash)} cash? Petty Cash goes down by this amount.`)) return; setBusy(true); try { await finApi.post(`/paychecks/${pc.id}/hand-out-cash`); toast.success("Cash handed out · Petty Cash updated"); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } }}>Hand out cash</button>
+          {pc.source === "ministry_work" ? <>
+            <span className="text-[11px] text-emerald-200">Ministry Work net pay {money(cash)} is the only real cash · pay it out from:</span>
+            {[["petty", "Petty Cash"], ["bank", "Bank"]].map(([k, l]) => (
+              <button key={k} type="button" disabled={busy || !(cash > 0)} data-testid={`fin-paycheck-ministry-pay-${k}-${pc.id}`} className={btnGreen}
+                onClick={async () => { if (!window.confirm(`Disburse ${money(cash)} Ministry Work net pay from ${l}?`)) return; setBusy(true); try { await finApi.post(`/paychecks/${pc.id}/hand-out-cash`, { from_account: k }); toast.success(`Net pay disbursed from ${l}`); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } }}>{l}</button>))}
+          </> : <button type="button" disabled={busy || !(cash > 0)} data-testid={`fin-paycheck-hand-cash-${pc.id}`} className={btnGreen}
+            onClick={async () => { if (!window.confirm(`Hand out ${money(cash)} cash? Petty Cash goes down by this amount.`)) return; setBusy(true); try { await finApi.post(`/paychecks/${pc.id}/hand-out-cash`); toast.success("Cash handed out · Petty Cash updated"); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } }}>Hand out cash</button>}
         </div>);
       })()}
       <WaterfallAlert pc={pc} onChanged={onChanged} />

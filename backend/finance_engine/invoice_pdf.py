@@ -187,6 +187,22 @@ def invoice_pdf(inv: dict, res_rows: list, remit: dict | None = None) -> bytes:
         c.drawRightString(cols[2] - 12, y, f"{reg:g}" + (f" + {ot:g} OT" if ot else ""))
         c.drawRightString(cols[3] - 4, y, _money(sum(r["total"] or 0 for r in res_rows)))
         y -= 17
+    for m in inv.get("ministry_breakdown") or []:  # Ministry Work: Rent & PACT covered internally, only the net is cash
+        if y < floor + 40:
+            c.showPage()
+            y = h - 0.85 * inch
+        c.setFont("Helvetica-Bold", 9)
+        c.setFillColor(INK)
+        c.drawString(cols[0] + 4, y - 4, f"{m['name']} · Ministry Work {_money(m['gross'])}")
+        c.setFont("Helvetica", 9)
+        c.setFillColor(MUTED)
+        parts = [f"Rent {_money(m['rent'])} covered by ministry", f"PACT Fee {_money(m['pact'])} covered by ministry"]
+        parts += [f"Savings {_money(m['savings'])}"] if m["savings"] else []
+        parts += [f"LOC payback {_money(m['loan'])}"] if m["loan"] else []
+        parts.append(f"Net pay {_money(m['cash'])} cash disbursed" + (f" from {m['disbursed_from']}" if m.get("disbursed_from") else ""))
+        c.setFont("Helvetica", 8)
+        c.drawString(cols[0] + 12, y - 16, " · ".join(parts)[:160])
+        y -= 30
     if y - 20 < floor:
         c.showPage()
         y = h - 0.75 * inch + 20

@@ -164,7 +164,7 @@ async def on_paycheck_verified(db, pc: dict, by: str) -> None:
 
 
 async def on_paycheck_voided(db, pid: str, by: str, reason: str) -> None:
-    for k in ("payroll_float", "check_deposit", "cash_back", "cash_receipt"):
+    for k in ("payroll_float", "check_deposit", "cash_back", "cash_receipt", "ministry_payout"):
         await reverse(db, k, pid, by, f"paycheck voided · {reason}")
 
 

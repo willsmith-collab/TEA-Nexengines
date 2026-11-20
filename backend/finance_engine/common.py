@@ -26,6 +26,7 @@ TYPES = {
     "penalty": "NCN restitution, portal breach charge, forfeiture",
     "paycheck_split": "Gross paycheck intake, splits into bucket rows",
     "outside_income": "Self-reported outside income",
+    "ministry_work": "Ministry Work (rent & PACT covered by ministry)",
     "recoupment": "Agency or foundation recoupment",
     "archive_sweep": "Resident archived: balance moved to Archived Funds",
     "archive_return": "Resident unarchived: balance returned from Archived Funds",
