@@ -17,10 +17,10 @@ SEED = [
      "Will leads the Project Management Committee and oversees executive administration and finance for The Exchange Alliance. "
      "As founder of The Life Foundation, he brings his own journey from homelessness to military service and housing advocacy "
      "to every resident's path toward lasting stability."),
-    ("Heather Alexander", "PMC Lead — Clinical Oversight & Vocational Track", ASSET + "bt92we35_Heather%20Profile%20Pic.jpg",
+    ("Heather Alexander", "PMC Lead — Clinical Oversight & Vocational Track", "/staff/heather-alexander.jpg",
      "Heather leads clinical oversight and the vocational track. She keeps each resident's recovery and wellness care on course "
      "while they build the practical and job skills they need to support themselves."),
-    ("Andrew McDonald, J.D.", "PMC Lead — Legal, Residential & Logistics", ASSET + "ecslgs34_20260813_100547000_iOS.png",
+    ("Andrew McDonald, J.D.", "PMC Lead — Legal, Residential & Logistics", "/staff/andrew-mcdonald.jpg",
      "Andrew, an attorney, leads legal advocacy, residential operations and logistics. He keeps the program compliant, "
      "stands up for residents' rights and makes sure homes, moves and day-to-day logistics run smoothly."),
 ]
@@ -38,9 +38,9 @@ class StaffIn(BaseModel):
     display_order: int = 0
     published: bool = True
     photo_url: str = Field("", max_length=500)
-    photo_fit: str = Field("cover", pattern="^(cover|contain)$")
+    photo_fit: str = Field("cover", pattern="^(cover|place)$")
     photo_zoom: float = Field(1.0, ge=0.5, le=3.0)
-    photo_y: int = Field(30, ge=0, le=100)
+    photo_y: int = Field(30, ge=-100, le=100)
 
 
 class StaffPatch(BaseModel):
@@ -54,7 +54,10 @@ class StaffPatch(BaseModel):
 
 
 PUBLIC_KEYS = ("id", "name", "title", "excerpt", "tier", "display_order", "published", "photo_url", "photo_fit", "photo_zoom", "photo_y")
-FRAMING = {"Will Smith": ("cover", 1.8, 38), "Heather Alexander": ("cover", 1.12, 30), "Andrew McDonald, J.D.": ("contain", 1.0, 0)}
+# Will's photo is the guide (as-is); the tighter crops are placed smaller so heads match his
+# Heather's and Andrew's originals were tight crops: extended around the untouched original face so heads match Will's
+FRAMING = {"Will Smith": ("cover", 1.0, 30, None), "Heather Alexander": ("place", 0.97, 8, "/staff/heather-alexander.jpg"),
+           "Andrew McDonald, J.D.": ("place", 0.84, 15, "/staff/andrew-mcdonald.jpg")}
 
 
 def _public(d: dict) -> dict:
@@ -68,10 +71,10 @@ async def startup(db):
         await db[COLL].insert_many([{"id": str(uuid.uuid4()), "name": n, "title": t, "photo_url": p, "excerpt": e, "tier": "pmc",
                                      "display_order": i, "published": True, "seed": "pmc_v1", "created_at": ts, "updated_at": ts}
                                     for i, (n, t, p, e) in enumerate(SEED)])
-    if not await db[COLL].find_one({"framing": "pmc_v1"}, {"_id": 1}):  # one-time: even out head size across the PMC headshots
-        for name, (fit, zoom, y) in FRAMING.items():
+    if not await db[COLL].find_one({"framing": "pmc_v3"}, {"_id": 1}):  # one-time: match head size to Will's photo
+        for name, (fit, zoom, y, url) in FRAMING.items():
             await db[COLL].update_one({"seed": "pmc_v1", "name": name, "photo_path": {"$exists": False}},
-                                      {"$set": {"photo_fit": fit, "photo_zoom": zoom, "photo_y": y, "framing": "pmc_v1"}})
+                                      {"$set": {"photo_fit": fit, "photo_zoom": zoom, "photo_y": y, "framing": "pmc_v3", **({"photo_url": url} if url else {})}})
 
 def build(db, get_user, put_object, get_object):
     pub = APIRouter(prefix="/site/staff", tags=["public-site"])

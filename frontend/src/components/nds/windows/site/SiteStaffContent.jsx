@@ -41,14 +41,14 @@ const Editor = ({ s, tiers, onSaved }) => {
         <div data-testid={`site-staff-framing-${s.id}`} className="flex gap-3 items-start">
           <FramedPhoto s={{ ...s, ...f }} className="w-24 aspect-[4/5] shrink-0 border border-white/10" />
           <div className="flex-1 space-y-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Photo framing · match head size across cards</p>
-            <label className="flex items-center gap-2"><span className="w-16 text-nex-muted">Zoom</span>
-              <input type="range" min={0.5} max={3} step={0.05} value={f.photo_zoom} onChange={(e) => setF({ ...f, photo_zoom: +e.target.value })} data-testid={`site-staff-zoom-${s.id}`} className="flex-1 accent-[#d4af37]" />
-              <span className="w-10 text-right font-mono text-nex-silver">{f.photo_zoom.toFixed(2)}×</span></label>
+            <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Photo framing · match head size to Will's card</p>
+            {f.photo_fit === "place" && <label className="flex items-center gap-2"><span className="w-16 text-nex-muted">Size</span>
+              <input type="range" min={0.3} max={2} step={0.01} value={f.photo_zoom} onChange={(e) => setF({ ...f, photo_zoom: +e.target.value })} data-testid={`site-staff-zoom-${s.id}`} className="flex-1 accent-[#d4af37]" />
+              <span className="w-10 text-right font-mono text-nex-silver">{f.photo_zoom.toFixed(2)}×</span></label>}
             <label className="flex items-center gap-2"><span className="w-16 text-nex-muted">Focus up/down</span>
-              <input type="range" min={0} max={100} step={1} value={f.photo_y} onChange={(e) => setF({ ...f, photo_y: +e.target.value })} data-testid={`site-staff-y-${s.id}`} className="flex-1 accent-[#d4af37]" />
+              <input type="range" min={f.photo_fit === "place" ? -60 : 0} max={f.photo_fit === "place" ? 60 : 100} step={1} value={f.photo_y} onChange={(e) => setF({ ...f, photo_y: +e.target.value })} data-testid={`site-staff-y-${s.id}`} className="flex-1 accent-[#d4af37]" />
               <span className="w-10 text-right font-mono text-nex-silver">{f.photo_y}%</span></label>
-            <label className="flex items-center gap-2 text-nex-muted"><input type="checkbox" checked={f.photo_fit === "contain"} onChange={(e) => setF({ ...f, photo_fit: e.target.checked ? "contain" : "cover" })} data-testid={`site-staff-fit-${s.id}`} className="accent-[#d4af37]" /> Show whole photo (soft blurred edges)</label>
+            <label className="flex items-center gap-2 text-nex-muted"><input type="checkbox" checked={f.photo_fit === "place"} onChange={(e) => setF({ ...f, photo_fit: e.target.checked ? "place" : "cover", photo_zoom: e.target.checked ? f.photo_zoom : 1, photo_y: e.target.checked ? 0 : 30 })} data-testid={`site-staff-fit-${s.id}`} className="accent-[#d4af37]" /> Resize to match others (soft blurred surround)</label>
           </div>
         </div>
       )}

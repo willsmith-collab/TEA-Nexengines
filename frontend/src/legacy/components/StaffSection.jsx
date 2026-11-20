@@ -5,16 +5,25 @@ const ROOT = process.env.REACT_APP_BACKEND_URL || "";
 const src = (p) => (p?.startsWith("/api/") ? `${ROOT}${p}` : p);
 export const staffSrc = src;
 
-/** Headshot framed by per-person zoom / vertical focus so faces read the same size across cards. */
+const FADE = "linear-gradient(to right, transparent, #000 12%, #000 88%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 82%, transparent)";
+
+/** Headshot: "cover" fills the card; "place" sets the photo's height (zoom × card) and top offset so heads match across cards. */
 export function FramedPhoto({ s, testid, className = "" }) {
   const url = src(s.photo);
-  const contain = s.photo_fit === "contain";
+  const y = s.photo_y ?? 30;
+  if (s.photo_fit !== "place") {
+    return (
+      <div className={`relative overflow-hidden bg-[#0A0612] ${className}`}>
+        <img src={url} alt={s.name} loading="lazy" data-testid={testid} style={{ objectPosition: `50% ${y}%` }} className="w-full h-full object-cover" />
+      </div>
+    );
+  }
   return (
     <div className={`relative overflow-hidden bg-[#0A0612] ${className}`}>
-      {contain && <img src={url} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-xl" />}
+      <img src={url} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl" />
       <img src={url} alt={s.name} loading="lazy" data-testid={testid}
-        style={{ objectPosition: `50% ${contain ? 0 : s.photo_y ?? 30}%`, transform: `scale(${s.photo_zoom || 1})`, transformOrigin: `50% ${s.photo_y ?? 30}%` }}
-        className={`relative w-full h-full ${contain ? "object-contain object-top" : "object-cover"}`} />
+        style={{ height: `${(s.photo_zoom || 1) * 100}%`, top: `${y}%`, maskImage: FADE, WebkitMaskImage: FADE, maskComposite: "intersect", WebkitMaskComposite: "source-in" }}
+        className="absolute left-1/2 -translate-x-1/2 w-auto max-w-none" />
     </div>
   );
 }
