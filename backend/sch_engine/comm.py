@@ -3,13 +3,13 @@ The card is the single source of truth — action items are read straight onto t
 import asyncio
 import html
 import re
-from datetime import datetime, timedelta
-from typing import List, Optional
+from datetime import date, datetime, timedelta
+from typing import Annotated, List, Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from .common import TZ, new_id, now, to_utc
 from .sms_notify import text_people
@@ -36,12 +36,24 @@ def _who(u: dict) -> dict:
 DAY = r"^\d{4}-\d{2}-\d{2}$"
 
 
+def _real_day(v):
+    if v is not None:
+        try:
+            date.fromisoformat(v)
+        except ValueError:
+            raise ValueError("Not a real calendar date") from None
+    return v
+
+
+Day = Annotated[str, AfterValidator(_real_day)]
+
+
 class CardIn(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     description: str = Field("", max_length=4000)
     member_ids: List[str] = []
-    start_date: str = Field(pattern=DAY)
-    resolve_by: str = Field(pattern=DAY)
+    start_date: Day = Field(pattern=DAY)
+    resolve_by: Day = Field(pattern=DAY)
 
 
 class CardPatch(BaseModel):
@@ -52,7 +64,7 @@ class CardPatch(BaseModel):
 
 class MsgIn(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
-    resolve_by: Optional[str] = Field(None, pattern=DAY)
+    resolve_by: Optional[Day] = Field(None, pattern=DAY)
 
 
 def _dates(c: dict) -> dict:
@@ -274,11 +286,18 @@ def build_comm(db, get_user, send_email) -> APIRouter:
     async def post_msg_files(cid: str, body: str = Form(""), files: List[UploadFile] = File(...), resolve_by: Optional[str] = Form(None, pattern=DAY), user=Depends(get_user)):
         """A note with up to 5 PDFs (20 MB each); only the card's members can open them."""
         from documents import APP_NAME, put_object  # noqa: PLC0415
-        await _card(cid, user)
+        c = _dates(await _card(cid, user))
         if len(body) > 4000:
             raise HTTPException(status_code=422, detail="Message is too long (4000 characters max)")
-        if resolve_by and not body.strip():
-            raise HTTPException(status_code=422, detail="Write a note explaining the new Resolve By date")
+        if resolve_by:
+            try:
+                _real_day(resolve_by)
+            except ValueError:
+                raise HTTPException(status_code=422, detail="Not a real calendar date") from None
+            if resolve_by != c["resolve_by"] and not body.strip():
+                raise HTTPException(status_code=422, detail="Write a note explaining the new Resolve By date")
+            if resolve_by != c["resolve_by"] and resolve_by < c["start_date"]:
+                raise HTTPException(status_code=422, detail="Resolve By can't be before the Start Date")
         if not files or len(files) > MAX_FILES:
             raise HTTPException(status_code=422, detail=f"Attach 1 to {MAX_FILES} PDFs")
         out = []

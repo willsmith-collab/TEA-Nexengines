@@ -1,0 +1,36 @@
+{
+  "summary": "Tested Communications card dates (Start Date and Resolve By) on the backend and the UI as QA SA. Backend: 7 of 8 pytest pass. Dates are required on create (422). Resolve By before Start returns 422. PATCH ignores start_date and resolve_by. A change with no note returns 422 over JSON and multipart. A date before Start returns 422. History is pushed in order with from/to/at/by. Re-posting the same date makes no history entry. A multipart PDF change works. An archived card returns 409. The one failure: an impossible date (2026-13-45) is accepted on create. UI (/admin/w/sch_comm): every requested flow passed. The form has Start date prefilled with today (ET) and Resolve by empty. Save is disabled until Resolve by is set. The error appears and save is disabled when Resolve by is before Start. After creating, the card view header shows Created/Start/Resolve By, and the toggle is disabled with no history. In the composer, a picked date with no note keeps send disabled and shows the hint 'Write a note explaining the change'. A date before Start shows red text and send is disabled. With a note, it sends: toast 'Resolve By moved to Dec 12, 2026', the bubble tag reads 'Resolve by · Dec 5, 2026 → Dec 12, 2026', the header updates, the toggle turns on and the composer date resets. On the tile, the history toggle expands rows newest first, dates only, without opening the card, and a second click collapses it. Clicking the tile opens the card. Edit shows no date fields. Legacy-shaped cards were injected with page.route because SA is not a member of any of the 23 real legacy cards. Shaped as the backend returns them (start = created date, resolve null), the tile shows the dates and 'Not set'. With the fields missing entirely, there are no crashes. At 390px there is no overflow (scrollWidth 390, cells do not overflow). No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/sch/comm/cards, POST /messages(/files)", "issue": "start_date/resolve_by are checked by regex only, so impossible dates like 2026-13-45 or 2026-02-30 are accepted and stored (200). Use the datetime.date type, or a validator that calls date.fromisoformat."},
+      {"endpoint": "POST /api/sch/comm/cards/{cid}/messages/files", "issue": "The check runs `resolve_by and not body.strip()` before comparing with the current resolve_by, so sending the SAME date with no note returns 422 here, while the JSON route accepts it. The resolve<start check also runs only in _post, after the PDFs are already put_object'd, so a 422 leaves orphan files in storage. Validate the dates before uploading."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CommCenter list after Back from CardView", "issue": "onBack calls reload(), but the old list data stays on screen until it resolves. For a moment the tile showed the old Resolve By (Dec 5) right after the change to Dec 12. A fresh load is correct. Small stale flash.", "selector": "comm-resolve-date-{id}", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile 390px tile and card header", "issues": ["The Resolve By value wraps onto 2 lines ('Dec 12, / 2026') next to the history icon, while Created and Start stay on one line. No overflow, just uneven. Consider whitespace-nowrap or a shorter format."]},
+      {"screen": "CardDates history list", "issues": ["Row testids comm-resolve-history-row-N are not scoped by card id. That is fine now because only one list opens per tile, but rows would collide if two tiles were expanded at once."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_comm_dates.py", "/app/test_reports/pytest/pytest_comm_dates.xml"],
+  "action_items": [
+    "Validate start_date/resolve_by as real calendar dates (datetime.date) in CardIn and MsgIn, and in the multipart Form",
+    "In post_msg_files, check the resolve_by change (same date / note / before start) BEFORE uploading the PDFs",
+    "Optional: clear or refresh the list data on Back so a stale Resolve By doesn't flash; nowrap the Resolve By value on mobile"
+  ],
+  "critical_code_review_comments": [
+    "comm.py _post: the history entry and the message insert are two separate writes (no transaction). Acceptable, but a failed update_one leaves a message tagged with resolve_change while the card keeps the old date.",
+    "CardDates 'late' uses the client clock while the server reads Nov 2026. This is by design."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_comm_dates.py"],
+  "success_rate": {"backend": "88% (7/8)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created TEST_dates cards through pytest and the UI card 'TEST_ui dates card' (47e953e0-2ed1-405b-9e6b-47d95f7557e7), all archived afterwards. 'TEST_dates card' (/tmp/cid) is left as is.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /admin/w/sch_comm with localStorage nex_token = the SA token to reach Communications directly. SA is a member only of TEST cards. The 23 real legacy cards without start_date belong to other users, so legacy rendering was checked by injecting cards into the /api/sch/comm/cards response with page.route. Run pytest without -p no:xdist (pytest.ini uses xdist)."
+}
