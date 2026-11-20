@@ -7,6 +7,7 @@ import { NdsEditorProvider } from "@/lib/ndsEditor";
 import { OpsProvider } from "@/lib/opsCards";
 import { DemoModeProvider } from "@/lib/demoMode";
 import WindowLayer, { KIND_MAP, subtitleFor, titleFor } from "@/components/nds/windows/WindowLayer";
+import { CardAccessGate } from "@/components/nds/windows/CardAccessGate";
 
 // Payload handed over by popOutWindow(); kept in sessionStorage so a refresh of this tab still works.
 const readPayload = (kind, key) => {
@@ -47,7 +48,7 @@ export default function WindowTabPage() {
                     {entry && subtitleFor(win) && <p className="text-[0.7rem] text-nex-muted truncate">{subtitleFor(win)}</p>}
                   </div>
                 </header>
-                <main className="flex-1 w-full max-w-[1400px] mx-auto">{entry ? <entry.Content win={win} /> : null}</main>
+                <main className="flex-1 w-full max-w-[1400px] mx-auto">{entry ? <CardAccessGate kind={kind}><entry.Content win={win} /></CardAccessGate> : null}</main>
                 <WindowLayer baseTitle={entry ? titleFor(win) : "Window tab"} />
               </div>
             </OpsProvider>

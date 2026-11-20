@@ -1659,3 +1659,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Covered rent excluded from Landlord Payables card and rent-to-landlord (dues ministry_rent, carried through ledger_override)
 - Invoice detail + PDF show Ministry breakdown; Paychecks tab chip + Petty Cash / Bank payout buttons
 - Tests: backend/tests/test_fin_ministry_work_iter364.py (run -n0)
+
+## 2026-11-20 · Access Matrix = single source of truth (platform sweep)
+- Backend: card_access.grant_for() → get_current_user sets user["card_grant"] when the Access Matrix gives the person the card owning the route; require_super / require_sa / require_pmc / pillars / lesson_voice / roi / console require_sa / server require_super_admin + sanctuary, fin_admin, dupes, sms checks honour it. Partner path blocks skipped when granted. Writes still need Edit (enforce)
+- Frontend: CardAccessGate provides CardLevelContext; useIsSuper() true inside a window the user holds; /admin/w/:kind tab now gated; read-only guard covers more verbs
+- Sweep script: every staff/partner × held-card GET → no 403s

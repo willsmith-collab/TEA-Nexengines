@@ -14,7 +14,7 @@ export default function ParProgramStatsContent() {
   const [state, load] = useLoad(() => (isSuper ? parApi.get("/stats") : Promise.resolve(null)), [isSuper]);
   if (!isSuper && isPartner) return <div data-testid="par-stats-content" className="h-full overflow-y-auto p-5"><ForecastReport /></div>;
   if (!isSuper) return <Empty testid="par-stats-forbidden">Only a Super Admin can view program stats here.</Empty>;
-  if (state.loading && !state.data) return <Loading testid="par-stats-loading" label="Loading stats…" />;
+  if (!state.data && !state.error) return <Loading testid="par-stats-loading" label="Loading stats…" />;
   if (state.error) return <ErrorBox testid="par-stats-error" error={state.error} onRetry={load} />;
   return (
     <div data-testid="par-stats-content" className="h-full overflow-y-auto p-5 space-y-4">

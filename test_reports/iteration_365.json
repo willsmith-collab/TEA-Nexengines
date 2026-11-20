@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the Access Matrix as the source of truth, as real non-Super-Admin users (JWTs minted per user, read-only checks). Users: staff Andrew McDonald (edit), Tim Boatright (view), TIA SCOTT (stored as view, but effective edit because of the pmc permission), partners Joe Flesch and Bruce Alexander (edit), Lisa Borrelli (view), Adam Bagley (no par_01), plus qa.sa. Backend: every holder GET returns 200; view-only POST/PATCH returns 403 'Read only on this card'; non-holders get 403. In the desk FLOATING WINDOWS, all Partner Engine and Finance cards load data with no '*-forbidden' screen. Edit holders see New... buttons enabled. View holders see card-access-readonly-banner and New... buttons disabled. SA is unchanged. Found and FIXED a CRITICAL gap: the pop-out tab (/admin/w/:kind, opened from the window header's 'open in its own tab' icon) rendered card content WITHOUT CardAccessGate. So every non-SA holder saw 'Only a Super Admin can view ...' there, which matches the user's complaint (par-dir-forbidden, org-ledger-forbidden, fin-recap-forbidden, par-stats-forbidden, fin-pr-forbidden). With the gate added, Program Stats in a tab crashed (TypeError reading 'residents' of null) because isSuper flips to true after the schema loads. Fixed that too. Both fixes were re-verified for Andrew, Tim, Joe, Bruce, Adam and SA.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "roles.resolve_access (pmc)", "issue": "Users with the 'pmc' staff permission (e.g. TIA SCOTT) are stored as 'view' in the Access Matrix but forced to 'edit' at runtime (resolve_access turns every card to edit). The matrix is therefore not the full source of truth for PMC users: the board shows See while the person can write (POST /api/par/partners passes auth → 422). Confirm this is intended, or show it in the matrix UI."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WindowTabPage (/admin/w/:kind)", "issue": "FIXED: content was not wrapped in CardAccessGate, so non-SA card holders saw 'Only a Super Admin can view …' on every popped-out card", "selector": "[data-testid=par-dir-forbidden], [data-testid=org-ledger-forbidden], [data-testid=fin-recap-forbidden], [data-testid=par-stats-forbidden], [data-testid=fin-pr-forbidden]", "priority": "CRITICAL"},
+      {"component": "ParProgramStatsContent", "issue": "FIXED: crash 'Cannot read properties of null (reading residents)' when isSuper turned true after the first render (state.data null, loading false). The guard is now !state.data && !state.error → Loading", "selector": "[data-testid=par-stats-content]", "priority": "HIGH"},
+      {"component": "CardAccessGate useReadOnlyGuard WRITE_RE", "issue": "View-only holders (Tim Boatright, Lisa Borrelli) still see ENABLED 'Deactivate' buttons on Partner Directory rows. WRITE_RE does not include deactivate/activate/reactivate/resend/revoke/invite/convert/decline/accept/withdraw/end. The backend correctly returns 403, but the UI suggests the action is allowed.", "selector": "Partner Directory row buttons 'Deactivate'", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Partner/staff desk access", "issue": "Joe Flesch, Bruce Alexander, Adam Bagley and TIA SCOTT hit the full-screen 'Please sign to continue' document gate on /admin, which blocks the whole board until they sign their required documents. This is a separate feature and not an access bug, but to these users it can look like 'no access'. Card content under it is correct, verified via the /admin/w tab.", "affected_selectors": ["Please sign to continue overlay"]}
+    ],
+    "design_issues": [
+      {"screen": "Card tiles", "issues": ["The 'FULL' link on Partner/Finance cards points to /admin (href '/admin'), so it just reloads the board instead of opening a full page"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_card_access_source_of_truth.py", "/app/test_reports/pytest/card_access_sot.xml"],
+  "action_items": [
+    "Keep the WindowTabPage CardAccessGate fix and the ParProgramStatsContent null guard (already applied by the testing agent)",
+    "Extend CardAccessGate WRITE_RE (deactivate|activate|reactivate|resend|revoke|invite|convert|decline|accept|withdraw|end) or mark those buttons, so view-only users can't click Deactivate",
+    "Decide whether the PMC 'always edit' override should show in the Access Matrix (TIA SCOTT is stored as view but acts as edit)",
+    "Optional: while the schema is loading in the tab page, levelForKind returns null, so content renders briefly (and may call APIs) before the gate decides. Consider showing a loading state until the schema is ready"
+  ],
+  "critical_code_review_comments": [
+    "useIsSuper() returns true for level 'view' as well as 'edit'. View holders therefore get SA-only action buttons rendered, and only the regex DOM sweep disables them. Any button label the regex misses stays clickable (see Deactivate). A separate useCanWrite() (level==='edit' or SA) for write buttons would be safer than relying on the regex.",
+    "card_access.grant_for and enforce duplicate the same level check; extract a helper.",
+    "Every partner gets cap_par_05 automatically (roles.apply_partner_desk), so 'users without the card' cannot be tested on Program Stats for partners. This is by design but worth knowing."
+  ],
+  "updated_files": ["/app/frontend/src/pages/WindowTabPage.jsx", "/app/frontend/src/components/nds/windows/ParProgramStatsContent.jsx", "/app/backend/tests/test_card_access_source_of_truth.py"],
+  "success_rate": {"backend": "100% (34/34)", "frontend": "~90% after fixes (floating windows and pop-out tabs correct for all tested users; Deactivate buttons not locked for view-only)"},
+  "seed_data_creation": "None. No records were created, edited or deleted. Write probes used invalid bodies (422 or 403).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Mint JWTs with JWT_SECRET (HS256, sub=user id, type=access) and set localStorage nex_token. Board tiles: nds-cap-pop-{cap_id}. Windows: nds-window-layer. Close: nds-floating-window-close-{kind}. Pop-out tab: /admin/w/{modal_kind}. Partner users and TIA are behind the 'Please sign to continue' gate on /admin, so test their card content via /admin/w/{kind}. Opening windows one after another quickly is sometimes flaky (empty window text); retry once.",
+  "rca of the issue": "The user saw 'Only a Super Admin can view this card' even though the card was granted. Cause: the card content components (WorkflowContent saOnly, FinOrgLedgerContent, FinRecapContent, ParProgramStatsContent, FinFlowContent) use useIsSuper(), which is true only for SA or inside a CardLevelContext. WindowLayer gives that context through CardAccessGate, but WindowTabPage (the 'open in its own tab' pop-out) rendered <entry.Content> bare, so useCardLevel() was null and every non-SA holder got the forbidden state. To reproduce: as Andrew McDonald, open /admin/w/par_directory → par-dir-forbidden. Fix: wrap it in <CardAccessGate kind={kind}>. Follow-on crash: ParProgramStatsContent rendered ProgramStatsView with null data on the render where isSuper changed. The guard now shows Loading until data or an error is present."
+}
