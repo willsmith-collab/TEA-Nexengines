@@ -80,7 +80,7 @@ def pay_friday(period_end: str, self_reported: bool) -> str:
 
 
 def require_super(user: dict, what: str) -> None:
-    if user.get("role") != "super_admin":
+    if user.get("role") != "super_admin" and not user.get("card_grant"):  # the Access Matrix grant on this route's card wins
         raise HTTPException(status_code=403, detail=f"Only a super admin can {what}")
 
 

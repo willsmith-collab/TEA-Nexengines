@@ -72,11 +72,11 @@ def quiet(dt: datetime) -> bool:
 
 
 def can_log(user) -> bool:
-    return user.get("role") not in ("partner_user", "resident") and has(user, "sms_view_log")
+    return bool(user.get("card_grant")) or (user.get("role") not in ("partner_user", "resident") and has(user, "sms_view_log"))
 
 
 def can_manage(user) -> bool:
-    return user.get("role") not in ("partner_user", "resident") and has(user, "sms_manage")
+    return user.get("card_grant") == "edit" or (user.get("role") not in ("partner_user", "resident") and has(user, "sms_manage"))
 
 
 async def people(db) -> List[dict]:
@@ -220,7 +220,7 @@ def build(db, get_user, sms_engine) -> APIRouter:
 
     @r.get("/people")
     async def list_people(user=Depends(get_user)):
-        need(can_manage(user))
+        need(can_manage(user) or bool(user.get("card_grant")))
         prefs = {p["phone"]: p async for p in db[PREFS].find({}, {"_id": 0})}
         last = await lasts()
         out = []

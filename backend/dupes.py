@@ -26,7 +26,7 @@ def norm(s) -> str:
 
 
 def can_delete(user: dict) -> bool:
-    return user.get("role") == "super_admin" or (user.get("role") != "partner_user" and PERM in (user.get("staff_permissions") or []))
+    return user.get("role") == "super_admin" or bool(user.get("card_grant")) or (user.get("role") != "partner_user" and PERM in (user.get("staff_permissions") or []))
 
 
 def _groups(items: list, keys) -> list:

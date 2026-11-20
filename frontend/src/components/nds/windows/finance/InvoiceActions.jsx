@@ -1,12 +1,15 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useCardLevel } from "@/components/nds/windows/CardAccessGate";
 import { finApi, finErr } from "@/lib/financeApi";
 import { btn, btnGold, btnGreen, btnRed, field } from "@/components/nds/windows/finance/parts";
 
+/** Super Admin, or anyone the Access Matrix gave this card to (the matrix is the single source of truth; view-only is locked by the gate). */
 export const useIsSuper = () => {
   const { user } = useAuth();
-  return user?.role === "super_admin" || !!user?.is_super_admin;
+  const level = useCardLevel();
+  return user?.role === "super_admin" || !!user?.is_super_admin || level === "edit" || level === "view";
 };
 
 /** Submit (staff, draft) · Approve (super, submitted) · Pay (super, approved) · Void (super, any non-voided). */

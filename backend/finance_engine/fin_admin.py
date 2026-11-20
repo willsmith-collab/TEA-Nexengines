@@ -23,7 +23,7 @@ def r2(v: float) -> float:
 
 def can_view(user: dict) -> bool:
     from .legacy_mirror import allowed  # noqa: PLC0415
-    return allowed(user) or PERM in (user.get("staff_permissions") or [])
+    return allowed(user) or PERM in (user.get("staff_permissions") or []) or bool(user.get("card_grant"))
 
 
 def last_friday(t: Optional[date] = None) -> date:

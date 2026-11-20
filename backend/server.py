@@ -148,21 +148,22 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
             s = await active(db, payload["las"])
             tag(request, s)
             user = {**user, "login_as_by": s["by"], "login_as_name": s["target_label"]}
+        import card_access as _ca  # noqa: PLC0415
+        grant = _ca.grant_for(user, request)
         if user.get("role") == "partner_user" and request is not None:
             from roles import partner_resident_ok  # noqa: PLC0415
             if request.url.path.startswith("/api/re/contacts"):
                 from resident_contacts import audit as _contacts_audit  # noqa: PLC0415
                 await _contacts_audit(db, user, "denied", filters={"path": request.url.path})
                 raise HTTPException(status_code=403, detail="Not available for partner accounts")
-            if not partner_path_ok(request.url.path, user, request.method):
+            if not grant and not partner_path_ok(request.url.path, user, request.method):
                 raise HTTPException(status_code=403, detail="Not available for partner accounts")
             if user.get("allowed_resident_ids") is not None and not await partner_resident_ok(db, request, user):
                 if request.method == "POST" and request.url.path.rstrip("/") == "/api/re/residents":
                     raise HTTPException(status_code=403, detail="Adding residents needs Edit on the Intake card")
                 raise HTTPException(status_code=404, detail="Resident not found")
-        import card_access as _ca  # noqa: PLC0415
         await _ca.enforce(db, user, request)
-        return user
+        return {**user, "card_grant": grant} if grant else user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
@@ -175,7 +176,7 @@ def assert_enabled(user: dict) -> None:
 
 
 def require_super_admin(current=Depends(get_current_user)) -> dict:
-    if current.get("role") != "super_admin":
+    if current.get("role") != "super_admin" and not current.get("card_grant"):
         raise HTTPException(status_code=403, detail="Only a Super Admin can manage users.")
     return current
 

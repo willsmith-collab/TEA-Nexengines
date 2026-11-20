@@ -82,7 +82,7 @@ def build_roi_router(*, db, get_current_user):
 
     def require_super_admin(user=Depends(get_current_user)):
         email = (user.get("email") or "").strip().lower()
-        if email not in SUPER_ADMIN_EMAILS:
+        if email not in SUPER_ADMIN_EMAILS and not user.get("card_grant"):
             raise HTTPException(status_code=403, detail="Super Admin only")
         return user
 

@@ -216,6 +216,21 @@ def rule_for(method: str, path: str):
     return None
 
 
+def grant_for(user: dict, request) -> str | None:
+    """The level ("edit"/"view") the Access Matrix gives this person on the card that owns this route, or None. A grant here
+    overrides the old Super-Admin-only checks inside the route: the matrix is the single source of truth."""
+    if request is None or user.get("role") == "super_admin":
+        return None
+    need = rule_for(request.method, request.url.path)
+    if not need:
+        return None
+    cards, level = need
+    access = user.get("card_access") or {}
+    if any(access.get(c) == "edit" or (level == "view" and access.get(c) == "view") for c in cards):
+        return level
+    return None
+
+
 async def enforce(db, user: dict, request) -> None:
     """403 unless the person has the needed level on a card that owns this route. Super admins always pass."""
     if user.get("role") == "super_admin" or request is None or request.method == "OPTIONS":

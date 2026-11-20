@@ -83,7 +83,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         return has(user, "cao")
 
     def require_view(user: dict) -> None:
-        if not (sees_all(user) or has(user, "house_manager")):
+        if not (sees_all(user) or has(user, "house_manager") or user.get("card_grant")):
             raise HTTPException(status_code=403, detail="Super Admin, CAO or house manager access required")
 
     async def prop_ids(user: dict) -> Optional[list]:
@@ -272,7 +272,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
 
     @r.get("/incidents")
     async def list_inc(status: Optional[str] = None, user=Depends(get_user)):
-        if not (has(user, "case_manager") or has(user, "house_manager") or sees_all(user)):
+        if not (has(user, "case_manager") or has(user, "house_manager") or sees_all(user) or user.get("card_grant")):
             raise HTTPException(status_code=403, detail="Not allowed to view incidents")
         flt = {**(await inc_scope(user)), **({"status": status} if status else {})}
         rows = await I.find({**flt, "archived": {"$ne": True}}, {"_id": 0}).to_list(5000)
@@ -287,7 +287,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
 
     @r.get("/incidents/{iid}")
     async def get_inc(iid: str, user=Depends(get_user)):
-        if not (has(user, "case_manager") or has(user, "house_manager") or sees_all(user)):
+        if not (has(user, "case_manager") or has(user, "house_manager") or sees_all(user) or user.get("card_grant")):
             raise HTTPException(status_code=403, detail="Not allowed to view incidents")
         inc = await I.find_one({**(await inc_scope(user)), "id": iid}, {"_id": 0})
         if not inc:

@@ -80,7 +80,7 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re", tags=["pillar-engine"])
 
     def require_sa(user=Depends(get_user)):
-        if not is_super_admin(user):
+        if not is_super_admin(user) and not user.get("card_grant"):
             raise HTTPException(status_code=403, detail="Super admin only")
         return user
 

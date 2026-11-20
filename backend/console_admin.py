@@ -100,7 +100,7 @@ class AccessIn(BaseModel):
 
 def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owner_email: str, send_email: Callable) -> APIRouter:
     def require_sa(user=Depends(get_user)) -> dict:
-        if user.get("role") != "super_admin":
+        if user.get("role") != "super_admin" and not user.get("card_grant"):
             raise HTTPException(status_code=403, detail="Only a Super Admin can manage accounts")
         return user
 

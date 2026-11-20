@@ -45,12 +45,12 @@ def is_pmc(user: dict) -> bool:
 
 
 def require_pmc(user: dict, what: str = "do that") -> None:
-    if not is_pmc(user):
+    if not is_pmc(user) and not user.get("card_grant"):
         raise HTTPException(status_code=403, detail=f"Only a PMC lead or Super Admin can {what}")
 
 
 def require_sa(user: dict, what: str = "do that") -> None:
-    if not is_sa(user):
+    if not is_sa(user) and not user.get("card_grant"):
         raise HTTPException(status_code=403, detail=f"Only a Super Admin can {what}")
 
 

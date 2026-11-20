@@ -79,7 +79,7 @@ def require_phi_lead(user: dict, what: str) -> None:
 
 
 def require_sa(user: dict, what: str = "do that") -> None:
-    if not is_sa(user):
+    if not is_sa(user) and not user.get("card_grant"):
         raise HTTPException(status_code=403, detail=f"Only a Super Admin can {what}")
 
 

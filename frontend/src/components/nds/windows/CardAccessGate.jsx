@@ -1,8 +1,12 @@
-import React, { useEffect, useRef } from "react";
+import React, { createContext, useContext, useEffect, useRef } from "react";
 import { Eye, Lock } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
 import { isSuperAdminUser } from "@/lib/placement";
+
+/** The Access Matrix level for the card this window was opened from ("edit" | "view"), or null outside a gated window. */
+export const CardLevelContext = createContext(null);
+export const useCardLevel = () => useContext(CardLevelContext);
 
 const SKIP_KINDS = new Set(["open_module", "quickForms", "quickEdit", "cardConfig", "step_coaching"]);
 const WRITE_RE = /^\s*(\+|save|add|new|create|delete|remove|post|submit|void|verify|approve|reject|sign|upload|edit|move|pay|record|assign|unassign|archive|unarchive|mark|flag|send|apply|confirm|book|restore|issue|reset|correct|defer|hand out|update|import|publish|schedule|reschedule|cancel event|check in)\b/i;
@@ -57,13 +61,15 @@ export function CardAccessGate({ kind, children }) {
       </div>
     );
   }
-  if (level !== "view") return children;
+  if (level !== "view") return <CardLevelContext.Provider value={level}>{children}</CardLevelContext.Provider>;
   return (
+    <CardLevelContext.Provider value={level}>
     <div ref={ref} data-testid="card-access-readonly" className="flex flex-col h-full">
       <div data-testid="card-access-readonly-banner" className="shrink-0 flex items-center gap-2 px-4 py-1.5 bg-sky-500/10 border-b border-sky-400/20 text-[11px] text-sky-200">
         <Eye className="w-3.5 h-3.5" />Read only. You can look, but you can't change anything on this card.
       </div>
       <div className="flex-1 min-h-0">{children}</div>
     </div>
+    </CardLevelContext.Provider>
   );
 }
