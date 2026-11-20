@@ -54,6 +54,7 @@ class CardIn(BaseModel):
     member_ids: List[str] = []
     start_date: Day = Field(pattern=DAY)
     resolve_by: Day = Field(pattern=DAY)
+    resolver_id: str = Field(min_length=1)
 
 
 class CardPatch(BaseModel):
@@ -73,7 +74,12 @@ def _dates(c: dict) -> dict:
         c["start_date"] = datetime.fromisoformat(c["created_at"]).astimezone(ZoneInfo(TZ)).date().isoformat()
     c.setdefault("resolve_by", None)
     c.setdefault("resolve_history", [])
+    c.setdefault("resolver_id", None)
     return c
+
+
+class ResolverIn(BaseModel):
+    user_id: str = Field(min_length=1)
 
 
 class ItemIn(BaseModel):
@@ -154,6 +160,14 @@ def build_comm(db, get_user, send_email) -> APIRouter:
             _BG.add(t)
             t.add_done_callback(_BG.discard)
 
+    async def _names(ids) -> dict:
+        return {u["id"]: u.get("name") or u["email"] async for u in db.users.find({"id": {"$in": list(ids)}}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
+
+    def _text_resolver(c: dict, rid: str, me: dict):
+        if rid and rid != me.get("id"):
+            text_people(db, msg=f"TEA: {me.get('name') or 'Someone'} made you responsible for resolving \"{c['title'][:60]}\" by {c.get('resolve_by') or 'the due date'}. Open Communications in the portal.",
+                        category="comm_resolver", trigger="comm_board", actor=me, related={"type": "comm_card", "id": c["id"]}, user_ids=[rid], skip=[me.get("id")])
+
     @r.get("/people")
     async def people(user=Depends(get_user)):
         us = await db.users.find({"active": {"$ne": False}, "status": {"$nin": ["disabled", "archived"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1, "role": 1}).sort("name", 1).to_list(1000)
@@ -178,6 +192,9 @@ def build_comm(db, get_user, send_email) -> APIRouter:
             c["unread"] = await db[MSGS].count_documents({"card_id": c["id"], "author.id": {"$ne": user.get("id")}, "at": {"$gt": reads.get(c["id"], "")}})
             c["open_items"] = await db[ITEMS].count_documents({"card_id": c["id"], "done": {"$ne": True}, "deleted": {"$ne": True}})
             _dates(c)
+        names = await _names({m for c in rows for m in c["member_ids"]})
+        for c in rows:
+            c["members"] = [{"id": m, "name": names.get(m, "Removed user")} for m in c["member_ids"]]
         rows.sort(key=lambda c: c["unread"] == 0)  # cards with new messages first, otherwise latest activity
         return {"pmc": is_pmc(user), "cards": rows}
 
@@ -195,19 +212,36 @@ def build_comm(db, get_user, send_email) -> APIRouter:
             raise HTTPException(status_code=403, detail="Only PMC can create project cards")
         if body.resolve_by < body.start_date:
             raise HTTPException(status_code=422, detail="Resolve By can't be before the Start Date")
+        members = await _members(body.member_ids, user)
+        if body.resolver_id not in members:
+            raise HTTPException(status_code=422, detail="The person to resolve must be on the card")
         ts = now()
-        c = {"id": new_id(), "title": body.title.strip(), "description": body.description.strip(), "member_ids": await _members(body.member_ids, user),
-             "start_date": body.start_date, "resolve_by": body.resolve_by, "resolve_history": [],
+        c = {"id": new_id(), "title": body.title.strip(), "description": body.description.strip(), "member_ids": members,
+             "start_date": body.start_date, "resolve_by": body.resolve_by, "resolve_history": [], "resolver_id": body.resolver_id,
              "created_by": _who(user), "created_at": ts, "updated_at": ts, "last_activity_at": ts, "archived": False}
         await db[CARDS].insert_one({**c})
         await _notify(c, user, f"Added to project: {c['title']}", c["description"] or "You were added to this project card.")
+        _text_resolver(c, c["resolver_id"], user)
         return c
+
+    @r.put("/cards/{cid}/resolver")
+    async def set_resolver(cid: str, body: ResolverIn, user=Depends(get_user)):
+        """Any card member can switch who is responsible for resolving; the new person gets a text."""
+        c = _dates(await _card(cid, user))
+        if c.get("archived"):
+            raise HTTPException(status_code=409, detail="This project is archived")
+        if body.user_id not in c["member_ids"]:
+            raise HTTPException(status_code=422, detail="Pick someone who is on this card")
+        if body.user_id != c["resolver_id"]:
+            await db[CARDS].update_one({"id": cid}, {"$set": {"resolver_id": body.user_id, "updated_at": now()}})
+            _text_resolver(c, body.user_id, user)
+        return {"resolver_id": body.user_id}
 
     @r.get("/cards/{cid}")
     async def get_card(cid: str, user=Depends(get_user)):
         c = _dates(await _card(cid, user))
         await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": now()}}, upsert=True)
-        names = {u["id"]: u.get("name") or u["email"] async for u in db.users.find({"id": {"$in": c["member_ids"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
+        names = await _names(c["member_ids"])
         return {**c, "pmc": is_pmc(user), "sms_muted": user.get("id") in (c.get("sms_muted_ids") or []), "members": [{"id": m, "name": names.get(m, "Removed user")} for m in c["member_ids"]],
                 "messages": await db[MSGS].find({"card_id": cid}, {"_id": 0, "files.path": 0}).sort("at", 1).to_list(5000),
                 "items": await db[ITEMS].find({"card_id": cid, "deleted": {"$ne": True}}, {"_id": 0}).sort([("done", 1), ("start_time", 1)]).to_list(500)}
@@ -220,6 +254,8 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         patch = {k: v.strip() for k, v in body.model_dump(exclude_none=True, exclude={"member_ids"}).items()}
         if body.member_ids is not None:
             patch["member_ids"] = await _members(body.member_ids, user)
+            if c.get("resolver_id") and c["resolver_id"] not in patch["member_ids"]:
+                patch["resolver_id"] = None  # removed from the card → someone needs to be picked again
         patch["updated_at"] = now()
         await db[CARDS].update_one({"id": cid}, {"$set": patch})
         added = set(patch.get("member_ids", [])) - set(c["member_ids"])

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { schApi, schErr } from "@/lib/schApi";
 import { useLoad } from "@/components/nds/windows/finance/parts";
 import { inputCls, GoldButton } from "@/components/nds/windows/resident/ui";
+import { useAuth } from "@/lib/auth";
 
 export const MemberPicker = ({ value, onChange }) => {
   const [ppl] = useLoad(() => schApi.get("/comm/people"), []);
@@ -30,8 +31,12 @@ export const MemberPicker = ({ value, onChange }) => {
 /** PMC: create or edit a project card (title, description, assigned members). */
 export default function CardForm({ card, onClose, onSaved }) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  const [f, setF] = useState(card ? { title: card.title, description: card.description || "", member_ids: card.member_ids } : { title: "", description: "", member_ids: [], start_date: today, resolve_by: "" });
-  const badDates = !card && (!f.start_date || !f.resolve_by || f.resolve_by < f.start_date);
+  const me = useAuth().user;
+  const [ppl] = useLoad(() => schApi.get("/comm/people"), []);
+  const [f, setF] = useState(card ? { title: card.title, description: card.description || "", member_ids: card.member_ids } : { title: "", description: "", member_ids: [], start_date: today, resolve_by: "", resolver_id: "" });
+  const onCard = [...new Set([me?.id, ...f.member_ids])].filter(Boolean);
+  const names = Object.fromEntries((ppl.data?.people || []).map((p) => [p.id, p.name]));
+  const badDates = !card && (!f.start_date || !f.resolve_by || f.resolve_by < f.start_date || !onCard.includes(f.resolver_id));
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -51,7 +56,12 @@ export default function CardForm({ card, onClose, onSaved }) {
           <label className="space-y-1"><span className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Resolve by *</span>
             <input type="date" value={f.resolve_by} min={f.start_date} onChange={(e) => setF({ ...f, resolve_by: e.target.value })} data-testid="comm-form-resolve-by" className={inputCls} /></label>
           {f.resolve_by && f.resolve_by < f.start_date && <p data-testid="comm-form-date-error" className="col-span-2 text-red-300 text-[11px]">Resolve By can't be before the Start Date.</p>}
-          <p className="col-span-2 font-mono text-[10px] text-nex-muted">Start date stays fixed. Resolve By can only be changed later by adding a note.</p>
+          <label className="col-span-2 space-y-1"><span className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Who is to resolve * · from the people on this card</span>
+            <select value={onCard.includes(f.resolver_id) ? f.resolver_id : ""} onChange={(e) => setF({ ...f, resolver_id: e.target.value })} data-testid="comm-form-resolver" className={inputCls}>
+              <option value="" disabled>Pick someone</option>
+              {onCard.map((id) => <option key={id} value={id}>{id === me?.id ? `${names[id] || me?.name || "Me"} (me)` : names[id] || "…"}</option>)}
+            </select></label>
+          <p className="col-span-2 font-mono text-[10px] text-nex-muted">They get a text when picked. Start date stays fixed. Resolve By can only be changed later by adding a note.</p>
         </div>
       )}
       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Assigned — only these people can see this card</p>

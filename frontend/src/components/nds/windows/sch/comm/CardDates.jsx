@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { ChevronDown, History } from "lucide-react";
+import { toast } from "sonner";
+import { ChevronDown, History, UserCheck } from "lucide-react";
+import { schApi, schErr } from "@/lib/schApi";
 
 export const fmtDay = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Not set");
 const createdDay = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
@@ -29,8 +31,28 @@ const ResolveBy = ({ c, open, setOpen }) => {
   );
 };
 
-/** Created · Start · Resolve By — always visible on the card front. */
-export const CardDates = ({ c }) => {
+/** Who is responsible for resolving — any card member can switch it; the new person gets a text. */
+const Resolver = ({ c, onChanged }) => {
+  const [busy, setBusy] = useState(false);
+  const pick = async (user_id) => {
+    setBusy(true);
+    try { await schApi.put(`/comm/cards/${c.id}/resolver`, { user_id }); toast.success(`${c.members.find((m) => m.id === user_id)?.name} is now responsible`); onChanged?.(); }
+    catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
+  };
+  return (
+    <label onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="mt-0.5 flex items-center gap-1 min-w-0" title="Who is to resolve">
+      <UserCheck className="h-3 w-3 shrink-0 text-slate-500" />
+      <select value={c.resolver_id || ""} disabled={busy || c.archived} onChange={(e) => pick(e.target.value)} data-testid={`comm-resolver-${c.id}`} aria-label="Who is to resolve"
+        className={`min-w-0 w-full bg-transparent border-0 p-0 font-mono text-[11px] truncate cursor-pointer focus:outline-none disabled:cursor-default ${c.resolver_id ? "text-slate-100" : "text-amber-200"}`}>
+        {!c.resolver_id && <option value="" disabled>Pick who resolves</option>}
+        {(c.members || []).map((m) => <option key={m.id} value={m.id} className="bg-navy-950 text-slate-100">{m.name}</option>)}
+      </select>
+    </label>
+  );
+};
+
+/** Created · Start · Resolve By (+ who resolves) — always visible on the card front. */
+export const CardDates = ({ c, onChanged }) => {
   const [open, setOpen] = useState(false);
   const hist = c.resolve_history || [];
   return (
@@ -38,7 +60,10 @@ export const CardDates = ({ c }) => {
       <div data-testid={`comm-dates-${c.id}`} className="grid grid-cols-3 gap-2">
         <Cell label="Created" testid={`comm-created-${c.id}`}>{createdDay(c.created_at)}</Cell>
         <Cell label="Start" testid={`comm-start-${c.id}`}>{fmtDay(c.start_date)}</Cell>
-        <ResolveBy c={c} open={open} setOpen={setOpen} />
+        <div className="min-w-0">
+          <ResolveBy c={c} open={open} setOpen={setOpen} />
+          <Resolver c={c} onChanged={onChanged} />
+        </div>
       </div>
       {open && (
         <ul data-testid={`comm-resolve-history-${c.id}`} onClick={(e) => e.stopPropagation()}

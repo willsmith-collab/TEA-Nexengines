@@ -146,7 +146,7 @@ export default function CardView({ id, onBack }) {
         <span className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-cyan-400 to-teal-500" />
         <h3 data-testid="comm-card-title" className="font-serif text-lg font-bold text-slate-100 leading-tight">{c.title}{c.archived && <span className="ml-2 font-mono text-[10px] uppercase text-amber-200">archived</span>}</h3>
         {c.description && <p data-testid="comm-card-description" className="text-[13px] text-slate-400 whitespace-pre-wrap mt-1">{c.description}</p>}
-        <div className="mt-2"><CardDates c={c} /></div>
+        <div className="mt-2"><CardDates c={c} onChanged={reload} /></div>
         <p data-testid="comm-card-members" className="border-t border-white/5 pt-2 mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">Members · <span className="normal-case tracking-normal text-slate-300">{c.members.map((m) => m.name).join(", ")}</span></p>
       </div>
       <ActionItems card={c} onChanged={reload} />

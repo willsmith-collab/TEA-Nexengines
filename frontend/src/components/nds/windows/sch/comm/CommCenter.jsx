@@ -10,7 +10,7 @@ import CardView from "./CardView";
 import { CardDates } from "./CardDates";
 import { useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 
-const Row = ({ c, i, onOpen }) => {
+const Row = ({ c, i, onOpen, onChanged }) => {
   const t = TONES[ROTATE[i % ROTATE.length]];
   return (
     <div role="button" tabIndex={0} onClick={() => onOpen(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(c.id); } }} data-testid={`comm-card-${c.id}`}
@@ -26,7 +26,7 @@ const Row = ({ c, i, onOpen }) => {
       </div>
       <div className="font-serif text-[0.95rem] font-bold text-slate-100 leading-tight">{c.title}</div>
       {c.description && <p className="text-xs text-slate-400 leading-snug line-clamp-2">{c.description}</p>}
-      <CardDates c={c} />
+      <CardDates c={c} onChanged={onChanged} />
       <div className="mt-auto border-t border-white/5 pt-2 flex items-baseline gap-2 min-w-0">
         <span className="font-mono text-sm text-slate-100 shrink-0">{c.open_items}</span>
         <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 truncate">open item{c.open_items === 1 ? "" : "s"} · {c.member_ids.length} member{c.member_ids.length === 1 ? "" : "s"} · {c.archived ? `archived ${fmtDateTime(c.archived_at)}` : fmtDateTime(c.last_activity_at)}</span>
@@ -65,7 +65,7 @@ export default function CommCenter({ initialCardId }) {
       {list.error ? <ErrorBox testid="comm-error" error={list.error} onRetry={reload} />
         : !list.data ? <Loading testid="comm-loading" />
         : !list.data.cards.length ? <p data-testid="comm-empty" className="text-nex-muted py-6 text-center">{archived ? "No archived projects." : pmc ? "No active projects yet — create the first card." : "You're not on any active project yet."}</p>
-        : <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{list.data.cards.map((c, i) => <Row key={c.id} c={c} i={i} onOpen={setOpen} />)}</div>}
+        : <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{list.data.cards.map((c, i) => <Row key={c.id} c={c} i={i} onOpen={setOpen} onChanged={reload} />)}</div>}
     </div>
   );
 }
