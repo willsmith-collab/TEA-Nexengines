@@ -9,6 +9,7 @@ import { inputCls } from "@/components/nds/windows/resident/ui";
 import { schChanged } from "@/components/nds/windows/sch/SchWindows";
 import ActionItems from "./ActionItems";
 import CardForm from "./CardForm";
+import { CardDates, fmtDay } from "./CardDates";
 
 const MAX_FILES = 5;
 const MAX_MB = 20;
@@ -26,6 +27,8 @@ const Bubble = ({ m, mine, cardId }) => (
   <div data-testid={`comm-msg-${m.id}`} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
     <div className={`max-w-[80%] px-3 py-2 rounded-lg ${mine ? "bg-nex-gold/15 border border-nex-gold/30" : "bg-white/[0.04] border border-white/10"}`}>
       <div className="text-[10px] text-nex-muted mb-0.5">{mine ? "You" : m.author?.name} · {fmtDateTime(m.at)}</div>
+      {m.resolve_change && <div data-testid={`comm-msg-resolve-${m.id}`} className="mb-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border border-nex-gold/40 bg-nex-gold/10 font-mono text-[10px] text-nex-gold">
+        Resolve by · <span className="line-through text-slate-400">{fmtDay(m.resolve_change.from)}</span> → {fmtDay(m.resolve_change.to)}</div>}
       {m.body && <p className="text-[13px] text-nex-silver whitespace-pre-wrap">{m.body}</p>}
       {(m.files || []).map((f) => (
         <button key={f.id} type="button" onClick={() => openPdf(cardId, f)} data-testid={`comm-file-${f.id}`}
@@ -41,6 +44,9 @@ const Thread = ({ card, onSent }) => {
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState([]);
+  const [due, setDue] = useState("");
+  const changing = due && due !== card.resolve_by;
+  const dueBad = changing && due < card.start_date;
   const pick = useRef(null);
   const end = useRef(null);
   const add = (list) => {
@@ -53,16 +59,19 @@ const Thread = ({ card, onSent }) => {
     setFiles(next.slice(0, MAX_FILES));
   };
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [card.messages.length]);
+  const blocked = (!body.trim() && !files.length) || dueBad || (changing && !body.trim());
   const send = async () => {
     setBusy(true);
     try {
       if (files.length) {
         const form = new FormData();
         form.append("body", body);
+        if (changing) form.append("resolve_by", due);
         files.forEach((f) => form.append("files", f));
         await schApi.upload(`/comm/cards/${card.id}/messages/files`, form);
-      } else await schApi.post(`/comm/cards/${card.id}/messages`, { body });
-      setBody(""); setFiles([]); onSent();
+      } else await schApi.post(`/comm/cards/${card.id}/messages`, { body, ...(changing ? { resolve_by: due } : {}) });
+      if (changing) toast.success(`Resolve By moved to ${fmtDay(due)}`);
+      setBody(""); setFiles([]); setDue(""); onSent();
     } catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
   };
   return (
@@ -83,13 +92,22 @@ const Thread = ({ card, onSent }) => {
         </div>
       )}
       {!card.archived && (
+        <div data-testid="comm-resolve-change" className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Change resolve by (optional)</span>
+          <input type="date" value={due} min={card.start_date} onChange={(e) => setDue(e.target.value)} data-testid="comm-resolve-input" className={`${inputCls} !w-auto py-1`} />
+          {due && <button type="button" onClick={() => setDue("")} data-testid="comm-resolve-clear" className="font-mono text-[10px] uppercase text-nex-muted hover:text-red-300">Clear</button>}
+          {changing && !dueBad && <span data-testid="comm-resolve-hint" className="text-[11px] text-amber-200">{body.trim() ? `Will move to ${fmtDay(due)} with this note` : "Write a note explaining the change"}</span>}
+          {dueBad && <span className="text-[11px] text-red-300">Can't be before the Start Date</span>}
+        </div>
+      )}
+      {!card.archived && (
         <div className="flex gap-2 items-end">
           <input ref={pick} type="file" accept="application/pdf,.pdf" multiple hidden data-testid="comm-file-input" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           <button type="button" onClick={() => pick.current?.click()} disabled={busy || files.length >= MAX_FILES} data-testid="comm-attach-pdf" title={`Attach PDFs (up to ${MAX_FILES}, ${MAX_MB} MB each)`}
             className="p-2.5 border border-white/15 text-nex-muted rounded-sm hover:text-nex-gold hover:border-nex-gold/50 disabled:opacity-40 transition-colors"><Paperclip className="h-4 w-4" /></button>
-          <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && (body.trim() || files.length)) send(); }}
+          <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !blocked) send(); }}
             placeholder="Message the project team…" data-testid="comm-msg-input" className={inputCls} />
-          <button type="button" onClick={send} disabled={busy || (!body.trim() && !files.length)} data-testid="comm-msg-send" className="p-2.5 bg-nex-gold text-black rounded-sm disabled:opacity-40 hover:brightness-110 transition"><Send className="h-4 w-4" /></button>
+          <button type="button" onClick={send} disabled={busy || blocked} data-testid="comm-msg-send" className="p-2.5 bg-nex-gold text-black rounded-sm disabled:opacity-40 hover:brightness-110 transition"><Send className="h-4 w-4" /></button>
         </div>
       )}
     </section>
@@ -128,6 +146,7 @@ export default function CardView({ id, onBack }) {
         <span className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-cyan-400 to-teal-500" />
         <h3 data-testid="comm-card-title" className="font-serif text-lg font-bold text-slate-100 leading-tight">{c.title}{c.archived && <span className="ml-2 font-mono text-[10px] uppercase text-amber-200">archived</span>}</h3>
         {c.description && <p data-testid="comm-card-description" className="text-[13px] text-slate-400 whitespace-pre-wrap mt-1">{c.description}</p>}
+        <div className="mt-2"><CardDates c={c} /></div>
         <p data-testid="comm-card-members" className="border-t border-white/5 pt-2 mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">Members · <span className="normal-case tracking-normal text-slate-300">{c.members.map((m) => m.name).join(", ")}</span></p>
       </div>
       <ActionItems card={c} onChanged={reload} />

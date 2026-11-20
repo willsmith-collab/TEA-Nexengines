@@ -7,13 +7,14 @@ import { fmtDateTime } from "@/lib/residentApi";
 import { inputCls } from "@/components/nds/windows/resident/ui";
 import CardForm from "./CardForm";
 import CardView from "./CardView";
+import { CardDates } from "./CardDates";
 import { useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 
 const Row = ({ c, i, onOpen }) => {
   const t = TONES[ROTATE[i % ROTATE.length]];
   return (
-    <button type="button" onClick={() => onOpen(c.id)} data-testid={`comm-card-${c.id}`}
-      className="nds-cap-tile relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] text-left pt-4 pb-3 px-4 flex flex-col gap-2 hover:border-white/20 active:scale-[0.99] transition-[transform,border-color]">
+    <div role="button" tabIndex={0} onClick={() => onOpen(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(c.id); } }} data-testid={`comm-card-${c.id}`}
+      className="cursor-pointer nds-cap-tile relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] text-left pt-4 pb-3 px-4 flex flex-col gap-2 hover:border-white/20 active:scale-[0.99] transition-[transform,border-color]">
       <span className={`absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r ${t.bar}`} />
       <div className="flex items-start justify-between gap-2">
         <div className={`w-8 h-8 grid place-items-center rounded-lg border border-slate-800 bg-navy-950 ${t.icon}`}><MessagesSquare className="w-3.5 h-3.5" strokeWidth={1.8} /></div>
@@ -25,11 +26,12 @@ const Row = ({ c, i, onOpen }) => {
       </div>
       <div className="font-serif text-[0.95rem] font-bold text-slate-100 leading-tight">{c.title}</div>
       {c.description && <p className="text-xs text-slate-400 leading-snug line-clamp-2">{c.description}</p>}
+      <CardDates c={c} />
       <div className="mt-auto border-t border-white/5 pt-2 flex items-baseline gap-2 min-w-0">
         <span className="font-mono text-sm text-slate-100 shrink-0">{c.open_items}</span>
         <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 truncate">open item{c.open_items === 1 ? "" : "s"} · {c.member_ids.length} member{c.member_ids.length === 1 ? "" : "s"} · {c.archived ? `archived ${fmtDateTime(c.archived_at)}` : fmtDateTime(c.last_activity_at)}</span>
       </div>
-    </button>
+    </div>
   );
 };
 

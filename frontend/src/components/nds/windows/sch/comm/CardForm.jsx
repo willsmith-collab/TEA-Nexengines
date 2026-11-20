@@ -29,7 +29,9 @@ export const MemberPicker = ({ value, onChange }) => {
 
 /** PMC: create or edit a project card (title, description, assigned members). */
 export default function CardForm({ card, onClose, onSaved }) {
-  const [f, setF] = useState({ title: card?.title || "", description: card?.description || "", member_ids: card?.member_ids || [] });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const [f, setF] = useState(card ? { title: card.title, description: card.description || "", member_ids: card.member_ids } : { title: "", description: "", member_ids: [], start_date: today, resolve_by: "" });
+  const badDates = !card && (!f.start_date || !f.resolve_by || f.resolve_by < f.start_date);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -42,9 +44,19 @@ export default function CardForm({ card, onClose, onSaved }) {
       <h3 className="text-sm text-white font-semibold">{card ? "Edit project card" : "New project card"}</h3>
       <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Project title" data-testid="comm-form-title" className={inputCls} />
       <textarea rows={4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="What is this project about?" data-testid="comm-form-description" className={inputCls} />
+      {!card && (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1"><span className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Start date *</span>
+            <input type="date" value={f.start_date} onChange={(e) => setF({ ...f, start_date: e.target.value })} data-testid="comm-form-start-date" className={inputCls} /></label>
+          <label className="space-y-1"><span className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Resolve by *</span>
+            <input type="date" value={f.resolve_by} min={f.start_date} onChange={(e) => setF({ ...f, resolve_by: e.target.value })} data-testid="comm-form-resolve-by" className={inputCls} /></label>
+          {f.resolve_by && f.resolve_by < f.start_date && <p data-testid="comm-form-date-error" className="col-span-2 text-red-300 text-[11px]">Resolve By can't be before the Start Date.</p>}
+          <p className="col-span-2 font-mono text-[10px] text-nex-muted">Start date stays fixed. Resolve By can only be changed later by adding a note.</p>
+        </div>
+      )}
       <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted">Assigned — only these people can see this card</p>
       <MemberPicker value={f.member_ids} onChange={(member_ids) => setF({ ...f, member_ids })} />
-      <GoldButton onClick={save} disabled={!f.title.trim() || busy} data-testid="comm-form-save" className="w-full justify-center">{card ? "Save changes" : "Create card"}</GoldButton>
+      <GoldButton onClick={save} disabled={!f.title.trim() || badDates || busy} data-testid="comm-form-save" className="w-full justify-center">{card ? "Save changes" : "Create card"}</GoldButton>
     </div>
   );
 }
