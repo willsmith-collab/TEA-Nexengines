@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 
 const ROOT = process.env.REACT_APP_BACKEND_URL || "";
+export function useStaff() {
+  const [data, setData] = useState(null);
+  useEffect(() => { axios.get(`${ROOT}/api/site/staff`).then((r) => setData(r.data)).catch(() => setData({ tiers: [], staff: [] })); }, []);
+  return data;
+}
+
 const src = (p) => (p?.startsWith("/api/") ? `${ROOT}${p}` : p);
 export const staffSrc = src;
 
@@ -52,30 +58,22 @@ function StaffCard({ s, i }) {
 }
 
 /** Supporters page · Staff, tier by tier (Project Management Committee first). */
-export default function StaffSection() {
-  const [data, setData] = useState(null);
-  useEffect(() => { axios.get(`${ROOT}/api/site/staff`).then((r) => setData(r.data)).catch(() => setData({ tiers: [], staff: [] })); }, []);
+export default function StaffSection({ data }) {
   if (!data?.staff.length) return null;
   return (
-    <section data-testid="staff-section" className="px-6 lg:px-10 max-w-7xl mx-auto pb-16">
+    <div data-testid="staff-section" className="mb-10">
       {data.tiers.map((t) => {
         const list = data.staff.filter((s) => s.tier === t.key);
         if (!list.length) return null;
         return (
-          <div key={t.key} data-testid={`staff-tier-${t.key}`} className="mb-12">
-            <div className="flex items-end gap-4 mb-6">
-              <div>
-                <p className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#C9A227]">Staff</p>
-                <h2 className="font-display text-base md:text-lg font-bold text-[#0A0612]">{t.label}</h2>
-              </div>
-              <div className="h-px flex-1 bg-[#E8E5DA] mb-2" />
-            </div>
+          <div key={t.key} data-testid={`staff-tier-${t.key}`} className="mb-10">
+            <h3 className="font-display text-base md:text-lg font-bold text-[#0A0612] mb-5">{t.label}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {list.map((s, i) => <StaffCard key={s.id} s={s} i={i} />)}
             </div>
           </div>
         );
       })}
-    </section>
+    </div>
   );
 }

@@ -18,7 +18,7 @@ import axios from "axios";
 import { Loader2, Heart } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import StaffSection from "../components/StaffSection";
+import StaffSection, { useStaff } from "../components/StaffSection";
 import useDocumentMeta from "../hooks/useDocumentMeta";
 
 const API = (process.env.REACT_APP_BACKEND_URL || "") + "/api/site";
@@ -33,6 +33,8 @@ export default function SupportersPage() {
 
   const [state,  setState]  = useState({ status: "loading" });
   const [active, setActive] = useState("all");
+  const staff = useStaff();
+  const staffCount = staff?.staff.length || 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +59,8 @@ export default function SupportersPage() {
     return categories.filter((c) => c.key === active);
   }, [active, categories]);
 
-  const totalCount = state.data?.count ?? 0;
+  const totalCount = (state.data?.count ?? 0) + staffCount;
+  const countOf = (key) => (grouped[key] || []).length + (key === "residents_staff" ? staffCount : 0);
 
   return (
     <main data-testid="supporters-root" className="bg-[#FAFAF7] text-[#0A0612] font-sans min-h-screen">
@@ -83,8 +86,6 @@ export default function SupportersPage() {
         </p>
       </section>
 
-      <StaffSection />
-
       {/* ── Category filter chips ─────────────────────────── */}
       <section className="px-6 lg:px-10 max-w-7xl mx-auto pb-4">
         <div className="flex flex-wrap gap-2" data-testid="supporters-filter-bar">
@@ -99,7 +100,7 @@ export default function SupportersPage() {
               onClick={() => setActive(c.key)}
               testid={`supporters-filter-${c.key}`}
             >
-              {c.label} · {(grouped[c.key] || []).length}
+              {c.label} · {countOf(c.key)}
             </FilterChip>
           ))}
         </div>
@@ -130,7 +131,7 @@ export default function SupportersPage() {
         )}
         {state.status === "loaded" && visibleGroups.map((cat) => {
           const items = grouped[cat.key] || [];
-          if (items.length === 0) return null;
+          if (countOf(cat.key) === 0) return null;
           return (
             <div key={cat.key} className="mb-14" data-testid={`supporters-group-${cat.key}`}>
               <div className="flex items-center gap-3 mb-5">
@@ -140,11 +141,12 @@ export default function SupportersPage() {
                 </h2>
                 <div className="h-px flex-1 bg-[#E8E5DA]" />
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              {cat.key === "residents_staff" && <StaffSection data={staff} />}
+              {items.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 {items.map((item) => (
                   <SupporterCard key={item.id} item={item} />
                 ))}
-              </div>
+              </div>}
             </div>
           );
         })}
