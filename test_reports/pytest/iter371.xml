@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="13" time="13.824" timestamp="2026-11-22T15:28:03.698219+00:00" hostname="agent-env-ee5f6ec3-6d4a-44b7-92fe-f86abb1c3875"><testcase classname="tests.test_fin_admin_collect_iter371.TestWeeks" name="test_weeks_from_coming_friday_to_first" time="7.879" /><testcase classname="tests.test_fin_admin_collect_iter371.TestCustomerCase" name="test_esser_week_1127" time="0.000" /><testcase classname="tests.test_fin_admin_collect_iter371.TestCustomerCase" name="test_kevin_two_week_check_1127" time="0.000" /><testcase classname="tests.test_fin_admin_collect_iter371.TestCustomerCase" name="test_hyder_week_1120" time="0.000" /><testcase classname="tests.test_fin_admin_collect_iter371.TestCustomerCase" name="test_kevin_week_1113" time="0.000" /><testcase classname="tests.test_fin_admin_collect_iter371.TestMath" name="test_earned_sum" time="0.000" /><testcase classname="tests.test_fin_admin_collect_iter371.TestMath" name="test_total_waiting" time="0.000" /><testcase classname="tests.test_fin_admin_collect_iter371.TestMath" name="test_unauth" time="0.131" /><testcase classname="tests.test_fin_admin_iter337.TestBoard" name="test_shape" time="2.898"><failure message="AssertionError: assert 3 == 12&#10; +  where 3 = len([{'week': '2026-11-27', 'paid': [{'resident_id': '9344682c-cb20-4533-9003-76e98fc0449e', 'name': 'Charisse Farris', 'p...bf-a21d-477a-9850-b9c61459bfe6', 'name': 'Robert Jefferson Smith Jr.', 'pact': 0.0, 'pending': 125.0, ...}, ...], ...}])">self = &lt;test_fin_admin_iter337.TestBoard object at 0xfafad44f6e90&gt;
+board = {'rate': 15.0, 'pact': 125.0, 'weeks': [{'week': '2026-11-27', 'paid': [{'resident_id': '9344682c-cb20-4533-9003-76e98...d': '72362656-6137-4d05-9269-2bb3d551b2c7', 'name': 'Kenneth Brown', 'pending': 125.0, 'would_earn': 15.0}, ...]}, ...}
+
+    def test_shape(self, board):
+        assert board["rate"] == 15 and board["pact"] == 125 and board["can_pay"] is True
+&gt;       assert len(board["weeks"]) == 12
+E       AssertionError: assert 3 == 12
+E        +  where 3 = len([{'week': '2026-11-27', 'paid': [{'resident_id': '9344682c-cb20-4533-9003-76e98fc0449e', 'name': 'Charisse Farris', 'p...bf-a21d-477a-9850-b9c61459bfe6', 'name': 'Robert Jefferson Smith Jr.', 'pact': 0.0, 'pending': 125.0, ...}, ...], ...}])
+
+tests/test_fin_admin_iter337.py:46: AssertionError</failure></testcase><testcase classname="tests.test_fin_admin_iter337.TestBoard" name="test_fridays" time="0.000" /><testcase classname="tests.test_fin_admin_iter337.TestBoard" name="test_math" time="0.000"><failure message="assert 250.0 &lt;= 125">self = &lt;test_fin_admin_iter337.TestBoard object at 0xfafad44f7b90&gt;
+board = {'rate': 15.0, 'pact': 125.0, 'weeks': [{'week': '2026-11-27', 'paid': [{'resident_id': '9344682c-cb20-4533-9003-76e98...d': '72362656-6137-4d05-9269-2bb3d551b2c7', 'name': 'Kenneth Brown', 'pending': 125.0, 'would_earn': 15.0}, ...]}, ...}
+
+    def test_math(self, board):
+        for w in board["weeks"]:
+            assert w["due"] == len(w["paid"]) + len(w["unpaid"])
+            for x in w["paid"]:
+&gt;               assert 0 &lt; x["pact"] &lt;= 125
+E               assert 250.0 &lt;= 125
+
+tests/test_fin_admin_iter337.py:60: AssertionError</failure></testcase><testcase classname="tests.test_fin_admin_iter337.TestBoard" name="test_n_param" time="2.558" /><testcase classname="tests.test_fin_admin_iter337.TestBoard" name="test_unauth" time="0.135" /></testsuite></testsuites>

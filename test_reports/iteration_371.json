@@ -1,0 +1,36 @@
+{
+  "summary": "Tested Financial Admin board fix (collected() by week received, Sat..Fri ET; 2-week checks; FIRST=Nov 13 2026; total_waiting). Backend: GET /api/fin/fin-admin as QA SA -> 200 in ~2s, weeks [2026-11-27, 2026-11-20, 2026-11-13] (preview date Sun Nov 22 2026), none before Nov 13. Customer case verified read-only: 11-27 paid list has David Esser 125/$15 (invoice paid 2026-11-22T10:20Z) and Kevin Lamar Harris 250/$30 (2-week $800 invoice period 11-07..11-20 paid Nov 22); 11-20 has Christopher Scott Hyder 125 (paid Nov 16); 11-13 has Kevin 125 (invoice paid Nov 10). earned == sum(15*pact/125) for every week; total_waiting {amount 234.50, pact 1954.18, residents 11, people 11} and amount == 15*pact/125, pact == sum(people.pending). Cross-check: every collected() 'got' entry >= Nov 13 appears on the board (nothing dropped); every waiting entry is in total_waiting.people. ET cutoff unit check: Sat 04:30Z (Fri 11:30pm ET) -> Fri 11-20; Sat 05:30Z -> 11-27. Frontend (1920 & 390): new tile fin-admin-total-waiting ('Total admin waiting $234.50 · all weeks · 11 residents') sits right next to unchanged fin-admin-waiting tile (per-week, $0 for 11-27, $30/2 residents for 11-20); total tile stays constant when switching weeks; fin-admin-total-waiting-list shows 11 rows; week dropdown has exactly 3 options (Nov 27/20/13). No horizontal overflow desktop or mobile (scrollWidth == clientWidth). Record payment NOT pressed; no data created or modified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/fin-admin", "issue": "Per-week 'unpaid' (Should have paid · didn't) and 'missed' still use the due week, while 'paid' uses week received. A resident whose money arrives the following week is listed as 'didn't pay' in the due week AND earns in the received week (e.g. Esser and Kevin show in 11-20 unpaid, Hyder in 11-13 unpaid). Missed $ is overstated and potential/due counts them twice across weeks. Also a resident who prepaid (2-week check) may show as unpaid next week and receive the Wednesday pact_owed SMS / be listed in the Friday recap text. Consider excluding residents whose week was covered by a payment already received (or labelling 'paid late')."},
+      {"endpoint": "finance_engine/fin_admin.py board()", "issue": "Latent: residents are only considered if in_stay for one of the board Fridays; an archived resident whose employer pays after they left would have collected() money that never shows on the board. Not occurring on current data (all got entries matched), but money_in['got'] keys should drive inclusion too."},
+      {"endpoint": "fin_admin_collect._got_on", "issue": "Invoice paid in several partial payments is attributed entirely to the date of the LAST live payment; earlier partial money is counted in a later week."},
+      {"endpoint": "/app/backend/tests/test_fin_admin_iter337.py", "issue": "Stale vs new behaviour: test_shape expects 12 weeks (now 3 since FIRST=Nov 13) and test_math expects pact<=125 and due==paid+unpaid (now 2-week checks give 250 and due includes waiting). TestPay creates real payouts - do not run against real data."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Financial Admin board lists (desktop 1920, 4 columns)", "issues": ["Names truncated in 'Should have paid' and 'Total admin waiting' lists (e.g. 'Demell Camero…', 'Christopher Sc…', 'Angela Davis Ki…') because amount text takes most of the width; consider 3 columns at xl or wrapping names.", "Same resident can appear in 'Should have paid · didn't' and 'Total admin waiting' at once (Angelia Glover, 11-27) which may confuse the admin."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_admin_collect_iter371.py", "/app/test_reports/pytest/iter371.xml"],
+  "action_items": [
+    "Optional: stop listing residents as 'didn't pay'/missed for a week whose PACT was received in a later week (or show 'paid late'), and make pact_owed/friday_text not nudge residents who prepaid via a 2-week check.",
+    "Optional: include residents with collected money in a board week even if not in_stay that week.",
+    "Update stale /app/backend/tests/test_fin_admin_iter337.py TestBoard (12 weeks, pact<=125, due formula)."
+  ],
+  "critical_code_review_comments": [
+    "fin_admin.py pay(): board(db) now starts at coming_friday, so a payout can be recorded for a week that hasn't ended yet (earned can still grow afterwards).",
+    "_got_on uses last payment date for whole invoice (partial payments).",
+    "Inclusion of residents only via in_stay can drop received money for archived residents."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_admin_collect_iter371.py"],
+  "success_rate": {"backend": "100% (9/9 new tests; 2 stale old tests fail by design change)", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only; customer residents only read.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sign in /admin/login, qa.sa@theexchangealliance.org PIN 246810, open /admin/w/fin_admin. Run pytest /app/backend/tests/test_fin_admin_collect_iter371.py -p no:xdist -o addopts='' (read-only; customer-case asserts are date-dependent on preview data around Nov 22 2026). Do not run TestPay in test_fin_admin_iter337.py on real data."
+}

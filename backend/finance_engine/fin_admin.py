@@ -37,8 +37,9 @@ async def board(db, n: int = 12, start: Optional[date] = None) -> dict:
     from .fin_admin_collect import FIRST, collected  # noqa: PLC0415
     fris = [f for f in ((start or coming_friday()) - timedelta(weeks=i) for i in range(n)) if f >= FIRST] or [FIRST]
     alls = [r for r in await _residents(db) if not re.match(r"^TEST", r.get("first_name") or "", re.I)]
-    res = [r for r in alls if any(in_stay(r, f) for f in fris)]
     money_in = await collected(db)
+    paid_in = {k[0] for k, v in money_in["got"].items() if k[1] in fris and v > 0.004}
+    res = [r for r in alls if r["id"] in paid_in or any(in_stay(r, f) for f in fris)]
     sem = asyncio.Semaphore(8)
 
     async def one(r):
@@ -57,6 +58,8 @@ async def board(db, n: int = 12, start: Optional[date] = None) -> dict:
             if got <= 0.004 and (not in_stay(r, f) or not w.get("due")):
                 continue
             pend = r2(max(min(w.get("cm_pending") or 0, PACT - got), 0))
+            if got <= 0.004 and pend <= 0.004 and ((w.get("cm_paid") or 0) > 0.004 or (r["id"], f) in money_in["covered"]):
+                continue  # this week's PACT is settled — the money counted in the week it came in
             item = {"resident_id": r["id"], "name": r["name"], "pact": got, "pending": pend, "earns": r2(RATE * got / PACT), "would_earn": r2(RATE * pend / PACT)}
             (paid if got > 0.004 else waiting if pend > 0.004 else unpaid).append(item)
         for lst in (paid, unpaid, waiting):

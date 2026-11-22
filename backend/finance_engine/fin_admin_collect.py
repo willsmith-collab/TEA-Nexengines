@@ -1,7 +1,7 @@
 """PACT Fees by the Friday the money came in (Sat → Fri midnight, Eastern), for the Financial Admin board. A 2-week check
 counts both weeks' PACT Fees in the week it was received; unpaid employer invoices make up the 'Total admin waiting' (owner, Nov 2026)."""
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from .common import C
 from .dues import CM, RENT, _d, friday
@@ -17,13 +17,13 @@ def _weeks(i: dict, line: dict) -> int:
     return max(1, round(((b - a).days + 1) / 7)) if a and b and b >= a else 1
 
 
-def _got_on(i: dict) -> date | None:
-    live = [p for p in i.get("payments") or [] if not p.get("reversed")]
-    p = live[-1] if live else {}
-    if p.get("received_on"):
-        return _d(p["received_on"])
-    ts = p.get("paid_at") or i.get("paid_at")
-    return _et(ts) if ts else None
+def _got_on(i: dict) -> list:
+    """[(date, share)] — each live payment's share of what the employer paid, on the day it came in."""
+    live = [p for p in i.get("payments") or [] if not p.get("reversed") and (p.get("amount") or 0) > 0]
+    tot = sum(p["amount"] for p in live)
+    out = [(_d(p["received_on"]) if p.get("received_on") else _et(p["paid_at"]) if p.get("paid_at") else None, p["amount"] / tot) for p in live]
+    out = [(d, s) for d, s in out if d]
+    return out or ([(_et(i["paid_at"]), 1.0)] if i.get("paid_at") else [])
 
 
 async def collected(db) -> dict:
@@ -43,17 +43,17 @@ async def collected(db) -> dict:
             worked[x["resident_id"]].append((_d(i.get("period_start")) or end, end))
         wk = pay_week({**i, "pay_week_override": x["covers_week"]} if x.get("covers_week") else i)
         groups[(x["resident_id"], wk)].append((x.get("line_pay") or 0, _weeks(i, x), i))
-    got, waiting = defaultdict(float), defaultdict(float)
+    got, waiting, covered = defaultdict(float), defaultdict(float), set()
     for (rid, wk), items in groups.items():
         g, k = sum(a for a, _, _ in items), max(n for _, n, _ in items)
+        covered |= {(rid, wk - timedelta(weeks=j)) for j in range(k)} if wk else set()
         need = CM * k if g >= (CM + RENT) * k - 0.005 else round(0.35 * g, 2)  # full weeks: $125 each · short: the 35% Safety Floor
         for amt, _, i in sorted(items, key=lambda z: -z[0]):
             take = min(amt, need)
             need -= take
             if i["status"] == "paid":
-                on = _got_on(i)
-                if on:
-                    got[(rid, friday(on))] += take
+                for on, share in _got_on(i):
+                    got[(rid, friday(on))] += take * share
             elif wk and wk >= FIRST:  # work from her start on
                 waiting[rid] += take
     q = {"status": "verified", "archived": {"$ne": True}, "legacy_import": {"$ne": True}, "invoice_id": None, "invoice_pending": {"$ne": True}, "source_info.kind": {"$ne": "invoice"}}
@@ -67,4 +67,4 @@ async def collected(db) -> dict:
             continue
         on = _d(p["vendor_received_at"]) if p.get("vendor_received_at") else _et(p.get("received_at") or p.get("verified_at") or p["created_at"])
         got[(p["resident_id"], friday(on))] += cm
-    return {"got": got, "waiting": waiting}
+    return {"got": got, "waiting": waiting, "covered": covered}
