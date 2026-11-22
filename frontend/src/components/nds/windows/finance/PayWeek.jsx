@@ -4,9 +4,9 @@ import { finApi, finErr } from "@/lib/financeApi";
 
 const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
-/** done = paycheck recorded / cash handed out · due = should see us and hasn't · off = every-2-weeks off week or skipped · none = no work logged. */
+/** done = paycheck for this week, or cash handed out / reconciled this week (even for an earlier work week) · due = should see us and hasn't · off = every-2-weeks off week or skipped · none = no work logged. */
 export const weekStatus = (r) => {
-  if (r.paycheck_this_week) return "done";
+  if (r.reconciled_week || r.paycheck_this_week) return "done";
   if (!(r.week_invoices?.length || r.work_hours)) return "none";
   if (!r.pay_due_week || r.week_skip) return "off";
   return "due";
@@ -51,7 +51,7 @@ export function PayWeekControls({ r, week, onChanged }) {
         <option value="bi_on">2 wks · on</option>
         <option value="bi_off">2 wks · off</option>
       </select>
-      {!r.paycheck_this_week && (
+      {!(r.reconciled_week || r.paycheck_this_week) && (
         <button type="button" onClick={skip} data-testid={`fin-paycheck-skip-${r.id}`} title={r.week_skip ? `Skipped: ${r.week_skip.note} · click to undo` : "Note they won't see you this week"}
           className={`font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 border rounded-sm transition-colors ${r.week_skip ? "border-slate-400/50 text-slate-200 bg-white/5" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
           {r.week_skip ? "Unskip" : "Skip"}
