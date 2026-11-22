@@ -195,7 +195,7 @@ function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCance
       {askRec && <Received f={f} setF={setF} gross={gross} />}
       {f.source === "cash_payment" && (
         <div data-testid="fin-paycheck-form-cash-rule" className="font-mono text-[10px] text-emerald-300">
-          Cash the resident handed you · Rent first, then PACT Fee, the rest to Savings. It counts right away — no approval needed.
+          Cash the resident handed you · Rent first, then PACT Fee, the rest to Savings. Only what they kept in their own account can be Cash in Hand or tithe. It counts right away — no approval needed.
         </div>
       )}
       {outside && (

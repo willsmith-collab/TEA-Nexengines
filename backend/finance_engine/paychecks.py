@@ -232,8 +232,10 @@ def build(db, get_user) -> APIRouter:
     @r.post("", status_code=201)
     async def submit_paycheck(body: PaycheckIn, user=Depends(get_user)):
         require_intake(body.entry, user)
-        if body.source == "cash_payment" and ((body.split.checking or 0) > 0 or (body.split.tithe or 0) > 0):
-            raise HTTPException(status_code=422, detail="A cash payment stays with TEA — put it in Rent, PACT Fee, Line of Credit payback or Savings, not Cash in Hand or tithe")
+        kept = (body.received.kept if body.received else 0) or 0  # stayed in the resident's own account — may be their Cash in Hand / tithe
+        if body.source == "cash_payment" and (body.split.checking or 0) + (body.split.tithe or 0) > kept + 0.005:
+            raise HTTPException(status_code=422, detail="A cash payment stays with TEA — put it in Rent, PACT Fee, Line of Credit payback or Savings, not Cash in Hand or tithe"
+                                                        + (f" (only the ${kept:,.2f} kept in the resident's account can be Cash in Hand or tithe)" if kept else ""))
         if body.source in ("employer_paycheck", "outside_income", "ministry_work") and not body.legacy_backfill:  # owner: every paycheck comes from an invoice
             raise HTTPException(status_code=422, detail="Every paycheck must come from an invoice. Create the employer invoice first "
                                                         "(use LIFE LLC / OUTSIDE SOURCE INCOME when the employer isn't known), then log it from that invoice.")
