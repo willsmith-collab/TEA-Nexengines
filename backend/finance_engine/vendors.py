@@ -66,6 +66,8 @@ def _validate(d: dict) -> None:
 
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/vendors", tags=["finance-engine"])
+    from .vendor_merge import register as _merge_routes  # noqa: PLC0415
+    _merge_routes(r, db, get_user)  # before /{vid} so /duplicates isn't read as a vendor id
 
     @r.post("", status_code=201)
     async def create_vendor(body: VendorIn, user=Depends(get_user)):  # noqa: ARG001

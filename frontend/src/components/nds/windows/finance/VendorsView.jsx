@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Plus, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
+import VendorDuplicates from "./VendorDuplicates";
 import { btnGold, Chip, Empty, ErrorBox, field, Loading, useLoad, VENDOR_TYPE_CHIP } from "@/components/nds/windows/finance/parts";
 
 export const VENDOR_FIELDS = [
@@ -63,6 +64,7 @@ export default function VendorsView({ onOpen }) {
         {!adding && <button type="button" onClick={() => setAdding(true)} data-testid="fin-vendor-new" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> New vendor</button>}
         <button type="button" onClick={load} data-testid="fin-vendor-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
+      <VendorDuplicates onMerged={load} />
       {adding && <div className="px-5 pt-3"><VendorForm onCancel={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} /></div>}
       {state.loading && !state.data ? <Loading testid="fin-vendor-loading" label="Loading vendors…" />
         : state.error ? <ErrorBox testid="fin-vendor-error" error={state.error} onRetry={load} />

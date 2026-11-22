@@ -1689,3 +1689,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Residents get fin_pay_schedule (weekly default / biweekly) and fin_pay_on_week (a Saturday on-week): PATCH /api/fin/residents/{rid}/pay-schedule. Per-week skips live in fin_paycheck_skips (POST and DELETE /api/fin/residents/{rid}/skip-week; the week must be a Saturday).
 - GET /fin/residents adds pay_schedule, pay_due_week and week_skip. On the roster (PayWeek.jsx), the "This week" filter has Due · not reconciled / Reconciled / Off week-skipped. Reconciled = any paycheck this week; Due = work logged (invoice or schedule), on-week and not skipped.
 - FinRoster rows now wrap the actions onto a second line instead of overlapping. Tested in iteration_369.
+
+## 2026-11 · Merge duplicate employers/vendors
+- finance_engine/vendor_merge.py: GET /api/fin/vendors/duplicates groups vendors by normalized name with reference counts. POST /api/fin/vendors/merge-duplicates starts a background job (fin_vendor_merges); poll GET .../merge-duplicates/{id}. Keeper = most references → active → labor → oldest.
+- The merge deep-replaces old ids in every collection except sys_*, audit and logs. Extras are archived with merged_into, the keeper is set active and becomes type labor if any copy was labor. An audit row records it (vendors_merged).
+- UI: VendorDuplicates banner in Vendors with a "Merge all duplicates" button. Preview has been merged (Taco Bell, Pizza Hut, JW Masonry, Ocean Drive → employer). Production: press the button after deploying.
