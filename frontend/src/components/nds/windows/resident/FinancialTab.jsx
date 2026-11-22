@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { finApi, money } from "@/lib/financeApi";
 import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
+import { CashClearBar, needsCash } from "@/components/nds/windows/finance/CashClear";
 import { ArchiveViewChips } from "@/components/nds/ArchiveView";
 import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
@@ -110,6 +111,7 @@ function PaycheckList({ resident, onMoney, hideId }) {
       </div>
       {can && <BulkArchiveBar kind="paychecks" label="paychecks" selected={sel} selectedArchived={list.filter((p) => p.archived).map((p) => p.id)}
         canDelete={isSuper} onDone={changed} testid="financial-paychecks-bulk" />}
+      {isSuper && <CashClearBar ids={list.filter((p) => sel.includes(p.id) && needsCash(p)).map((p) => p.id)} onDone={() => { setSel([]); changed(); }} testid="financial-paychecks-cash-clear" />}
       {!rows ? <Empty>Loading…</Empty> : list.length ? (
         <ul>
           {list.map((p) => (

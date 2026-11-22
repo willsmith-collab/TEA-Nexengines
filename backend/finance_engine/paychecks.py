@@ -1,7 +1,7 @@
 """fin_paychecks — paycheck self-reporting, split verification, and ledger posting on verify."""
 import re
 from datetime import date
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -37,6 +37,11 @@ class Split(BaseModel):
 class Received(BaseModel):
     check: float = Field(0, ge=0)  # deposited into the bank (...1403)
     cash: float = Field(0, ge=0)  # into the Petty Cash drawer
+
+
+class ClearCashIn(BaseModel):
+    ids: List[str] = Field(min_length=1, max_length=500)
+    note: str = Field("Paid out of the old portal", min_length=3, max_length=200)
 
 
 class HandOutIn(BaseModel):
@@ -395,6 +400,23 @@ def build(db, get_user) -> APIRouter:
             await truth(db, pc["resident_id"])
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
+    @r.post("/clear-cash")
+    async def clear_cash(body: ClearCashIn, user=Depends(get_user)):
+        """Reconciled outside the new Petty Cash (e.g. paid out of the old portal): clears the Hand Out Cash warning, no money moves."""
+        from .cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
+        on_reg = set(await db[REG].distinct("ref", {"account_id": {"$in": [PETTY, OPERATING]}, "ref": {"$in": body.ids}, "archived": {"$ne": True},
+                                                    "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}}))
+        stamp = {"by": actor(user), "at": now(), "note": body.note.strip()}
+        done = []
+        for pid in body.ids:
+            pc = await db[C["paychecks"]].find_one({"id": pid}, {"_id": 0, "status": 1, "archived": 1, "no_cash": 1, "cash_cleared": 1})
+            if not pc or pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or (pid in on_reg and not pc.get("no_cash")):
+                continue
+            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"cash_cleared": stamp},
+                                                              "$push": {"history": history_entry(user, "verified", "verified", f"Reconciled · {stamp['note']} · Petty Cash not touched")}})
+            done.append(pid)
+        return {"cleared": done, "skipped": [i for i in body.ids if i not in done]}
+
     @r.post("/{pid}/hand-out-cash")
     async def hand_out_cash(pid: str, body: Optional[HandOutIn] = None, user=Depends(get_user)):
         """Auto-logged invoice paychecks were approved ledger-only; a super admin hands out the Cash in Hand now and Petty Cash drops by it."""
@@ -403,7 +425,7 @@ def build(db, get_user) -> APIRouter:
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
         from .cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
         posted = await db[REG].find_one({"account_id": {"$in": [PETTY, OPERATING]}, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
-        if pc["status"] != "verified" or pc.get("archived") or (posted and not pc.get("no_cash")):
+        if pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or (posted and not pc.get("no_cash")):
             raise HTTPException(status_code=409, detail="Only an approved paycheck whose cash isn't on the Petty Cash register yet can be recorded")
         from .cash_ledger import cash_out  # noqa: PLC0415
         split = dict(pc["split"])

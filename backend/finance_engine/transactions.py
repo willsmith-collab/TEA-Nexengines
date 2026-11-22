@@ -13,6 +13,19 @@ class EmployedIn(BaseModel):
     employed: bool
 
 
+class ScheduleIn(BaseModel):
+    schedule: str = Field(pattern="^(weekly|biweekly)$")
+    on_week: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")  # a Saturday they DO see us (biweekly)
+
+
+class SkipIn(BaseModel):
+    week_start: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    note: str = Field(min_length=3, max_length=200)
+
+
+SKIPS = "fin_paycheck_skips"
+
+
 class EmployerIn(BaseModel):
     employer_id: Optional[str] = None
 
@@ -62,7 +75,7 @@ def build(db, get_user) -> APIRouter:
 
         from .pay_source import ET, _pc_day  # noqa: PLC0415
         flt = view_filter(status)
-        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1, "fin_employer_id": 1, "fin_employer_name": 1}) \
+        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1, "fin_employer_id": 1, "fin_employer_name": 1, "fin_pay_schedule": 1, "fin_pay_on_week": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
         from .box_truth import display_balances  # noqa: PLC0415
         bals = await asyncio.gather(*(display_balances(x["id"], db) for x in rows))
@@ -113,10 +126,46 @@ def build(db, get_user) -> APIRouter:
             h = (datetime.fromisoformat(e["end_time"]) - datetime.fromisoformat(e["start_time"])).total_seconds() / 3600
             for rid in e.get("assigned_resident_ids") or []:
                 work[rid] = round(work.get(rid, 0) + h, 2)
-        return {"residents": [{**{k: v for k, v in x.items() if not k.startswith("fin_employ")}, "employed": bool(x.get("fin_employed")),
+        skips = {k["resident_id"]: {"note": k["note"], "by": k["by"], "at": k["at"]}
+                 async for k in db[SKIPS].find({"week_start": ws, "resident_id": {"$in": rids}, "archived": {"$ne": True}}, {"_id": 0})}
+
+        def _due(x):  # biweekly residents only see us every other week, counted from a week they were seen
+            if x.get("fin_pay_schedule") != "biweekly" or not x.get("fin_pay_on_week"):
+                return True
+            return ((sat - date.fromisoformat(x["fin_pay_on_week"])).days // 7) % 2 == 0
+        return {"residents": [{**{k: v for k, v in x.items() if not k.startswith("fin_")}, "employed": bool(x.get("fin_employed")),
+                               "pay_schedule": x.get("fin_pay_schedule") or "weekly", "pay_due_week": _due(x), "week_skip": skips.get(x["id"]),
                                "employer": {"id": x["fin_employer_id"], "name": x.get("fin_employer_name") or ""} if x.get("fin_employer_id") else None, "paycheck_this_week": x["id"] in this_week,
                                "week_invoices": week_inv.get(x["id"], []), "work_hours": work.get(x["id"]), "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts, "week": {"start": ws, "end": we, "current": sat == current, "current_start": current.isoformat()}}
+
+    @r.patch("/residents/{rid}/pay-schedule")
+    async def set_pay_schedule(rid: str, body: ScheduleIn, user=Depends(get_user)):
+        """Weekly (default) or every two weeks; biweekly counts from a week the resident does see us."""
+        await resident_or_404(db, rid)
+        on = body.on_week if body.schedule == "biweekly" else None
+        if body.schedule == "biweekly":
+            from datetime import date  # noqa: PLC0415
+            try:
+                if not on or date.fromisoformat(on).weekday() != 5:
+                    raise ValueError
+            except ValueError:
+                raise HTTPException(status_code=422, detail="Pick a Saturday week they see you") from None
+        await db[RESIDENTS].update_one({"id": rid}, {"$set": {"fin_pay_schedule": body.schedule, "fin_pay_on_week": on, "fin_pay_schedule_by": actor(user), "fin_pay_schedule_at": now()}})
+        return {"id": rid, "pay_schedule": body.schedule, "on_week": on}
+
+    @r.post("/residents/{rid}/skip-week")
+    async def skip_week(rid: str, body: SkipIn, user=Depends(get_user)):
+        """Staff note that a resident won't see us this pay week (with why)."""
+        await resident_or_404(db, rid)
+        doc = {"resident_id": rid, "week_start": body.week_start, "note": body.note.strip(), "by": actor(user), "at": now(), "archived": False}
+        await db[SKIPS].update_one({"resident_id": rid, "week_start": body.week_start}, {"$set": doc}, upsert=True)
+        return {k: v for k, v in doc.items() if k != "_id"}
+
+    @r.delete("/residents/{rid}/skip-week/{week_start}")
+    async def unskip_week(rid: str, week_start: str, user=Depends(get_user)):
+        await db[SKIPS].update_one({"resident_id": rid, "week_start": week_start}, {"$set": {"archived": True, "unskipped_by": actor(user), "unskipped_at": now()}})
+        return {"ok": True}
 
     @r.patch("/residents/{rid}/employed")
     async def set_employed(rid: str, body: EmployedIn, user=Depends(get_user)):

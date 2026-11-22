@@ -2,13 +2,15 @@ import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
+import { weekStatus } from "./PayWeek";
 
 const GROUPS = [
+  ["wk", "This week", [["all", "All"], ["due", "Due · not reconciled"], ["done", "Reconciled"], ["off", "Off week / skipped"]]],
   ["pc", "Paycheck", [["all", "All"], ["yes", "Has paycheck"], ["no", "No paycheck"]]],
   ["job", "Employment", [["all", "All"], ["yes", "Employed"], ["no", "Not employed"]]],
 ];
 
-export const matchFilters = (r, f) => (f.pc === "all" || r.paycheck_this_week === (f.pc === "yes"))
+export const matchFilters = (r, f) => (!f.wk || f.wk === "all" || weekStatus(r) === f.wk) && (f.pc === "all" || r.paycheck_this_week === (f.pc === "yes"))
   && (f.job === "all" || r.employed === (f.job === "yes"));
 
 const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };

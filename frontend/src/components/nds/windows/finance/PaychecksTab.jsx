@@ -14,6 +14,7 @@ import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { NoCashToggle } from "./NoCashToggle";
 import { InvoicePreview } from "./InvoicePreview";
+import { CashClearBar, needsCash, ReconciledNote, ReconciledPill } from "./CashClear";
 
 function WaterfallAlert({ pc, onChanged }) {
   const [note, setNote] = useState("");
@@ -34,7 +35,7 @@ function WaterfallAlert({ pc, onChanged }) {
   );
 }
 
-export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditing = false }) {
+export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditing = false, checked, onCheck }) {
   const [flagging, setFlagging] = useState(false);
   const [editing, setEditing] = useState(startEditing);
   const [invOpen, setInvOpen] = useState(false);
@@ -99,10 +100,12 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       {pc.status === "verified" && pc.ledger_already_posted && (
         <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
       )}
-      {pc.status === "verified" && (pc.no_cash || !pc.cash_registered) && !pc.archived && isSuper && (() => {
+      {pc.cash_cleared && <ReconciledNote pc={pc} />}
+      {needsCash(pc) && isSuper && (() => {
         const cash = Math.round((pc.gross_amount - Object.values(pc.split).reduce((a, v) => a + (v || 0), 0) + (pc.split.checking || 0) + (pc.split.tithe || 0)) * 100) / 100;
         return (
         <div className="flex flex-wrap items-center gap-2" data-testid={`fin-paycheck-cash-row-${pc.id}`}>
+          {onCheck && <input type="checkbox" checked={!!checked} onChange={() => onCheck(pc.id)} data-testid={`fin-paycheck-cash-check-${pc.id}`} aria-label="Check to reconcile" className="accent-emerald-400 h-3.5 w-3.5" />}
           {pc.source !== "ministry_work" && <span className="text-[11px] text-amber-200">{pc.no_cash ? "Ledger only · " : "Not on the Petty Cash register · "}the Cash in Hand ({money(cash)}) hasn't come out of Petty Cash yet.{pc.verified_at && pc.verified_at < "2026-11-01" ? " Approved before the register started (Nov 1) — only record it if you handed this cash out after Nov 1." : ""}</span>}
           {pc.source === "ministry_work" ? <>
             <span className="text-[11px] text-emerald-200">Ministry Work net pay {money(cash)} is the only real cash · pay it out from:</span>
@@ -111,6 +114,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
                 onClick={async () => { if (!window.confirm(`Disburse ${money(cash)} Ministry Work net pay from ${l}?`)) return; setBusy(true); try { await finApi.post(`/paychecks/${pc.id}/hand-out-cash`, { from_account: k }); toast.success(`Net pay disbursed from ${l}`); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } }}>{l}</button>))}
           </> : <button type="button" disabled={busy || !(cash > 0)} data-testid={`fin-paycheck-hand-cash-${pc.id}`} className={btnGreen}
             onClick={async () => { if (!window.confirm(`Hand out ${money(cash)} cash? Petty Cash goes down by this amount.`)) return; setBusy(true); try { await finApi.post(`/paychecks/${pc.id}/hand-out-cash`); toast.success("Cash handed out · Petty Cash updated"); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } }}>Hand out cash</button>}
+          <ReconciledPill pc={pc} onDone={onChanged} />
         </div>);
       })()}
       <WaterfallAlert pc={pc} onChanged={onChanged} />
@@ -213,6 +217,11 @@ export default function PaychecksTab({ resident }) {
   const all = state.data?.paychecks || [];
   const voided = all.filter((p) => p.status === "voided").length;
   const list = archived || showVoided ? all : all.filter((p) => p.status !== "voided");
+  const [sel, setSel] = useState([]);
+  const pending = list.filter(needsCash).map((p) => p.id);
+  const picked = sel.filter((id) => pending.includes(id));
+  const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const reload = () => { setSel([]); load(); };
   return (
     <div data-testid="fin-paychecks-tab" className="p-5 space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -220,14 +229,19 @@ export default function PaychecksTab({ resident }) {
         <label className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-nex-muted cursor-pointer">
           <input type="checkbox" checked={showVoided} disabled={archived} onChange={(e) => setShowVoided(e.target.checked)} data-testid="fin-paychecks-show-voided" className="accent-[#d4af37]" /> Show voided ({archived ? "—" : voided})
         </label>
+        {isSuper && pending.length > 0 && (
+          <label className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-emerald-200 cursor-pointer">
+            <input type="checkbox" checked={picked.length === pending.length} onChange={() => setSel(picked.length === pending.length ? [] : pending)} data-testid="fin-paychecks-cash-check-all" className="accent-emerald-400" /> Check all needing cash ({pending.length})
+          </label>)}
         {isSuper && <button type="button" onClick={() => setArchived((v) => !v)} data-testid="fin-paychecks-archived-toggle" className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted hover:text-nex-gold">{archived ? "Back to paychecks" : "Archived"}</button>}
       </div>
+      {isSuper && <CashClearBar ids={picked} onDone={reload} />}
       {adding && <PaycheckForm residentId={resident.id} onCancel={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
       {state.loading && !state.data ? <Loading testid="fin-paychecks-loading" />
         : state.error ? <ErrorBox testid="fin-paychecks-error" error={state.error} onRetry={load} />
         : list.length ? (
           <ul data-testid="fin-paychecks-list" className="border border-white/10 rounded-sm divide-y divide-white/5">
-            {list.map((pc) => <PaycheckRow key={pc.id} pc={pc} onChanged={load} />)}
+            {list.map((pc) => <PaycheckRow key={pc.id} pc={pc} onChanged={reload} checked={sel.includes(pc.id)} onCheck={isSuper ? toggle : undefined} />)}
           </ul>
         ) : <Empty testid="fin-paychecks-empty">{archived ? "No archived paychecks." : "No paychecks to show."}</Empty>}
     </div>

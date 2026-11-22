@@ -9,6 +9,7 @@ import { finApi, finErr } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
 import { EmployerPick } from "@/components/nds/windows/finance/EmployerPick";
+import { PayWeekControls, WeekStatusPill } from "@/components/nds/windows/finance/PayWeek";
 import { EmployedBox, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
 
 const SchedulePill = ({ r, onOpen }) => {  // green: resident filled out this week's work schedule; red: employed but none. Opens their schedule.
@@ -22,7 +23,7 @@ const SchedulePill = ({ r, onOpen }) => {  // green: resident filled out this we
 export default function FinPaycheckContent({ win }) {
   const [view, setView] = useView("paycheck_view");
   const [selected, setSelected] = React.useState(null);
-  const [filters, setFilters] = React.useState({ pc: "all", job: "all" });
+  const [filters, setFilters] = React.useState({ wk: "all", pc: "all", job: "all" });
   const [empOverride, setEmpOverride] = React.useState({});
   const [weekStart, setWeekStart] = React.useState("");
   const [legacy, setLegacy] = React.useState(false);
@@ -97,6 +98,7 @@ export default function FinPaycheckContent({ win }) {
               <SchedulePill r={r} onOpen={scheduleFor} /></div>}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
+              <PayWeekControls r={r} week={wk} onChanged={load} />
               <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
                 onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: { ...weekPrefill(wk), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: r.week_invoices || [] })}
@@ -109,6 +111,7 @@ export default function FinPaycheckContent({ win }) {
               const [tone, label] = PAYCHECK_CHIP[pc?.status || "none"];
               return (
                 <>
+                  <WeekStatusPill r={r} />
                   <WeekInvoiceChip resident={r} />
                   {pc && <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_end}</span>}
                   <Chip tone={tone} data-testid={`fin-paycheck-chip-${r.id}`}>{label}</Chip>

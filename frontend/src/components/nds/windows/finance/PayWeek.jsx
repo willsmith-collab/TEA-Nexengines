@@ -1,0 +1,62 @@
+import React from "react";
+import { toast } from "sonner";
+import { finApi, finErr } from "@/lib/financeApi";
+
+const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+
+/** done = paycheck recorded / cash handed out · due = should see us and hasn't · off = every-2-weeks off week or skipped · none = no work logged. */
+export const weekStatus = (r) => {
+  if (r.paycheck_this_week) return "done";
+  if (!(r.week_invoices?.length || r.work_hours)) return "none";
+  if (!r.pay_due_week || r.week_skip) return "off";
+  return "due";
+};
+
+const PILL = {
+  due: ["Due · not reconciled", "border-amber-400/60 text-amber-200 bg-amber-500/10"],
+  done: ["Reconciled", "border-emerald-400/60 text-emerald-300 bg-emerald-500/10"],
+  off: [null, "border-slate-400/40 text-slate-300 bg-white/5"],
+};
+
+export function WeekStatusPill({ r }) {
+  const s = weekStatus(r);
+  if (s === "none") return null;
+  const [label, cls] = PILL[s];
+  const text = label || (r.week_skip ? "Skipped" : "Off week · every 2 wks");
+  return <span data-testid={`fin-paycheck-weekstatus-${r.id}`} title={r.week_skip ? `Skipped: ${r.week_skip.note} · ${r.week_skip.by?.name || ""}` : undefined}
+    className={`font-mono text-[9px] tracking-[0.16em] uppercase px-2 py-0.5 rounded-full border whitespace-nowrap ${cls}`}>{text}</span>;
+}
+
+/** Weekly (default) or every two weeks, plus a per-week Skip with a reason. */
+export function PayWeekControls({ r, week, onChanged }) {
+  const value = r.pay_schedule !== "biweekly" ? "weekly" : r.pay_due_week ? "bi_on" : "bi_off";
+  const setSchedule = async (v) => {
+    const body = v === "weekly" ? { schedule: "weekly" } : { schedule: "biweekly", on_week: v === "bi_on" ? week.start : shift(week.start, -7) };
+    try { await finApi.patch(`/residents/${r.id}/pay-schedule`, body); toast.success(v === "weekly" ? "Sees you weekly" : `Every 2 weeks · ${v === "bi_on" ? "on" : "off"} this week`); onChanged(); } catch (e) { toast.error(finErr(e)); }
+  };
+  const skip = async () => {
+    if (r.week_skip) {
+      try { await finApi.del(`/residents/${r.id}/skip-week/${week.start}`); toast.success("Skip removed"); onChanged(); } catch (e) { toast.error(finErr(e)); }
+      return;
+    }
+    const note = window.prompt(`Why won't ${r.first_name} see you this week (${week.start} → ${week.end})?`);
+    if (!note || note.trim().length < 3) { if (note !== null) toast.error("Add a short reason (3+ letters)"); return; }
+    try { await finApi.post(`/residents/${r.id}/skip-week`, { week_start: week.start, note: note.trim() }); toast.success(`${r.first_name} skipped this week`); onChanged(); } catch (e) { toast.error(finErr(e)); }
+  };
+  return (
+    <div className="flex items-center gap-1.5">
+      <select value={value} onChange={(e) => setSchedule(e.target.value)} data-testid={`fin-paycheck-schedule-select-${r.id}`} aria-label="How often they see you"
+        className="bg-black/40 border border-white/15 rounded-sm px-1.5 py-1 font-mono text-[10px] text-nex-silver focus:outline-none focus:border-nex-gold/60">
+        <option value="weekly">Weekly</option>
+        <option value="bi_on">Every 2 wks · on this week</option>
+        <option value="bi_off">Every 2 wks · off this week</option>
+      </select>
+      {!r.paycheck_this_week && (
+        <button type="button" onClick={skip} data-testid={`fin-paycheck-skip-${r.id}`} title={r.week_skip ? `Skipped: ${r.week_skip.note} · click to undo` : "Note they won't see you this week"}
+          className={`font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 border rounded-sm transition-colors ${r.week_skip ? "border-slate-400/50 text-slate-200 bg-white/5" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
+          {r.week_skip ? "Unskip" : "Skip week"}
+        </button>
+      )}
+    </div>
+  );
+}
