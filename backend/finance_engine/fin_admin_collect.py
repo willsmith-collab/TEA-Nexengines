@@ -32,7 +32,7 @@ async def collected(db) -> dict:
     from .selflog_undo import pay_week  # noqa: PLC0415
     lines = await db[C["invoice_lines"]].find({"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "resident_id": 1, "invoice_id": 1, "line_pay": 1, "covers_week": 1}).to_list(50000)
     inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "status": {"$in": ["approved", "paid"]},
-                                                              "voided": {"$ne": True}}, {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "invoice_date": 1,
+                                                              "voided": {"$ne": True}, "stipend": {"$ne": True}}, {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "invoice_date": 1,
                                                                                          "pay_week_override": 1, "payments": 1, "paid_at": 1})}
     by_line, by_inv = {}, defaultdict(list)  # the paycheck split is what was actually taken as PACT Fee (Cash in Hand, Rent, LOC never count)
     async for p in db[C["paychecks"]].find({"invoice_id": {"$in": list(inv)}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},

@@ -28,7 +28,7 @@ def _self(text: str) -> bool:
 
 async def _weeks(db) -> dict:
     """resident_id → [(work-week end, invoice #)] for every live employer invoice line."""
-    inv = {i["id"]: i async for i in db[C["invoices"]].find({"flow": "receivable", "status": {"$ne": "voided"}, "voided": {"$ne": True}},
+    inv = {i["id"]: i async for i in db[C["invoices"]].find({"flow": "receivable", "status": {"$ne": "voided"}, "voided": {"$ne": True}, "stipend": {"$ne": True}},
                                                              {"_id": 0, "id": 1, "period_end": 1, "invoice_date": 1, "invoice_number": 1})}
     out = defaultdict(list)
     async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(inv)}, "resident_id": {"$ne": None}}, {"_id": 0, "invoice_id": 1, "resident_id": 1}):
