@@ -40,7 +40,11 @@ export default function LaborInvoiceForm({ onDone, onCancel, prefill }) {
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    finApi.get("/vendors", prefill?.resident ? { active: true, limit: 1000 } : { active: true, type: "labor" }).then((d) => { setVendors(d.vendors); if (prefill?.vendor_id && !d.vendors.some((v) => v.id === prefill.vendor_id)) pickVendor(""); }).catch(() => {});
+    finApi.get("/vendors", prefill?.resident ? { active: true, limit: 1000 } : { active: true, type: "labor" }).then((d) => {  // the resident's current employer always shows, even if that vendor is marked inactive
+  const keep = prefill?.vendor_id && !d.vendors.some((v) => v.id === prefill.vendor_id) && prefill.mainEmployerId === prefill.vendor_id && prefill.mainEmployerName;
+  setVendors(keep ? [{ id: prefill.vendor_id, name: prefill.mainEmployerName }, ...d.vendors] : d.vendors);
+  if (prefill?.vendor_id && !keep && !d.vendors.some((v) => v.id === prefill.vendor_id)) pickVendor("");
+}).catch(() => {});
     finApi.get("/residents", { status: "all" }).then((d) => setAll(byStatus(d.residents))).catch(() => {});
     if (prefill?.resident) pickVendor(prefill.vendor_id || "");
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
