@@ -34,8 +34,11 @@ def last_friday(t: Optional[date] = None) -> date:
 async def board(db, n: int = 12, start: Optional[date] = None) -> dict:
     """Last n Fridays: who paid PACT (full / part), who was due and didn't, what she earned and could have earned."""
     from .dues import _residents, in_stay, weeks_for  # noqa: PLC0415
-    fris = [(start or last_friday()) - timedelta(weeks=i) for i in range(n)]
-    res = [r for r in await _residents(db) if not re.match(r"^TEST", r.get("first_name") or "", re.I) and any(in_stay(r, f) for f in fris)]
+    from .fin_admin_collect import FIRST, collected  # noqa: PLC0415
+    fris = [f for f in ((start or coming_friday()) - timedelta(weeks=i) for i in range(n)) if f >= FIRST] or [FIRST]
+    alls = [r for r in await _residents(db) if not re.match(r"^TEST", r.get("first_name") or "", re.I)]
+    res = [r for r in alls if any(in_stay(r, f) for f in fris)]
+    money_in = await collected(db)
     sem = asyncio.Semaphore(8)
 
     async def one(r):
@@ -49,11 +52,11 @@ async def board(db, n: int = 12, start: Optional[date] = None) -> dict:
     for f in fris:
         wk, paid, unpaid, waiting = f.isoformat(), [], [], []
         for r, by in rows:
-            w = by.get(wk)
-            if not in_stay(r, f) or not w or not w.get("due"):
+            w = by.get(wk) or {}
+            got = r2(money_in["got"].get((r["id"], f)) or 0)  # PACT received Sat → Fri midnight; a 2-week check brings both weeks
+            if got <= 0.004 and (not in_stay(r, f) or not w.get("due")):
                 continue
-            got = r2(min(w.get("cm_paid") or 0, PACT))
-            pend = r2(min(w.get("cm_pending") or 0, PACT - got))
+            pend = r2(max(min(w.get("cm_pending") or 0, PACT - got), 0))
             item = {"resident_id": r["id"], "name": r["name"], "pact": got, "pending": pend, "earns": r2(RATE * got / PACT), "would_earn": r2(RATE * pend / PACT)}
             (paid if got > 0.004 else waiting if pend > 0.004 else unpaid).append(item)
         for lst in (paid, unpaid, waiting):
@@ -62,7 +65,11 @@ async def board(db, n: int = 12, start: Optional[date] = None) -> dict:
         earned = r2(sum(x["earns"] for x in paid))
         weeks.append({"week": wk, "paid": paid, "unpaid": unpaid, "waiting": waiting, "waiting_amount": r2(sum(x["would_earn"] for x in paid + waiting)), "due": due, "full": sum(1 for x in paid if x["pact"] >= PACT - 0.004), "partial": sum(1 for x in paid if x["pact"] < PACT - 0.004),
                       "earned": earned, "potential": r2(RATE * due), "missed": r2(RATE * due - earned - sum(x["would_earn"] for x in paid + waiting)), "payout": pays.get(wk)})
-    return {"rate": RATE, "pact": PACT, "weeks": weeks}
+    names = {r["id"]: r["name"] for r in alls}
+    owed = {k: r2(v) for k, v in money_in["waiting"].items() if v > 0.004 and k in names}
+    total = {"amount": r2(RATE * sum(owed.values()) / PACT), "pact": r2(sum(owed.values())), "residents": len(owed),
+             "people": sorted(({"resident_id": k, "name": names.get(k, "Resident"), "pending": v, "would_earn": r2(RATE * v / PACT)} for k, v in owed.items()), key=lambda x: x["name"])}
+    return {"rate": RATE, "pact": PACT, "weeks": weeks, "total_waiting": total}
 
 
 def statement_pdf(month: str, weeks: list, holders: list) -> bytes:
