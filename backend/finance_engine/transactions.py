@@ -100,7 +100,7 @@ def build(db, get_user) -> APIRouter:
         this_week, met_week, rec_by = set(), set(), {}
         async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
                                                {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1,
-                                                "cash_handed_at": 1, "cash_cleared": 1, "id": 1, "employer": 1, "pay_period_end": 1}):
+                                                "cash_handed_at": 1, "cash_cleared": 1, "id": 1, "employer": 1, "pay_period_end": 1, "gross_amount": 1}):
             hit = ws <= (_pc_day(p) or "") <= we
             if hit:
                 this_week.add(p["resident_id"])
@@ -112,7 +112,7 @@ def build(db, get_user) -> APIRouter:
             if hit:  # the invoice each reconciling paycheck stands on (None = no invoice attached)
                 si = p.get("source_info") or {}
                 rec_by.setdefault(p["resident_id"], []).append({"paycheck_id": p["id"], "invoice": si.get("invoice_short_id") if si.get("kind") == "invoice" else None,
-                                                                "employer": p.get("employer"), "period_end": p.get("pay_period_end"), "pay": si.get("line_pay")})
+                                                                "employer": p.get("employer"), "period_end": p.get("pay_period_end"), "pay": si.get("line_pay") or p.get("gross_amount")})
         invs = {i["id"]: i async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}},
                                                                 {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "pay_date": 1, "status": 1})}
         vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({"id": {"$in": list({i["vendor_id"] for i in invs.values()})}}, {"_id": 0, "id": 1, "name": 1})}

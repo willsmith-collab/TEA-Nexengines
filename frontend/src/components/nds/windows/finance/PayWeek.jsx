@@ -1,6 +1,6 @@
 import React from "react";
 import { toast } from "sonner";
-import { finApi, finErr } from "@/lib/financeApi";
+import { finApi, finErr, money } from "@/lib/financeApi";
 
 const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
@@ -25,14 +25,14 @@ function ReconciledInvoices({ r }) {
   const ivs = [...new Set(list.map((x) => x.invoice).filter((i) => i && !shown.has(i)))];
   const missing = list.filter((x) => !x.invoice);
   return (
-    <>
+    <span className="inline-flex flex-wrap gap-1">
       {ivs.map((i) => (
         <span key={i} data-testid={`fin-paycheck-rec-invoice-${r.id}-${i}`} title={list.filter((x) => x.invoice === i).map((x) => `${x.employer || ""} · work to ${x.period_end}`).join("\n")}
-          className="inline-flex px-2 py-0.5 rounded-full border border-sky-400/40 text-sky-300 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">{i}</span>))}
+          className="inline-flex px-2 py-0.5 rounded-full border border-sky-400/40 text-sky-300 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">{i}{(() => { const pay = list.filter((x) => x.invoice === i).reduce((a, x) => a + (x.pay || 0), 0); return pay ? ` · ${money(pay)}` : ""; })()}</span>))}
       {missing.length > 0 && (
         <span data-testid={`fin-paycheck-rec-noinvoice-${r.id}`} title={missing.map((x) => `${x.employer || "Paycheck"} · ${x.period_end} · no invoice attached`).join("\n")}
           className="inline-flex px-2 py-0.5 rounded-full border border-red-400/60 text-red-300 bg-red-500/10 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">No invoice{missing.length > 1 ? ` · ${missing.length}` : ""}</span>)}
-    </>
+    </span>
   );
 }
 

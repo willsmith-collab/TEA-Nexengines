@@ -21,11 +21,13 @@ export const weekPrefill = (wk) => ({ pay_period_start: wk.start, pay_period_end
 export function WeekInvoiceChip({ resident: r }) {
   const ivs = r.week_invoices || [];
   if (!ivs.length) return null;
-  const total = ivs.reduce((a, x) => a + x.amount, 0);
   return (
-    <span data-testid={`fin-paycheck-week-invoice-${r.id}`} title={ivs.map((x) => `${x.invoice_number} · ${x.vendor_name} · ${money(x.amount)}`).join("\n")}
-      className="inline-flex px-2 py-0.5 rounded-full border border-sky-400/40 text-sky-300 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">
-      {ivs.length === 1 ? ivs[0].invoice_number : `${ivs.length} invoices`} · {money(total)}
+    <span data-testid={`fin-paycheck-week-invoice-${r.id}`} className="inline-flex flex-wrap gap-1">
+      {ivs.map((x, i) => (
+        <span key={`${x.invoice_number}-${i}`} data-testid={`fin-paycheck-week-invoice-${r.id}-${i}`} title={`${x.invoice_number} · ${x.vendor_name} · ${money(x.amount)}`}
+          className="inline-flex px-2 py-0.5 rounded-full border border-sky-400/40 text-sky-300 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">
+          {x.invoice_number} · {money(x.amount)}
+        </span>))}
     </span>
   );
 }
