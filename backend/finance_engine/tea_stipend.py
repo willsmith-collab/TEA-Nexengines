@@ -1,9 +1,11 @@
 """TEA Stipend (owner, Nov 2026): TEA pays a resident directly for one week. It runs through the standard waterfall (PACT Fee →
 Rent → Line of Credit → Cash in Hand). Rent and PACT Fee are covered internally — never owed to the landlord, never on the
-admin fee board. Only the Cash in Hand is real money, paid out later with Hand Out Cash from the bank or Petty Cash."""
+admin fee board. Staff place every dollar themselves and pick Bank or Petty Cash; the Cash in Hand is paid out when the stipend is created."""
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from .common import C, ENGINE, RESIDENTS, actor, history_entry, new_id, now, post_row
@@ -20,6 +22,8 @@ class StipendIn(BaseModel):
     week_ending: str  # the Friday the stipend covers
     amount: float = Field(gt=0)
     note: str = ""
+    split: dict[Literal["rent", "case_management", "loan", "savings", "checking"], float]  # staff place every dollar themselves
+    from_account: Literal["petty", "bank"]  # where the Cash in Hand is paid out from
 
 
 async def tea_vendor(db) -> dict:
@@ -65,7 +69,11 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Resident not found")
         nm = f"{res.get('preferred_name') or res.get('first_name') or ''} {res.get('last_name') or ''}".strip()
         g, ps, pe = round(body.amount, 2), (wk - timedelta(days=6)).isoformat(), wk.isoformat()
-        split = await _split(db, body.resident_id, pe, g)
+        split = {k: round(max(body.split.get(k) or 0, 0), 2) for k in ("tithe", "rent", "case_management", "savings", "loan", "checking")}
+        if any((v or 0) < 0 for v in body.split.values()):
+            raise HTTPException(status_code=422, detail="Amounts can't be negative")
+        if abs(sum(split.values()) - g) > 0.005:
+            raise HTTPException(status_code=422, detail=f"Rent + PACT Fee + Line of Credit + Savings + Cash in Hand (${sum(split.values()):,.2f}) must add up to the stipend ${g:,.2f}")
         v, ts, iid, lid, pid = await tea_vendor(db), now(), new_id(), new_id(), new_id()
         num = "STP-" + iid.replace("-", "")[:6].upper()
         pay = {"amount": g, "txn_ids": [], "paid_by": actor(user), "paid_at": ts, "received_on": ts[:10], "method": "tea_stipend",
@@ -95,6 +103,9 @@ def build(db, get_user) -> APIRouter:
                 ids.append(t["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "tea_stipend", "at": ts, "by": actor(user), "resident_id": body.resident_id, "invoice_id": iid, "paycheck_id": pid, "split": split})
-        return {"invoice": {**inv, "vendor_name": v["name"]}, "paycheck_id": pid, "split": split}
+        if split["checking"] > 0:
+            from .paychecks import HandOutIn, hand_out  # noqa: PLC0415
+            await hand_out(db, pid, HandOutIn(from_account=body.from_account), user)
+        return {"invoice": {**inv, "vendor_name": v["name"]}, "paycheck_id": pid, "split": split, "paid_from": body.from_account if split["checking"] > 0 else None}
 
     return r

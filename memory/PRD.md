@@ -1721,3 +1721,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Admin board: employer invoices count only if paid on/after 2026-11-13 (INV_START); cash collected (self-logged/cash paychecks) counts from 2026-11-06 (START).
 - Admin board: employer invoices CREATED before 2026-11-13 never count (earned or waiting), even if paid later (fin_admin_collect.py).
 - Financial Admin Hand Out Cash (Nov 2026): "Cash to hand out · Petty Cash" panel on her board (FinAdminCashDue.jsx, GET /api/fin/fin-admin/cash-due, POST /api/fin/fin-admin/hand-out/{pid} forces Petty Cash). Needs EDIT on cap_fin_20 in Access Matrix (or super admin). Shared logic paychecks.hand_out(); /fin/paychecks/{pid}/hand-out-cash stays super-admin only.
+- TEA Stipend update: staff enter the split themselves (empty boxes: PACT, Rent, LOC, Savings, Cash in Hand; must equal amount) and pick Petty Cash or Bank on the form; Cash in Hand is paid out at creation via paychecks.hand_out().
