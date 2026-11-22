@@ -168,10 +168,19 @@ async def on_paycheck_voided(db, pid: str, by: str, reason: str) -> None:
         await reverse(db, k, pid, by, f"paycheck voided · {reason}")
 
 
-async def on_invoice_payment(db, inv: dict, idx: int, amount: float, on: str, by: str) -> None:
-    if inv.get("flow") == "receivable":
-        await post(db, OPERATING, amount, "employer_payment", f"{inv['id']}:{idx}", f"Employer paid invoice #{inv.get('invoice_number')} · repays the payroll float, settles Rent & CM", by, on,
-                   extra={"invoice_id": inv["id"]})
+PAY_METHODS = {"cash": "Cash", "check": "Check", "ach": "ACH", "other": "Other", "wire": "Wire"}
+
+
+async def on_invoice_payment(db, inv: dict, idx: int, amount: float, on: str, by: str, method: str = "check") -> None:
+    """Cash goes to (or comes out of) Petty Cash; every other method posts to the bank as before."""
+    how = PAY_METHODS.get(method, method)
+    if method == "cash":
+        sign = 1 if inv.get("flow") == "receivable" else -1
+        await post(db, PETTY, sign * amount, "invoice_cash_payment", f"{inv['id']}:{idx}",
+                   f"Invoice #{inv.get('invoice_number')} {'paid to us' if sign > 0 else 'paid out'} in Cash", by, on, extra={"invoice_id": inv["id"], "payment_method": "cash"})
+    elif inv.get("flow") == "receivable":
+        await post(db, OPERATING, amount, "employer_payment", f"{inv['id']}:{idx}", f"Employer paid invoice #{inv.get('invoice_number')} · {how} · repays the payroll float, settles Rent & CM", by, on,
+                   extra={"invoice_id": inv["id"], "payment_method": method})
 
 
 async def ensure_petty(db, by: str) -> dict:

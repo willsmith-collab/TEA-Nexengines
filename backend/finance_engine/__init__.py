@@ -48,8 +48,6 @@ async def startup(db) -> None:
     await legacy_mirror.startup(db)
     await fin_admin.startup(db)
     attention_cleanup.start(db)
-    from . import gap_accept  # noqa: PLC0415
-    gap_accept.start(db)
     pc_truth.start(db)
     if not await db.sys_migrations.find_one({"key": "vendor_status_v1"}):
         n = await vendor_checks.migrate(db)

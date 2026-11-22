@@ -4,7 +4,8 @@ import { finApi, finErr, money } from "@/lib/financeApi";
 import { btn, btnGold, btnRed, field, when } from "@/components/nds/windows/finance/parts";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 
-const METHODS = [["check", "Check"], ["ach", "ACH"], ["cash", "Cash"], ["wire", "Wire"]];
+const METHODS = [["cash", "Cash"], ["check", "Check"], ["ach", "ACH"], ["other", "Other"]];
+export const METHOD_LABEL = { cash: "Cash", check: "Check", ach: "ACH", other: "Other", wire: "Wire" };
 const today = () => new Date().toLocaleDateString("en-CA");
 
 export function ReceivePaymentForm({ inv, onDone, tid = "fin-inv-receive" }) {
@@ -34,7 +35,8 @@ export function ReceivePaymentForm({ inv, onDone, tid = "fin-inv-receive" }) {
         <input value={v.reference} onChange={set("reference")} placeholder="Check / reference #" data-testid={`${tid}-reference`} className={field} />
         <input value={v.note} onChange={set("note")} placeholder="Note (optional)" data-testid={`${tid}-note`} className={field} />
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        <span data-testid={`${tid}-posts-to`} className="mr-auto text-[11px] text-nex-muted">{v.method === "cash" ? "Cash posts to Petty Cash" : "Posts to the bank"}</span>
         <button type="button" onClick={() => setOpen(false)} data-testid={`${tid}-cancel`} className={btn}>Cancel</button>
         <button type="submit" disabled={busy} data-testid={`${tid}-submit`} className={btnGold}>{busy ? "Saving…" : "Record payment"}</button>
       </div>
@@ -56,7 +58,7 @@ function PaymentRow({ p, i, inv, canReverse, onDone }) {
       <div className="flex flex-wrap items-center gap-3 text-xs text-nex-silver">
         <span className={`font-mono ${p.reversed ? "line-through text-nex-muted" : "text-nex-gold"}`}>{money(p.amount)}</span>
         <span className="text-nex-muted">{p.paid_by?.name} · {p.received_on || when(p.paid_at)}</span>
-        {p.method && <span className="text-nex-muted uppercase font-mono text-[10px]">{p.method}{p.reference ? ` #${p.reference}` : ""}</span>}
+        {p.method && <span data-testid={`fin-inv-payment-method-${i}`} className="text-nex-muted uppercase font-mono text-[10px]">Paid by {METHOD_LABEL[p.method] || p.method}{p.method === "cash" ? " · Petty Cash" : ""}{p.reference ? ` #${p.reference}` : ""}</span>}
         {p.memo && <span className="text-nex-muted">· {p.memo}</span>}
         {p.reversed && <span data-testid={`fin-inv-payment-${i}-reversed`} className="text-orange-300">Reversed · {p.reverse_reason} ({p.reversed_by?.name}, {when(p.reversed_at)})</span>}
         {canReverse && !p.reversed && !mode && <button type="button" onClick={() => setMode(true)} data-testid={`fin-inv-payment-${i}-reverse`} className={`${btnRed} ml-auto`}>Reverse</button>}

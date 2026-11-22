@@ -24,7 +24,7 @@ OPENING = ("opening_balance", "opening_deposit", "imprest_open")
 TRANSFER = ("petty_replenish",)
 LABEL = {"check_deposit": "Resident paycheck deposited", "check_deposit_reversal": "Paycheck deposit reversed", "cash_back": "Cash paid to resident",
          "cash_back_reversal": "Cash paid to resident · reversed", "payroll_float": "Payday float", "payroll_float_reversal": "Payday float · returned",
-         "employer_payment": "Employer invoice payment", "employer_payment_reversal": "Employer invoice payment · reversed", "manual_deposit": "Deposit",
+         "employer_payment": "Employer invoice payment", "employer_payment_reversal": "Employer invoice payment · reversed", "invoice_cash_payment": "Invoice paid in cash", "invoice_cash_payment_reversal": "Invoice cash payment · reversed", "digital_payment": "Resident Zelle / Cash App", "manual_deposit": "Deposit",
          "manual_tx": "Recorded transaction", "manual_tx_reversal": "Recorded transaction · reversed", "bill_payment": "Bill / vendor payment",
          "petty_replenish": "Transfer between TEA accounts", "opening_balance": "Opening balance", "opening_deposit": "Opening deposit", "imprest_open": "Drawer float opened"}
 PAYROLL = ("check_deposit", "check_deposit_reversal", "cash_back", "cash_back_reversal", "payroll_float", "payroll_float_reversal")

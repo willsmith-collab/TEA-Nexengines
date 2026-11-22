@@ -17,6 +17,7 @@ export default function InvoiceActions({ inv, onChanged, onDeleted }) {
   const isSuper = useIsSuper();
   const [mode, setMode] = useState(null);
   const [val, setVal] = useState("");
+  const [how, setHow] = useState("check");
   const [busy, setBusy] = useState(false);
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
   const act = async (path, body, msg) => {
@@ -39,8 +40,10 @@ export default function InvoiceActions({ inv, onChanged, onDeleted }) {
         <input autoFocus type={pay ? "number" : "text"} min="0.01" step="0.01" value={val} onChange={(e) => setVal(e.target.value)}
           placeholder={pay ? `Amount (balance ${inv.balance_due})` : "Void reason (required)"} data-testid={`fin-inv-${mode}-input-${inv.id}`}
           className={`${field} !py-1.5 ${pay ? "w-44" : "flex-1 min-w-[200px]"}`} />
+        {pay && <select value={how} onChange={(e) => setHow(e.target.value)} data-testid={`fin-inv-pay-method-${inv.id}`} aria-label="Payment method" title={how === "cash" ? "Cash posts to Petty Cash" : "Posts to the bank"} className={`${field} !py-1.5 w-32`}>
+          <option value="cash">Cash</option><option value="check">Check</option><option value="ach">ACH</option><option value="other">Other</option></select>}
         <button type="button" disabled={busy || (!pay && !val.trim())} data-testid={`fin-inv-${mode}-confirm-${inv.id}`} className={pay ? btnGreen : btnRed}
-          onClick={() => (pay ? act("pay", val ? { paid_amount: Number(val) } : {}, "Payment posted to ledger") : act("void", { void_reason: val }, "Invoice voided"))}>
+          onClick={() => (pay ? act("pay", { ...(val ? { paid_amount: Number(val) } : {}), method: how }, how === "cash" ? "Payment posted · Cash to Petty Cash" : "Payment posted to ledger") : act("void", { void_reason: val }, "Invoice voided"))}>
           Confirm {mode}
         </button>
         <button type="button" onClick={() => { setMode(null); setVal(""); }} data-testid={`fin-inv-${mode}-cancel-${inv.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>

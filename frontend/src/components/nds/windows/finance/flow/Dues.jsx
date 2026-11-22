@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { GapFix } from "./GapFix";
 import { Home, Search, Briefcase, ChevronDown, ChevronUp, FileCheck2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, money } from "@/lib/financeApi";
@@ -174,11 +175,12 @@ export const Behind = ({ v, testid }) => (v < -0.004
   ? <span className="font-mono text-emerald-300" data-testid={testid}>Credit {money(-v)}</span>
   : <span className={`font-mono ${v > 0 ? "text-amber-200" : "text-emerald-300"}`} data-testid={testid}>{money(v)}</span>);
 
-const LedgerNote = ({ w }) => {
+const LedgerNote = ({ w, rid, onDone }) => {
   const parts = [w.not_in_ledger?.length > 0 && "Typed fix not in ledger",
     (w.gap_rent || w.gap_cm) ? `Old board showed Rent ${money(w.old_rent)} · PACT Fee ${money(w.old_cm)} — waiting for a decision in the ledger difference report (Line of Credit unchanged until then)`
       : (w.hold_rent || w.hold_cm) ? `Ledger differs from the old board (Rent ${money(w.old_rent)} · PACT Fee ${money(w.old_cm)}) — decide it in the ledger difference report (Line of Credit unchanged until then)` : null].filter(Boolean);
-  return w.ledger && parts.length ? <div className="text-[10px] font-mono text-amber-200/80 break-words" data-testid={`flow-duesr-ledger-note-${w.week_ending}`}>{parts.join(" · ")}</div> : null;
+  return w.ledger && parts.length ? <div className="text-[10px] font-mono text-amber-200/80 break-words" data-testid={`flow-duesr-ledger-note-${w.week_ending}`}>{parts.join(" · ")}
+    {(w.gap_rent || w.gap_cm) ? <GapFix rid={rid} week={w.week_ending} onDone={onDone} /> : null}</div> : null;
 };
 
 function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
@@ -201,7 +203,7 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
       <InvoicePay w={w} onDone={onDone} />
       <InvoiceWeek w={w} onDone={onDone} />
       <WentTo w={w} />
-      <LedgerNote w={w} />
+      <LedgerNote w={w} rid={rid} onDone={onDone} />
       <LandlordTick rid={rid} w={w} onDone={onDone} />
       {w.refs?.length > 0 && <div className="text-[10px] font-mono text-sky-200/80 break-words" data-testid={`flow-duesr-moved-${w.week_ending}`}>{w.refs.map((r) => r.label).join(" · ")}</div>}
       <div className="grid grid-cols-4 gap-2 text-[11px] text-nex-muted pt-1 border-t border-white/5" data-testid={`flow-duesr-loc-${w.week_ending}`}>

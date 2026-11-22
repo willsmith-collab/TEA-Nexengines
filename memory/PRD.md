@@ -1704,6 +1704,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - covers_week is honored through lines_for (pay_week_override per line) and dues._paid.
 - UI: a "Covers 2 weeks" checkbox per resident on the Labor Invoice form (two_weeks on HoursIn), a "Split into 2 weeks" button on invoice-backed paycheck rows, and a "Half of a 2-week check" chip. Curl-tested on TEST_ data (cleaned up).
 
-## 2026-11 · One-time ledger-gap clean-up (gap_accept.py, sys_migrations id ledger_gap_accept_2026_11)
-- At startup (once), every open fin_ledger_diff row with an old-portal > ledger gap gets the existing "leave" decision (accept the ledger). Demell Cameron Pipkin: only the week of 2026-11-06. Then weeks_for(sync=True) runs per resident. No new UI, no audit rows; the result is stored on the sys_migrations doc.
-- Preview run: 31 weeks / 21 residents, rent gap $4,498.76 and PACT gap $3,106.65. Production runs it on the next deploy. To undo, delete the fin_ledger_diff docs with the note "Ledger value accepted as correct · old-portal gap cleared".
+## 2026-11 · Ledger-gap Fix (per resident/week) — replaces the cancelled one-time clean-up
+- POST /api/fin/ledger-diff/fix {resident_id, week, confirm}. A preview (temporary decision, then removed) returns the gap plus before/after rent_behind, cm_behind and line_of_credit. Confirm inserts the "leave" decision (note "Ledger value accepted as correct · old-portal gap cleared") and runs weeks_for(sync=True). UI: a Fix button in the week card's ledger note (flow/GapFix.jsx). The auto-run gap_accept.py was removed and the preview decisions it made were undone.
+
+## 2026-11 · Invoice payment method
+- PATCH /fin/invoices/{id}/pay accepts method cash|check|ach|other (default check). POST /receive allows cash|check|ach|other(|wire legacy). Stored on payments[].method and inv.paid_method; the ledger row description says "· Method".
+- cash_ledger.on_invoice_payment: cash → Petty Cash (+ receivable / − payable, kind invoice_cash_payment); otherwise receivable → bank (employer_payment) as before. Reverse/remove handles invoice_cash_payment, and the bank and spend reports label it.

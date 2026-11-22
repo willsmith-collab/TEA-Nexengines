@@ -3,7 +3,7 @@ import asyncio
 from test_accounts import _INCLUDE, include_tests, test_ids
 from datetime import date
 from collections import defaultdict
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
@@ -46,6 +46,7 @@ class InvoiceIn(BaseModel):
 
 class PayIn(BaseModel):
     paid_amount: Optional[float] = Field(default=None, gt=0)
+    method: Literal["cash", "check", "ach", "other"] = "check"
 
 
 class VoidIn(BaseModel):
@@ -63,7 +64,7 @@ class ReverseIn(BaseModel):
     reason: str
 
 
-RECEIVE_METHODS = ("check", "ach", "cash", "wire")
+RECEIVE_METHODS = ("cash", "check", "ach", "other", "wire")
 
 
 def _view(inv: dict) -> dict:
@@ -331,6 +332,8 @@ def build(db, get_user) -> APIRouter:
         inv = await _require(iid, "approved")
         due = round(inv["total_amount"] - inv["paid_amount"], 2)
         amount = round(body.paid_amount, 2) if body and body.paid_amount else due
+        method = body.method if body else "check"
+        how = {"cash": "Cash", "check": "Check", "ach": "ACH", "other": "Other"}[method]
         if amount > due:
             raise HTTPException(status_code=422, detail=f"Payment exceeds the balance due (${due:,.2f})")
         weights = defaultdict(float)
@@ -349,13 +352,13 @@ def build(db, get_user) -> APIRouter:
         txn_ids = []
         for rid, part in zip(rids, _split_evenly(amount, len(rids))):
             row = await post_row(db, user, resident_id=rid, type="payment", bucket=bucket, amount=part,
-                                 direction="debit", description=f"Invoice {inv['invoice_number']} payment",
+                                 direction="debit", description=f"Invoice {inv['invoice_number']} payment · {how}",
                                  reference_id=iid, reference_type=REF)
             txn_ids.append(row["id"])
         await db[inv_c].update_one({"id": iid}, {"$push": {"payments": {
-            "amount": amount, "txn_ids": txn_ids, "paid_by": actor(user), "paid_at": ts}}})
+            "amount": amount, "txn_ids": txn_ids, "paid_by": actor(user), "paid_at": ts, "method": method}}, "$set": {"paid_method": method}})
         from .cash_ledger import on_invoice_payment  # noqa: PLC0415
-        await on_invoice_payment(db, inv, len(inv.get("payments") or []), amount, ts, user.get("email"))
+        await on_invoice_payment(db, inv, len(inv.get("payments") or []), amount, ts, user.get("email"), method)
         from .funding import evaluate_invoice  # noqa: PLC0415
         await evaluate_invoice(db, user, iid, "invoice payment recorded")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
@@ -383,11 +386,11 @@ def build(db, get_user) -> APIRouter:
                "method": body.method, "reference": body.reference.strip(), "memo": body.note.strip() or "Employer payment received"}
         res = await db[inv_c].update_one({"id": iid, "status": "approved", "paid_amount": inv["paid_amount"]}, {
             "$set": {"status": "paid", "paid_amount": inv["total_amount"], "paid_by": actor(user), "paid_at": ts,
-                     "pay_date": body.received_on, "updated_at": ts}, "$push": {"payments": pay}})
+                     "pay_date": body.received_on, "paid_method": body.method, "updated_at": ts}, "$push": {"payments": pay}})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
         from .cash_ledger import on_invoice_payment  # noqa: PLC0415
-        await on_invoice_payment(db, inv, len(inv.get("payments") or []), due, body.received_on, user.get("email"))
+        await on_invoice_payment(db, inv, len(inv.get("payments") or []), due, body.received_on, user.get("email"), body.method)
         from .funding import evaluate_invoice  # noqa: PLC0415
         await evaluate_invoice(db, user, iid, "employer paid invoice")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
@@ -426,6 +429,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
         from .cash_ledger import reverse as cash_reverse  # noqa: PLC0415
         await cash_reverse(db, "employer_payment", f"{iid}:{idx}", user.get("email"), f"invoice payment reversed · {reason}")
+        await cash_reverse(db, "invoice_cash_payment", f"{iid}:{idx}", user.get("email"), f"invoice payment reversed · {reason}")
         from .funding import evaluate_invoice  # noqa: PLC0415
         await evaluate_invoice(db, user, iid, "invoice payment reversed")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))

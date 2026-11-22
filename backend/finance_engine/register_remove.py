@@ -76,7 +76,7 @@ async def _undo_source(db, kind: str, ref: str, user: dict, note: str) -> str:
         return await _undo_paycheck(db, ref, user, note)
     if kind == "bill_payment":
         return await _undo_bill(db, ref, user, note)
-    if kind == "employer_payment":
+    if kind in ("employer_payment", "invoice_cash_payment"):
         return await _undo_invoice_payment(db, ref, user, note)
     if kind == "manual_tx":
         await db.fin_bank_transactions.update_one({"id": ref.split("#")[0]}, {"$set": {"removed": True, "removed_reason": note, "removed_at": _now(), "ledger_ref": None}})

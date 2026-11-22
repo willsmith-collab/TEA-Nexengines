@@ -29,7 +29,7 @@ SRC = {OPERATING: "Bank ...1403", PETTY: "Petty Cash"}
 CARD = "Ministry Card ...4933"
 SKIP = ("opening_balance", "opening_deposit", "imprest_open")
 TRANSFER = ("petty_replenish", "ministry_card_payment")
-KIND_CAT = {"check_deposit": "Resident paychecks deposited", "employer_payment": "Employer invoice payments", "cash_receipt": "Resident cash received",
+KIND_CAT = {"check_deposit": "Resident paychecks deposited", "employer_payment": "Employer invoice payments", "invoice_cash_payment": "Invoice paid in cash", "digital_payment": "Resident Zelle / Cash App", "cash_receipt": "Resident cash received",
             "loc_repayment": "Line of Credit repayments", "cash_back": "Cash paid to residents", "payroll_float": "Payday floats (pay fronted)",
             "landlord_escrow": "Landlord rent (escrow)", "manual_deposit": "Deposits", "fin_admin_pay": "Financial Admin pay", "fin_admin_pay_reversal": "Financial Admin pay"}
 BILL_CAT = {"operating_overhead": "Operating overhead", "debt_service": "Debt service"}

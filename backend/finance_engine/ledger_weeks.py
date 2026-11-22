@@ -207,6 +207,15 @@ async def diff_rows(db) -> list:
     return sorted(out, key=lambda r: (r["resident"], r["week"]))
 
 
+class FixIn(BaseModel):
+    resident_id: str
+    week: str
+    confirm: bool = False
+
+
+FIX_NOTE = "Ledger value accepted as correct · old-portal gap cleared"
+
+
 class DecideIn(BaseModel):
     rows: list[dict]
     decision: str  # "post" | "leave"
@@ -224,6 +233,32 @@ def build(db, get_user) -> APIRouter:
         open_ = [x for x in rows if not x["decision"]]
         return {"cutover": CUTOVER.isoformat(), "rows": rows, "open": len(open_), "open_rent_gap": round(sum(x["rent_gap"] for x in open_), 2),
                 "open_cm_gap": round(sum(x["cm_gap"] for x in open_), 2)}
+
+    @r.post("/fix")
+    async def fix_week(body: FixIn, user=Depends(get_user)):
+        """One resident, one week: accept the ledger value for an old-portal gap. Preview shows the exact effect; confirm applies it."""
+        require_super(user, "fix ledger gaps")
+        from .dues import weeks_for  # noqa: PLC0415
+        row = next((x for x in await diff_rows(db) if x["resident_id"] == body.resident_id and x["week"] == body.week), None)
+        if not row or row["decision"] or (row["rent_gap"] <= 0.004 and row["cm_gap"] <= 0.004):
+            raise HTTPException(status_code=409, detail="No open gap for this resident and week")
+        doc = {"id": new_id(), "resident_id": row["resident_id"], "week": row["week"], "decision": "leave", "note": FIX_NOTE, "by": actor(user), "at": now(),
+               "old_rent": row["old_rent"], "new_rent": row["new_rent"], "old_cm": row["old_cm"], "new_cm": row["new_cm"], "txn_ids": []}
+        pick = lambda d: {k: round(d.get(k) or 0, 2) for k in ("rent_behind", "cm_behind", "line_of_credit")}  # noqa: E731
+        gap = {"rent_gap": row["rent_gap"], "cm_gap": row["cm_gap"], "old_rent": row["old_rent"], "old_cm": row["old_cm"], "new_rent": row["new_rent"], "new_cm": row["new_cm"]}
+        if not body.confirm:
+            before = pick(await weeks_for(db, row["resident_id"]))
+            try:
+                await db[DIFF].insert_one({**doc})
+                after = pick(await weeks_for(db, row["resident_id"]))
+            finally:
+                await db[DIFF].delete_one({"id": doc["id"]})
+            return {"preview": True, **gap, "before": before, "after": after}
+        try:
+            await db[DIFF].insert_one({**doc})
+        except DuplicateKeyError:
+            raise HTTPException(status_code=409, detail="Already fixed") from None
+        return {"fixed": True, **gap, "after": pick(await weeks_for(db, row["resident_id"], sync=True))}
 
     @r.post("/decide")
     async def decide(body: DecideIn, user=Depends(get_user)):
