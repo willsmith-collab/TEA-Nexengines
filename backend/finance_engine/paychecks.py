@@ -334,7 +334,9 @@ def build(db, get_user) -> APIRouter:
         from .cash_ledger import OPERATING  # noqa: PLC0415
         on_reg = set(await db[REG].distinct("ref", {"account_id": {"$in": [PETTY, OPERATING]}, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}, "archived": {"$ne": True},
                                                     "ref": {"$in": [p["id"] for p in pcs if p.get("status") == "verified"]}}))
+        two = set(await db[C["invoice_lines"]].distinct("paycheck_id", {"paycheck_id": {"$in": [p["id"] for p in pcs]}, "covers_week": {"$exists": True}}))
         for p in pcs:
+            p["two_weeks_half"] = p["id"] in two
             p["cash_registered"] = p["id"] in on_reg
             p["invoice_backed"] = (p.get("source_info") or {}).get("kind") == "invoice" or bool(p.get("invoice_pending") or p.get("invoice_id"))
         lines = {}

@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from . import (c2c_trend, funding, pc_place, assessments, service_value, waterfall, flow, dues, week_fixes, week_locks, ministry_card, expected_paychecks, paycheck_resplit, dues_check, statements, portal_check, agency_distributions, archived_funds, bank_ledger, clearinghouse, recap, reports, director_credits, fund_requests, invoices, labor_invoice, loans, moves, payroll, reconcile, row_admin, staff_expenses, paychecks, paychecks_owed, penalties, program_fees, rent_roll, savings, session_payouts, transactions,
-               vendors, vendor_checks, source_check, line_remove, invoice_match, landlord_pay, attention_cleanup, life_llc, invoice_truth, week_loc, ncn_backfill, selflog_undo, ledger_weeks, landlord_payables, pc_truth, org_ledger, legacy_sweep, legacy_mirror, invoice_week, fin_admin)
+               vendors, vendor_checks, source_check, line_remove, invoice_match, landlord_pay, attention_cleanup, life_llc, invoice_truth, week_loc, ncn_backfill, selflog_undo, ledger_weeks, landlord_payables, pc_truth, org_ledger, legacy_sweep, legacy_mirror, invoice_week, fin_admin, two_weeks)
 from .common import ensure_indexes
 from .migrate import migrate_legacy_collections
 
@@ -12,7 +12,7 @@ def build_finance_engine(db, get_current_user) -> list[APIRouter]:
     return [m.build(db, get_current_user) for m in (c2c_trend, archived_funds, transactions, paychecks, paychecks_owed, savings, penalties, vendors, invoices, labor_invoice, loans, moves, reconcile,
                                                        session_payouts, rent_roll, program_fees, staff_expenses,
                                                        director_credits, fund_requests, payroll, agency_distributions,
-                                                       clearinghouse, reports, recap, bank_ledger, row_admin, flow, dues, week_fixes, week_locks, ministry_card, expected_paychecks, paycheck_resplit, dues_check, statements, portal_check, assessments, waterfall, service_value, vendor_checks, source_check, line_remove, invoice_match, landlord_pay, pc_place, funding, selflog_undo, ledger_weeks, landlord_payables, pc_truth, org_ledger, legacy_sweep, legacy_mirror, invoice_week, fin_admin)]
+                                                       clearinghouse, reports, recap, bank_ledger, row_admin, flow, dues, week_fixes, week_locks, ministry_card, expected_paychecks, paycheck_resplit, dues_check, statements, portal_check, assessments, waterfall, service_value, vendor_checks, source_check, line_remove, invoice_match, landlord_pay, pc_place, funding, selflog_undo, ledger_weeks, landlord_payables, pc_truth, org_ledger, legacy_sweep, legacy_mirror, invoice_week, fin_admin, two_weeks)]
 
 
 async def startup(db) -> None:

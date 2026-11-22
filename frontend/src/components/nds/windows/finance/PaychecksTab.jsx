@@ -14,6 +14,7 @@ import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { NoCashToggle } from "./NoCashToggle";
 import { InvoicePreview } from "./InvoicePreview";
+import { SplitTwoWeeks } from "./SplitTwoWeeks";
 import { CashClearBar, needsCash, ReceivedNote, ReconciledNote, ReconciledPill } from "./CashClear";
 
 function WaterfallAlert({ pc, onChanged }) {
@@ -75,6 +76,8 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
           </button>
         )}
         {pc.invoice_id && <InvoicePreview id={pc.invoice_id} open={invOpen} onOpenChange={setInvOpen} />}
+        {pc.two_weeks_half && <Chip tone="orange" data-testid={`fin-paycheck-item-twoweeks-${pc.id}`}>Half of a 2-week check · week of {pc.invoice_week}</Chip>}
+        {pc.invoice_line_id && !pc.two_weeks_half && pc.status === "verified" && !pc.archived && isSuper && <SplitTwoWeeks pc={pc} onDone={onChanged} />}
         <span className="ml-auto font-mono text-sm text-nex-gold">{money(pc.gross_amount)}</span>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">

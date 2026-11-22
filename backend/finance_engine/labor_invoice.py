@@ -31,6 +31,7 @@ NAVY, CREAM, INK, DIM = HexColor("#0f1e3d"), HexColor("#f6efd9"), HexColor("#111
 
 class HoursIn(BaseModel):
     resident_id: str
+    two_weeks: bool = False  # staff ticked "Covers 2 weeks": the line is split in half across this and the previous pay week
     reg_hours: float = Field(ge=0, le=168)
     ot_hours: float = Field(default=0, ge=0, le=168)
     pay_rate: float = Field(default=0, ge=0, le=500)
@@ -263,6 +264,12 @@ def build(db, get_user) -> APIRouter:
         from .invoice_pc_sync import sync as pc_sync  # noqa: PLC0415  every paycheck comes from an invoice: log it right away
         for rid in set(rids):
             await pc_sync(db, rid)
+        two = {h.resident_id for h in body.lines if h.two_weeks}
+        if two:
+            from .two_weeks import split_line  # noqa: PLC0415
+            for x in [x for x in lines if x.get("resident_id") in two]:
+                await split_line(db, x["id"], user)
+            lines = await db[C["invoice_lines"]].find({"invoice_id": iid}, {"_id": 0}).to_list(500)
         return {**inv, "balance_due": total, "lines": lines, "expected_paychecks": exp}
 
     return r

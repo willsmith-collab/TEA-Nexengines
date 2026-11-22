@@ -24,6 +24,9 @@ function LaborLine({ r, onChange, onRemove }) {
       </div>
       <div className="flex flex-wrap gap-x-4 font-mono text-[11px]">
         <span className="text-nex-gold" data-testid={`labor-line-${r.id}`}>Bill to vendor {money(billOf(r))}</span>
+        <label className="inline-flex items-center gap-1.5 text-amber-200 cursor-pointer" title="A 2-week check: half counts in the previous pay week, half in this one">
+          <input type="checkbox" checked={!!r.two_weeks} onChange={(e) => onChange({ ...r, two_weeks: e.target.checked })} data-testid={`labor-two-weeks-${r.id}`} className="accent-amber-400" /> Covers 2 weeks
+        </label>
         <span className="text-sky-200" data-testid={`labor-pay-amt-${r.id}`}>Resident pay {money(payOf(r))}{exact(r) ? " · exact amount · all to resident, none to agency" : " · not on invoice"}</span>
       </div>
     </li>
@@ -68,7 +71,7 @@ export default function LaborInvoiceForm({ onDone, onCancel, prefill }) {
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
-      const inv = await finApi.post("/labor-invoices", { ...f, lines: rows.map((r) => ({ resident_id: r.id, ...(exact(r) ? { reg_hours: 0, ot_hours: 0, pay_rate: 0, bill_rate: 0, exact_pay: n(r.exact) } : { reg_hours: n(r.reg), ot_hours: n(r.ot), pay_rate: n(r.pay), bill_rate: n(r.bill), exact_pay: null }) })) });
+      const inv = await finApi.post("/labor-invoices", { ...f, lines: rows.map((r) => ({ resident_id: r.id, two_weeks: !!r.two_weeks, ...(exact(r) ? { reg_hours: 0, ot_hours: 0, pay_rate: 0, bill_rate: 0, exact_pay: n(r.exact) } : { reg_hours: n(r.reg), ot_hours: n(r.ot), pay_rate: n(r.pay), bill_rate: n(r.bill), exact_pay: null }) })) });
       toast.success(`Invoice #${inv.invoice_number} created · ${money(inv.total_amount)}`);
       onDone(inv.id);
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
