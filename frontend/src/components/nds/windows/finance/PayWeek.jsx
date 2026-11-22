@@ -18,9 +18,28 @@ const PILL = {
   off: [null, "border-slate-400/40 text-slate-300 bg-white/5"],
 };
 
+/** Reconciled must stand on an invoice: shows the invoice(s) behind it, or a warning when one is missing. */
+function ReconciledInvoices({ r }) {
+  const shown = new Set((r.week_invoices || []).map((x) => x.invoice_number));
+  const list = r.reconciled_by || [];
+  const ivs = [...new Set(list.map((x) => x.invoice).filter((i) => i && !shown.has(i)))];
+  const missing = list.filter((x) => !x.invoice);
+  return (
+    <>
+      {ivs.map((i) => (
+        <span key={i} data-testid={`fin-paycheck-rec-invoice-${r.id}-${i}`} title={list.filter((x) => x.invoice === i).map((x) => `${x.employer || ""} · work to ${x.period_end}`).join("\n")}
+          className="inline-flex px-2 py-0.5 rounded-full border border-sky-400/40 text-sky-300 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">{i}</span>))}
+      {missing.length > 0 && (
+        <span data-testid={`fin-paycheck-rec-noinvoice-${r.id}`} title={missing.map((x) => `${x.employer || "Paycheck"} · ${x.period_end} · no invoice attached`).join("\n")}
+          className="inline-flex px-2 py-0.5 rounded-full border border-red-400/60 text-red-300 bg-red-500/10 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">No invoice{missing.length > 1 ? ` · ${missing.length}` : ""}</span>)}
+    </>
+  );
+}
+
 export function WeekStatusPill({ r }) {
   const s = weekStatus(r);
   if (s === "none") return null;
+  if (s === "done") return <><span data-testid={`fin-paycheck-weekstatus-${r.id}`} className={`font-mono text-[9px] tracking-[0.16em] uppercase px-2 py-0.5 rounded-full border whitespace-nowrap ${PILL.done[1]}`}>Reconciled</span><ReconciledInvoices r={r} /></>;
   const [label, cls] = PILL[s];
   const text = label || (r.week_skip ? "Skipped" : "Off week · every 2 wks");
   return <span data-testid={`fin-paycheck-weekstatus-${r.id}`} title={r.week_skip ? `Skipped: ${r.week_skip.note} · ${r.week_skip.by?.name || ""}` : undefined}

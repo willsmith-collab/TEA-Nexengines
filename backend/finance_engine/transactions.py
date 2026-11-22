@@ -97,16 +97,22 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail="Can't go past the current week")
         ws, we = sat.isoformat(), (sat + timedelta(days=6)).isoformat()
         rids = [x["id"] for x in rows]
-        this_week, met_week = set(), set()
+        this_week, met_week, rec_by = set(), set(), {}
         async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
                                                {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1,
-                                                "cash_handed_at": 1, "cash_cleared": 1}):
-            if ws <= (_pc_day(p) or "") <= we:
+                                                "cash_handed_at": 1, "cash_cleared": 1, "id": 1, "employer": 1, "pay_period_end": 1}):
+            hit = ws <= (_pc_day(p) or "") <= we
+            if hit:
                 this_week.add(p["resident_id"])
             # reconciled = met with staff this week: cash handed out / reconciled this week, even for an earlier work week
             for ts in (p.get("cash_handed_at"), (p.get("cash_cleared") or {}).get("at")):
                 if ts and ws <= datetime.fromisoformat(ts).astimezone(_ET).date().isoformat() <= we:
                     met_week.add(p["resident_id"])
+                    hit = True
+            if hit:  # the invoice each reconciling paycheck stands on (None = no invoice attached)
+                si = p.get("source_info") or {}
+                rec_by.setdefault(p["resident_id"], []).append({"paycheck_id": p["id"], "invoice": si.get("invoice_short_id") if si.get("kind") == "invoice" else None,
+                                                                "employer": p.get("employer"), "period_end": p.get("pay_period_end"), "pay": si.get("line_pay")})
         invs = {i["id"]: i async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}},
                                                                 {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "pay_date": 1, "status": 1})}
         vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({"id": {"$in": list({i["vendor_id"] for i in invs.values()})}}, {"_id": 0, "id": 1, "name": 1})}
@@ -142,7 +148,7 @@ def build(db, get_user) -> APIRouter:
             return ((sat - date.fromisoformat(x["fin_pay_on_week"])).days // 7) % 2 == 0
         return {"residents": [{**{k: v for k, v in x.items() if not k.startswith("fin_")}, "employed": bool(x.get("fin_employed")),
                                "pay_schedule": x.get("fin_pay_schedule") or "weekly", "pay_due_week": _due(x), "week_skip": skips.get(x["id"]),
-                               "employer": {"id": x["fin_employer_id"], "name": x.get("fin_employer_name") or ""} if x.get("fin_employer_id") else None, "paycheck_this_week": x["id"] in this_week, "reconciled_week": x["id"] in this_week or x["id"] in met_week,
+                               "employer": {"id": x["fin_employer_id"], "name": x.get("fin_employer_name") or ""} if x.get("fin_employer_id") else None, "paycheck_this_week": x["id"] in this_week, "reconciled_week": x["id"] in this_week or x["id"] in met_week, "reconciled_by": rec_by.get(x["id"], []),
                                "week_invoices": week_inv.get(x["id"], []), "work_hours": work.get(x["id"]), "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts, "week": {"start": ws, "end": we, "current": sat == current, "current_start": current.isoformat()}}
 
