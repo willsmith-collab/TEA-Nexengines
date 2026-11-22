@@ -1713,3 +1713,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Fix
 - Register "Remove — Correction" now works for payments on already-voided invoices (bank + Petty Cash): only the register line is cleared, invoice stays voided, payment marked reversed (`register_remove.py`).
+- Log Paycheck "How the resident paid us" now has a 3rd field "Kept in resident's account" (received.kept): Bank + Petty Cash + Kept = gross; kept never posts; kept covers Cash in Hand first, reducing Petty Cash payout (`paychecks.py _received`, `cash_ledger.py on_paycheck_verified`, `PaycheckForm.jsx`).

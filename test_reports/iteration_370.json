@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test of the new 'Kept in resident's account' field on the Log Paycheck form (signed in as QA SA, opened /admin/w/fin_paycheck_form for TEST_VendorWorker resident 5ce83c84..., clicked 'Record a cash payment'). All requested behaviour works: box shows 3 inputs (check/cash/kept, kept label 'Kept in resident's account · not posted'); gross 400 + 200/50/150 -> left text 'Bank + Petty Cash + kept match the paycheck', summary shows kept-note '$150.00 stays in their account (counts toward Cash in Hand)', submit enabled. Short (kept 100) -> '$50.00 still to place as bank, cash or kept', submit disabled; over (kept 200) -> '$50.00 more than the paycheck', submit disabled; kept-only 400 -> matches, 'no Petty Cash change'. Cash-in-Hand-first rule verified in summary: CIH 100 + kept 150 -> no payout (Petty Cash +$50 retained); CIH 200 + kept 150 + cash 50 -> 'they keep their $50.00 cash as Cash in Hand'. Layout: desktop 1920 = 3 equal columns in one row, mobile 390 = stacked, no horizontal overflow (scrollWidth == clientWidth) and no label overflow. Nothing was submitted, no data created.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/paychecks (_received)", "issue": "Docstring and the 422 message when received is missing still mention only check + cash, not the kept option (copy only)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Log Paycheck (mobile 390)", "issues": ["Pre-existing: Source select text truncated ('Cash payment (')", "Pre-existing: floating Ally OS button overlaps the cash-rule text at the right edge"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: update _received docstring / missing-received 422 message to mention 'kept in resident's account'"],
+  "critical_code_review_comments": ["Received component logic (left, back = max(CIH - kept, 0), petty = cash - back) matches the chosen 'kept counts toward Cash in Hand first' rule; recOk includes kept. No issues found."],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "None. No paycheck submitted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Sign in: /admin/login -> click signin-choice-staff -> qa.sa@theexchangealliance.org / 246810. Open the form directly: localStorage nex_popout_<k> = {kind:'fin_paycheck_form', payload:{residentId:'5ce83c84-1d8b-4ac1-9df5-59031d1645f6'}} then /admin/w/fin_paycheck_form?k=<k>; click fin-paycheck-form-cash-instead to show the received box."
+}
