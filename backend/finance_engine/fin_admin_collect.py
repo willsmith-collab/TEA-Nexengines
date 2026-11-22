@@ -8,7 +8,7 @@ from .dues import CM, RENT, _d, friday
 from .flow import _et
 
 START = date(2026, 11, 6)  # the Financial Admin is paid for PACT collected from Fri Nov 6 on
-INV_START = date(2026, 11, 13)  # employer invoices count only when paid on/after Fri Nov 13; cash collected counts from Nov 6
+INV_START = date(2026, 11, 13)  # employer invoices count only if created and paid on/after Fri Nov 13; cash collected counts from Nov 6
 FIRST = START  # her first board Friday
 
 
@@ -34,7 +34,7 @@ async def collected(db) -> dict:
     lines = await db[C["invoice_lines"]].find({"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "resident_id": 1, "invoice_id": 1, "line_pay": 1, "covers_week": 1}).to_list(50000)
     inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "status": {"$in": ["approved", "paid"]},
                                                               "voided": {"$ne": True}, "stipend": {"$ne": True}}, {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "invoice_date": 1,
-                                                                                         "pay_week_override": 1, "payments": 1, "paid_at": 1})}
+                                                                                         "pay_week_override": 1, "payments": 1, "paid_at": 1, "created_at": 1})}
     by_line, by_inv = {}, defaultdict(list)  # the paycheck split is what was actually taken as PACT Fee (Cash in Hand, Rent, LOC never count)
     async for p in db[C["paychecks"]].find({"invoice_id": {"$in": list(inv)}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
                                            {"_id": 0, "resident_id": 1, "invoice_id": 1, "status": 1, "split.case_management": 1, "source_info.line_id": 1}).sort("status", -1):
@@ -64,6 +64,8 @@ async def collected(db) -> dict:
         for amt, _, i, cm in sorted(items, key=lambda z: -z[0]):
             take = min(amt, need) if cm is None else cm  # no paycheck yet: the ledger's own PACT rule
             need -= take
+            if not (_et(i.get("created_at")) or date.min) >= INV_START:
+                continue  # invoices created before Fri Nov 13 never count
             if i["status"] == "paid":
                 for on, share in _got_on(i):
                     if on >= INV_START:
