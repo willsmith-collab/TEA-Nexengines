@@ -26,6 +26,10 @@ def can_view(user: dict) -> bool:
     return allowed(user) or PERM in (user.get("staff_permissions") or []) or bool(user.get("card_grant"))
 
 
+def can_hand_out(user: dict) -> bool:
+    return user.get("role") == "super_admin" or (user.get("card_access") or {}).get("cap_fin_20") == "edit"
+
+
 def last_friday(t: Optional[date] = None) -> date:
     t = t or date.today()
     return t - timedelta(days=(t.weekday() - 4) % 7)
@@ -131,7 +135,39 @@ def build(db, get_user) -> APIRouter:
         if not can_view(user):
             raise HTTPException(status_code=403, detail="Only the Financial Admin, a super admin or PMC can see this")
         from .legacy_mirror import allowed  # noqa: PLC0415
-        return {**(await board(db, n)), "can_pay": allowed(user)}
+        return {**(await board(db, n)), "can_pay": allowed(user), "can_hand_out": can_hand_out(user)}
+
+    @r.get("/cash-due")
+    async def cash_due(user=Depends(get_user)):
+        """Approved paychecks whose Cash in Hand hasn't been handed out yet — the Financial Admin pays these from Petty Cash."""
+        if not can_view(user):
+            raise HTTPException(status_code=403, detail="Only the Financial Admin, a super admin or PMC can see this")
+        from .cash_ledger import OPERATING, PETTY, REG, cash_out  # noqa: PLC0415
+        from .common import C, RESIDENTS  # noqa: PLC0415
+        q = {"status": "verified", "archived": {"$ne": True}, "cash_cleared": {"$ne": True}, "received_at": None, "cash_handed_at": {"$exists": False}, "verified_at": {"$gte": "2026-11-01"}}
+        pcs = await db[C["paychecks"]].find(q, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "split": 1,
+                                                 "no_cash": 1, "source": 1, "stipend": 1}).to_list(2000)
+        on_reg = set(await db[REG].distinct("ref", {"account_id": {"$in": [PETTY, OPERATING]}, "ref": {"$in": [p["id"] for p in pcs]},  # incl. removed rows: those were settled by correction
+                                                    "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}}))
+        names = {x["id"]: f"{x.get('preferred_name') or x.get('first_name') or ''} {x.get('last_name') or ''}".strip()
+                 async for x in db[RESIDENTS].find({"id": {"$in": list({p["resident_id"] for p in pcs})}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
+        out = []
+        for p in pcs:
+            if not (p.get("no_cash") or p["id"] not in on_reg) or p["resident_id"] not in names:
+                continue
+            cash = r2(cash_out(p["split"]) + max(p["gross_amount"] - sum(v or 0 for v in p["split"].values()), 0))
+            if cash >= 0.01:
+                out.append({"id": p["id"], "resident_id": p["resident_id"], "name": names[p["resident_id"]], "employer": p.get("employer"), "cash": cash,
+                            "week": f"{p.get('pay_period_start') or '?'} → {p.get('pay_period_end') or '?'}", "kind": "TEA Stipend" if p.get("stipend") else "Ministry Work" if p.get("source") == "ministry_work" else "Paycheck"})
+        return {"rows": sorted(out, key=lambda x: (x["name"], x["week"])), "total": r2(sum(x["cash"] for x in out))}
+
+    @r.post("/hand-out/{pid}")
+    async def hand_out_cash(pid: str, user=Depends(get_user)):
+        """The Financial Admin hands out a resident's Cash in Hand — from Petty Cash only (bank payouts stay with a super admin)."""
+        if not can_hand_out(user):
+            raise HTTPException(status_code=403, detail="Only the Financial Admin or a super admin can hand out cash")
+        from .paychecks import HandOutIn, hand_out  # noqa: PLC0415
+        return await hand_out(db, pid, HandOutIn(from_account="petty"), user)
 
     @r.get("/statement.pdf")
     async def statement(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), user=Depends(get_user)):

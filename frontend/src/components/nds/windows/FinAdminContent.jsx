@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { FileDown, HandCoins, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
+import FinAdminCashDue from "@/components/nds/windows/FinAdminCashDue";
 import { btnGold, btnRed, field } from "@/components/nds/windows/finance/parts";
 
 const lbl = (s) => new Date(`${s}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
@@ -109,6 +110,7 @@ export default function FinAdminContent() {
       </div>
       <Payout w={w} canPay={d.can_pay} onDone={load} />
       <Statement />
+      {d.can_hand_out && <FinAdminCashDue />}
       <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
         <People title="Paid PACT this Friday" rows={w.paid} tone="text-emerald-200" tid="fin-admin-paid-list" />
         <People title="Waiting on employer" rows={w.waiting || []} tone="text-amber-200" tid="fin-admin-waiting-list" waiting />

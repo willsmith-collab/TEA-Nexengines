@@ -226,6 +226,46 @@ def _received(rec, gross: float) -> dict:
     return out
 
 
+async def hand_out(db, pid: str, body, user: dict) -> dict:
+    """Hand out an approved paycheck's Cash in Hand: Petty Cash (or, Ministry Work / TEA Stipend only, the bank) drops by it."""
+    pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+    from .cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
+    posted = await db[REG].find_one({"account_id": {"$in": [PETTY, OPERATING]}, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
+    if pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or pc.get("received_at") or (posted and not pc.get("no_cash")):
+        raise HTTPException(status_code=409, detail="Only an approved paycheck whose cash isn't on the Petty Cash register yet can be recorded")
+    from .cash_ledger import cash_out  # noqa: PLC0415
+    split = dict(pc["split"])
+    unplaced = round(pc["gross_amount"] - sum(v or 0 for v in split.values()), 2)
+    if unplaced >= 0.01:  # auto-log left the rest unplaced: it is the resident's Cash in Hand
+        split["checking"] = round((split.get("checking") or 0) + unplaced, 2)
+    n = cash_out(split)
+    if n <= 0:
+        raise HTTPException(status_code=422, detail="This paycheck has no Cash in Hand — fix the split with a ledger correction first")
+    claim = await db[C["paychecks"]].update_one({"id": pid, "no_cash": pc.get("no_cash"), "cash_handed_at": {"$exists": False}}, {
+        "$set": {"no_cash": False, "split": split, "cash_handed_by": actor(user), "cash_handed_at": now()},
+        "$push": {"history": history_entry(user, "verified", "verified", f"{'TEA Stipend' if pc.get('stipend') else 'Ministry Work'} net pay · ${n:,.2f} cash disbursed from {'the bank' if body and body.from_account == 'bank' else 'Petty Cash'}"
+                                           if pc.get("source") == "ministry_work" else f"Cash handed out · ${n:,.2f} from the Petty Cash drawer")}})
+    if not claim.modified_count:
+        raise HTTPException(status_code=409, detail="Cash was already handed out — reload")
+    if unplaced >= 0.01:
+        await post_row(db, user, resident_id=pc["resident_id"], type=SOURCES[pc["source"]], bucket="checking", amount=unplaced, direction="credit",
+                       description=f"{pc.get('employer') or 'Paycheck'} · checking · {pc['pay_period_start']}→{pc['pay_period_end']} · cash handed out",
+                       reference_id=pid, reference_type="fin_paychecks")
+    from .cash_ledger import PETTY as _P, is_invoiced, post as reg_post  # noqa: PLC0415
+    if pc.get("source") == "ministry_work":  # only the net is real money: paid out from the bank or the Petty Cash drawer
+        src = (body.from_account if body else None) or "petty"
+        acct = OPERATING if src == "bank" else _P
+        await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"disbursed_from": src}})
+        await reg_post(db, acct, -n, "ministry_payout", pid, f"{'TEA Stipend' if pc.get('stipend') else 'Ministry Work'} net pay · cash disbursed to resident ({'bank' if src == 'bank' else 'Petty Cash'}) · {pc.get('employer') or 'Ministry'} · {pc['pay_period_start']}→{pc['pay_period_end']}",
+                       user.get("email"), now(), auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid})
+        return await get_or_404(db, "paychecks", pid, "Paycheck")
+    inv = await is_invoiced(db, pc)
+    await reg_post(db, _P, -n, "payroll_float" if inv else "cash_back", pid,
+                   f"{'Payday float' if inv else 'Cash-back to resident'} · cash handed out · {pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}",
+                   user.get("email"), now(), auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid})
+    return await get_or_404(db, "paychecks", pid, "Paycheck")
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks", tags=["finance-engine"])
 
@@ -463,43 +503,8 @@ def build(db, get_user) -> APIRouter:
     async def hand_out_cash(pid: str, body: Optional[HandOutIn] = None, user=Depends(get_user)):
         """Auto-logged invoice paychecks were approved ledger-only; a super admin hands out the Cash in Hand now and Petty Cash drops by it."""
         if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can hand out cash")
-        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
-        from .cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
-        posted = await db[REG].find_one({"account_id": {"$in": [PETTY, OPERATING]}, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
-        if pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or pc.get("received_at") or (posted and not pc.get("no_cash")):
-            raise HTTPException(status_code=409, detail="Only an approved paycheck whose cash isn't on the Petty Cash register yet can be recorded")
-        from .cash_ledger import cash_out  # noqa: PLC0415
-        split = dict(pc["split"])
-        unplaced = round(pc["gross_amount"] - sum(v or 0 for v in split.values()), 2)
-        if unplaced >= 0.01:  # auto-log left the rest unplaced: it is the resident's Cash in Hand
-            split["checking"] = round((split.get("checking") or 0) + unplaced, 2)
-        n = cash_out(split)
-        if n <= 0:
-            raise HTTPException(status_code=422, detail="This paycheck has no Cash in Hand — fix the split with a ledger correction first")
-        claim = await db[C["paychecks"]].update_one({"id": pid, "no_cash": pc.get("no_cash"), "cash_handed_at": {"$exists": False}}, {
-            "$set": {"no_cash": False, "split": split, "cash_handed_by": actor(user), "cash_handed_at": now()},
-            "$push": {"history": history_entry(user, "verified", "verified", f"{'TEA Stipend' if pc.get('stipend') else 'Ministry Work'} net pay · ${n:,.2f} cash disbursed from {'the bank' if body and body.from_account == 'bank' else 'Petty Cash'}"
-                                               if pc.get("source") == "ministry_work" else f"Cash handed out · ${n:,.2f} from the Petty Cash drawer")}})
-        if not claim.modified_count:
-            raise HTTPException(status_code=409, detail="Cash was already handed out — reload")
-        if unplaced >= 0.01:
-            await post_row(db, user, resident_id=pc["resident_id"], type=SOURCES[pc["source"]], bucket="checking", amount=unplaced, direction="credit",
-                           description=f"{pc.get('employer') or 'Paycheck'} · checking · {pc['pay_period_start']}→{pc['pay_period_end']} · cash handed out",
-                           reference_id=pid, reference_type="fin_paychecks")
-        from .cash_ledger import PETTY as _P, is_invoiced, post as reg_post  # noqa: PLC0415
-        if pc.get("source") == "ministry_work":  # only the net is real money: paid out from the bank or the Petty Cash drawer
-            src = (body.from_account if body else None) or "petty"
-            acct = OPERATING if src == "bank" else _P
-            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"disbursed_from": src}})
-            await reg_post(db, acct, -n, "ministry_payout", pid, f"{'TEA Stipend' if pc.get('stipend') else 'Ministry Work'} net pay · cash disbursed to resident ({'bank' if src == 'bank' else 'Petty Cash'}) · {pc.get('employer') or 'Ministry'} · {pc['pay_period_start']}→{pc['pay_period_end']}",
-                           user.get("email"), now(), auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid})
-            return await get_or_404(db, "paychecks", pid, "Paycheck")
-        inv = await is_invoiced(db, pc)
-        await reg_post(db, _P, -n, "payroll_float" if inv else "cash_back", pid,
-                       f"{'Payday float' if inv else 'Cash-back to resident'} · cash handed out by a super admin · {pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}",
-                       user.get("email"), now(), auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid})
-        return await get_or_404(db, "paychecks", pid, "Paycheck")
+            raise HTTPException(status_code=403, detail="Only a super admin can hand out cash here — the Financial Admin uses her board")
+        return await hand_out(db, pid, body, user)
 
 
     @r.patch("/{pid}/flag")
