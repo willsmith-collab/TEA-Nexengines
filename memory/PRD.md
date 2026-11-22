@@ -1683,3 +1683,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 · Communications "Who is to resolve"
 - Each card has a resolver_id, required at creation and limited to card members. Any card member can switch it with PUT /api/sch/comm/cards/{cid}/resolver, and the new person gets a text (SMS category comm_resolver). Removing the resolver from the members clears it.
 - A dropdown sits under the Resolve By date on the tile and in the card header; on mobile it gets its own full-width "To resolve" row. Tested in iteration_368.
+
+## 2026-11 · Paychecks: reconcile without Petty Cash + "This week" filter
+- POST /api/fin/paychecks/clear-cash {ids, note}: sets cash_cleared {by, at, note} and a history entry, with NO register entry. After that, hand-out-cash returns 409. UI (CashClear.jsx): a Reconciled pill next to Hand Out Cash, a checkbox on each row plus check-all, and a "Mark all checked reconciled" bar (PaychecksTab and Campus Residents > Financial).
+- Residents get fin_pay_schedule (weekly default / biweekly) and fin_pay_on_week (a Saturday on-week): PATCH /api/fin/residents/{rid}/pay-schedule. Per-week skips live in fin_paycheck_skips (POST and DELETE /api/fin/residents/{rid}/skip-week; the week must be a Saturday).
+- GET /fin/residents adds pay_schedule, pay_due_week and week_skip. On the roster (PayWeek.jsx), the "This week" filter has Due · not reconciled / Reconciled / Off week-skipped. Reconciled = any paycheck this week; Due = work logged (invoice or schedule), on-week and not skipped.
+- FinRoster rows now wrap the actions onto a second line instead of overlapping. Tested in iteration_369.

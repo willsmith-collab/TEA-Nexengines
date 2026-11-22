@@ -158,6 +158,12 @@ def build(db, get_user) -> APIRouter:
     async def skip_week(rid: str, body: SkipIn, user=Depends(get_user)):
         """Staff note that a resident won't see us this pay week (with why)."""
         await resident_or_404(db, rid)
+        from datetime import date  # noqa: PLC0415
+        try:
+            if date.fromisoformat(body.week_start).weekday() != 5:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(status_code=422, detail="week_start must be a Saturday") from None
         doc = {"resident_id": rid, "week_start": body.week_start, "note": body.note.strip(), "by": actor(user), "at": now(), "archived": False}
         await db[SKIPS].update_one({"resident_id": rid, "week_start": body.week_start}, {"$set": doc}, upsert=True)
         return {k: v for k, v in doc.items() if k != "_id"}

@@ -63,13 +63,13 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
       </div>
       <ul data-testid={`${prefix}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
         {list.map((r) => (
-          <li key={r.id} className="flex items-center">
+          <li key={r.id} className="flex flex-wrap items-center">
             {nameExtra && <>
               <button type="button" onClick={() => onOpen(r)} title={`${r.first_name} ${r.last_name}`} className={`pl-5 py-3 text-left ${beforeOpen ? "w-[12.5rem]" : "w-[13rem]"} shrink-0 truncate text-nex-silver font-medium hover:text-nex-gold`}>{r.first_name} {r.last_name}</button>
               <div className="shrink-0">{nameExtra(r)}</div>
             </>}
             <button type="button" onClick={() => onOpen(r)} data-testid={`${prefix}-row-${r.id}`}
-              className={`flex-1 min-w-0 text-left ${nameExtra ? "pl-3" : "px-5"} pr-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors`}>
+              className={`flex-1 min-w-fit text-left ${nameExtra ? "pl-3" : "px-5"} pr-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors`}>
               {nameExtra ? <span className="flex-1" /> : <span title={`${r.first_name} ${r.last_name}`} className="flex-1 min-w-[9rem] truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>}
               {beforeOpen?.(r)}
               <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} testid={`open-resident-${prefix}-${r.id}`} compact={!!beforeOpen} />
@@ -77,7 +77,7 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
               {renderRight(r)}
               <ArrowRight className="h-3.5 w-3.5 text-nex-muted shrink-0" />
             </button>
-            {rowAction && <div className="pr-4 shrink-0">{rowAction(r)}</div>}
+            {rowAction && <div className="pr-4 shrink-0 ml-auto">{rowAction(r)}</div>}
           </li>
         ))}
         {!list.length && <li><Empty testid={`${prefix}-empty`}>No residents match.</Empty></li>}

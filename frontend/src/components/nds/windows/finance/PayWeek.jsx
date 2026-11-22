@@ -45,16 +45,16 @@ export function PayWeekControls({ r, week, onChanged }) {
   };
   return (
     <div className="flex items-center gap-1.5">
-      <select value={value} onChange={(e) => setSchedule(e.target.value)} data-testid={`fin-paycheck-schedule-select-${r.id}`} aria-label="How often they see you"
+      <select value={value} onChange={(e) => setSchedule(e.target.value)} data-testid={`fin-paycheck-schedule-select-${r.id}`} aria-label="How often they see you" title="Weekly, or every 2 weeks (on / off this week)"
         className="bg-black/40 border border-white/15 rounded-sm px-1.5 py-1 font-mono text-[10px] text-nex-silver focus:outline-none focus:border-nex-gold/60">
         <option value="weekly">Weekly</option>
-        <option value="bi_on">Every 2 wks · on this week</option>
-        <option value="bi_off">Every 2 wks · off this week</option>
+        <option value="bi_on">2 wks · on</option>
+        <option value="bi_off">2 wks · off</option>
       </select>
       {!r.paycheck_this_week && (
         <button type="button" onClick={skip} data-testid={`fin-paycheck-skip-${r.id}`} title={r.week_skip ? `Skipped: ${r.week_skip.note} · click to undo` : "Note they won't see you this week"}
           className={`font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 border rounded-sm transition-colors ${r.week_skip ? "border-slate-400/50 text-slate-200 bg-white/5" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
-          {r.week_skip ? "Unskip" : "Skip week"}
+          {r.week_skip ? "Unskip" : "Skip"}
         </button>
       )}
     </div>

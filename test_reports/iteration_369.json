@@ -1,0 +1,40 @@
+{
+  "summary": "Tested Hand Out Cash 'Reconciled' (single pill + bulk checkbox clear) and the Paychecks roster 'This week' filter (Due/Reconciled/Off), schedule select, Skip/Unskip, plus the new backend endpoints. Used my own TEST_ residents/paychecks/work shift (seeded via Mongo, all removed afterwards). Backend: 14/14 pytest pass. clear-cash stamps cash_cleared {by,at,note} plus one history entry, writes NO fin_cash_register row (total count unchanged, Petty register API row count unchanged), puts bogus/pending/already-cleared ids in 'skipped', and hand-out-cash returns 409 afterwards. pay-schedule returns 422 for non-Saturday/missing on_week/bad schedule. Biweekly on/off parity is correct across weeks. skip-week and unskip work, and GET /fin/residents returns pay_schedule/pay_due_week/week_skip. UI: the full flow works. The pill plus confirm dialog shows 'Reconciled · Paid out of the old portal · QA Super Admin · <time> · Petty Cash not touched'. Check-all and the 2-row bulk bar work in the resident Paychecks tab. In Campus Residents > Financial the row checkboxes drive financial-paychecks-cash-clear and correctly leave out a pending paycheck (3 selected -> '2 checked'). Week filter counts and pills, bi_off moving a resident to Off week, prev week, the Skip prompt with a tooltip reason, Unskip, and the skip button being hidden for residents with a paycheck this week all work. One visible layout bug: on the Paychecks roster at 1920px the new schedule select/Skip controls overlap the week-status pill, date and status chip.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/residents/{rid}/skip-week", "issue": "week_start is not checked to be a Saturday: '2026-11-22' (Sunday) is accepted with 200 and stored a skip that no roster week will ever match. Add the same Saturday check pay-schedule uses."},
+      {"endpoint": "POST /api/fin/paychecks/clear-cash", "issue": "No role check, while hand-out-cash is super_admin only and the UI shows the pill/bar only to super admins. Any signed-in staff user can call it through the API and clear Hand Out Cash warnings. Add the same super_admin guard (or a perm)."},
+      {"endpoint": "PATCH /pay-schedule, POST/DELETE /skip-week", "issue": "No staff-only guard (set_employed/set_employer block partner_user/resident roles; these don't)."},
+      {"endpoint": "POST /api/fin/paychecks/clear-cash", "issue": "Eligibility does not check that the paycheck has any Cash in Hand (cash > 0). The UI also shows the Reconciled pill and checkbox when Hand Out Cash is disabled for $0 cash. Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinPaycheckContent roster row (FinRoster in finance/parts.jsx)", "issue": "At 1920x1080 the new PayWeekControls in rowAction (the shrink-0 schedule select and Skip week button, about 280px) squeeze the flex-1 min-w-0 row button. Its contents (WeekStatusPill, WeekInvoiceChip, pay_period_end date, status Chip, arrow) overflow underneath the select. Measured: pill x=1057-1204 vs select x=1123-1319, so 'DUE · NOT RECONCILED' is covered by 'Weekly' on every row with a pill. The Kevin Lamar Harris row's invoice chip is also unreadable. Fix: let renderRight wrap/clip (overflow-hidden + flex-wrap), shrink the select (e.g. short labels 'Weekly / 2wk on / 2wk off'), or move the schedule/skip controls to a second line or into nameExtra.", "selector": "[data-testid^='fin-paycheck-weekstatus-'], [data-testid^='fin-paycheck-schedule-select-']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paychecks roster", "issues": ["Row overlap described above makes the new week-status pill (the main point of the feature) hard to read on desktop."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_cash_clear_payweek.py", "/app/backend/tests/fin_cashclear_seed.py", "/app/test_reports/pytest/fin_cash_clear_payweek.xml"],
+  "action_items": [
+    "Fix the overlap of PayWeekControls with the week-status pill/chips in the Paychecks roster rows (FinRoster rowAction vs the flex-1 row button)",
+    "Validate that skip-week week_start is a Saturday (422 otherwise)",
+    "Add a super_admin (or perm) guard to POST /fin/paychecks/clear-cash, to match hand-out-cash and the UI",
+    "Optional: staff-only guard on pay-schedule/skip endpoints; skip the Reconciled pill/clear when cash <= 0"
+  ],
+  "critical_code_review_comments": [
+    "clear_cash runs one find_one plus one update_one per id (up to 500). This is fine, but the update has no filter guard ({'cash_cleared': {'$exists': False}}), so two clear requests at the same time could both push a history entry.",
+    "weekStatus 'done' = any paycheck this week, including pending/flagged ones. That matches 'paycheck recorded', but note that a flagged paycheck counts as Reconciled.",
+    "Residents shown under Due need work logged. A biweekly resident on an 'on' week with no schedule or invoice shows no pill, which is expected per spec."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_cash_clear_payweek.py", "/app/backend/tests/fin_cashclear_seed.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "95% (all flows pass; 1 layout overlap bug)"},
+  "seed_data_creation": "Seeded with tests/fin_cashclear_seed.py make (2 TEST_ residents TEST_CashA/TEST_WeekB, 4 fin_paychecks test-cc-pc-*, 1 sch_events work shift Mon 2026-11-23) and removed with 'rm'. Verified after cleanup: 0 real paychecks with cash_cleared, 0 register rows touched, 0 biweekly residents, 0 active skips. No real data was changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: python3 /app/backend/tests/fin_cashclear_seed.py make -> pytest tests/test_fin_cash_clear_payweek.py -n 0 (the seed file is read from /tmp/fin_cashclear_seed.json; the tests consume the paychecks, so re-seed before UI tests) -> fin_cashclear_seed.py rm. The roster window is /admin/w/fin_paychecks (not fin_paycheck). For Campus Residents > Financial: set localStorage nex_popout_<k> = {payload:{focus:{residentId, tab:'financial'}}}, open /admin/w/campus_residents?k=<k>, then click the 'Paychecks' card.",
+  "test_credentials": "QA Super Admin qa.sa@theexchangealliance.org PIN 246810 (worked)"
+}
