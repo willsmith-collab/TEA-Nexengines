@@ -7,7 +7,8 @@ from .common import C
 from .dues import CM, RENT, _d, friday
 from .flow import _et
 
-FIRST = date(2026, 11, 13)  # the Financial Admin started Sat Nov 7 · her first Friday
+START = date(2026, 11, 6)  # the Financial Admin is paid for PACT collected from Fri Nov 6 on
+FIRST = START  # her first board Friday
 
 
 def _weeks(i: dict, line: dict) -> int:
@@ -29,10 +30,18 @@ def _got_on(i: dict) -> list:
 async def collected(db) -> dict:
     """{"got": {(resident_id, friday): pact}, "waiting": {resident_id: pact}} — from employer invoices and self-logged paychecks."""
     from .selflog_undo import pay_week  # noqa: PLC0415
-    lines = await db[C["invoice_lines"]].find({"resident_id": {"$ne": None}}, {"_id": 0, "resident_id": 1, "invoice_id": 1, "line_pay": 1, "covers_week": 1}).to_list(50000)
+    lines = await db[C["invoice_lines"]].find({"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "resident_id": 1, "invoice_id": 1, "line_pay": 1, "covers_week": 1}).to_list(50000)
     inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "status": {"$in": ["approved", "paid"]},
                                                               "voided": {"$ne": True}}, {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "invoice_date": 1,
                                                                                          "pay_week_override": 1, "payments": 1, "paid_at": 1})}
+    by_line, by_inv = {}, defaultdict(list)  # the paycheck split is what was actually taken as PACT Fee (Cash in Hand, Rent, LOC never count)
+    async for p in db[C["paychecks"]].find({"invoice_id": {"$in": list(inv)}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+                                           {"_id": 0, "resident_id": 1, "invoice_id": 1, "status": 1, "split.case_management": 1, "source_info.line_id": 1}).sort("status", -1):
+        cm = (p.get("split") or {}).get("case_management") or 0
+        lid = (p.get("source_info") or {}).get("line_id")
+        if lid:
+            by_line.setdefault(lid, cm)
+        by_inv[(p["invoice_id"], p["resident_id"])].append(cm)
     groups, worked = defaultdict(list), defaultdict(list)
     for x in lines:
         i = inv.get(x["invoice_id"])
@@ -42,18 +51,22 @@ async def collected(db) -> dict:
         if end:
             worked[x["resident_id"]].append((_d(i.get("period_start")) or end, end))
         wk = pay_week({**i, "pay_week_override": x["covers_week"]} if x.get("covers_week") else i)
-        groups[(x["resident_id"], wk)].append((x.get("line_pay") or 0, _weeks(i, x), i))
+        cm = by_line.get(x.get("id"))
+        if cm is None and len(by_inv.get((i["id"], x["resident_id"]), [])) == 1:
+            cm = by_inv[(i["id"], x["resident_id"])][0]
+        groups[(x["resident_id"], wk)].append((x.get("line_pay") or 0, _weeks(i, x), i, cm))
     got, waiting, covered = defaultdict(float), defaultdict(float), set()
     for (rid, wk), items in groups.items():
-        g, k = sum(a for a, _, _ in items), max(n for _, n, _ in items)
+        g, k = sum(z[0] for z in items), max(z[1] for z in items)
         covered |= {(rid, wk - timedelta(weeks=j)) for j in range(k)} if wk else set()
         need = CM * k if g >= (CM + RENT) * k - 0.005 else round(0.35 * g, 2)  # full weeks: $125 each · short: the 35% Safety Floor
-        for amt, _, i in sorted(items, key=lambda z: -z[0]):
-            take = min(amt, need)
+        for amt, _, i, cm in sorted(items, key=lambda z: -z[0]):
+            take = min(amt, need) if cm is None else cm  # no paycheck yet: the ledger's own PACT rule
             need -= take
             if i["status"] == "paid":
                 for on, share in _got_on(i):
-                    got[(rid, friday(on))] += take * share
+                    if on >= START:
+                        got[(rid, friday(on))] += take * share
             elif wk and wk >= FIRST:  # work from her start on
                 waiting[rid] += take
     q = {"status": "verified", "archived": {"$ne": True}, "legacy_import": {"$ne": True}, "invoice_id": None, "invoice_pending": {"$ne": True}, "source_info.kind": {"$ne": "invoice"}}
@@ -66,5 +79,6 @@ async def collected(db) -> dict:
                 waiting[p["resident_id"]] += cm
             continue
         on = _d(p["vendor_received_at"]) if p.get("vendor_received_at") else _et(p.get("received_at") or p.get("verified_at") or p["created_at"])
-        got[(p["resident_id"], friday(on))] += cm
+        if on >= START:
+            got[(p["resident_id"], friday(on))] += cm
     return {"got": got, "waiting": waiting, "covered": covered}

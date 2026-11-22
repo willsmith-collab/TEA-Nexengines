@@ -93,7 +93,7 @@ export default function FinAdminContent() {
     <div className="p-5 space-y-5" data-testid="fin-admin">
       <div className="flex flex-wrap items-center gap-3">
         <HandCoins className="h-5 w-5 text-nex-gold" />
-        <p className="text-xs text-nex-muted flex-1 min-w-[240px]">{money(d.rate)} for every resident who pays their PACT Fee that Friday. Part payments earn their share ($80 of $125 = 64% = $9.60). Only money actually received counts, in the week it came in (Saturday through Friday midnight) — a 2-week check brings both PACT Fees that week. PACT waiting on an employer invoice earns once the invoice is paid.</p>
+        <p className="text-xs text-nex-muted flex-1 min-w-[240px]">{money(d.rate)} for every resident who pays their PACT Fee that Friday. Part payments earn their share ($80 of $125 = 64% = $9.60). Only the PACT Fee actually collected counts — Cash in Hand, Rent and LOC never earn — in the week it came in (Saturday through Friday midnight, from Nov 6 on). A 2-week check that was split brings both PACT Fees that week. PACT waiting on an employer invoice earns once the invoice is paid.</p>
         <select value={w.week} onChange={(e) => setWk(e.target.value)} data-testid="fin-admin-week" className={`${field} py-1 text-xs`}>
           {d.weeks.map((x) => <option key={x.week} value={x.week}>Week ending {lbl(x.week)}{x.payout ? " · paid" : ""}</option>)}
         </select>
