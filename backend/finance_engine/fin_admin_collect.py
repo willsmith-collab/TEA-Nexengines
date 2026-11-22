@@ -8,6 +8,7 @@ from .dues import CM, RENT, _d, friday
 from .flow import _et
 
 START = date(2026, 11, 6)  # the Financial Admin is paid for PACT collected from Fri Nov 6 on
+INV_START = date(2026, 11, 13)  # employer invoices count only when paid on/after Fri Nov 13; cash collected counts from Nov 6
 FIRST = START  # her first board Friday
 
 
@@ -65,7 +66,7 @@ async def collected(db) -> dict:
             need -= take
             if i["status"] == "paid":
                 for on, share in _got_on(i):
-                    if on >= START:
+                    if on >= INV_START:
                         got[(rid, friday(on))] += take * share
             elif wk and wk >= FIRST:  # work from her start on
                 waiting[rid] += take
