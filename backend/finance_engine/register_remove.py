@@ -59,6 +59,11 @@ async def _undo_invoice_payment(db, ref: str, user: dict, note: str) -> str:
     if not idx.isdigit() or int(idx) >= len(pays) or pays[int(idx)].get("reversed"):
         return "invoice payment already reversed"
     i, p = int(idx), pays[int(idx)]
+    if inv["status"] == "voided":
+        await db[C["invoices"]].update_one({"id": iid, f"payments.{i}.reversed": {"$ne": True}}, {"$set": {
+            "updated_at": now(), f"payments.{i}.reversed": True, f"payments.{i}.reversed_by": actor(user),
+            f"payments.{i}.reversed_at": now(), f"payments.{i}.reverse_reason": note}})
+        return f"invoice #{inv.get('invoice_number')} was already voided · payment marked reversed"
     if p.get("txn_ids"):
         raise HTTPException(status_code=409, detail="This invoice payment posted resident ledger rows — void the invoice instead")
     paid = round(inv["paid_amount"] - p["amount"], 2)

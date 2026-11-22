@@ -1710,3 +1710,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-11 · Invoice payment method
 - PATCH /fin/invoices/{id}/pay accepts method cash|check|ach|other (default check). POST /receive allows cash|check|ach|other(|wire legacy). Stored on payments[].method and inv.paid_method; the ledger row description says "· Method".
 - cash_ledger.on_invoice_payment: cash → Petty Cash (+ receivable / − payable, kind invoice_cash_payment); otherwise receivable → bank (employer_payment) as before. Reverse/remove handles invoice_cash_payment, and the bank and spend reports label it.
+
+## 2026-06 Fix
+- Register "Remove — Correction" now works for payments on already-voided invoices (bank + Petty Cash): only the register line is cleared, invoice stays voided, payment marked reversed (`register_remove.py`).
