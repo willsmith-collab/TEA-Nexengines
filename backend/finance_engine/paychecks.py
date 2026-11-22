@@ -39,6 +39,10 @@ class Received(BaseModel):
     cash: float = Field(0, ge=0)  # into the Petty Cash drawer
 
 
+class ReceiveIn(BaseModel):
+    method: Literal["check", "digital", "cash"]
+
+
 class ClearCashIn(BaseModel):
     ids: List[str] = Field(min_length=1, max_length=500)
     note: str = Field("Paid out of the old portal", min_length=3, max_length=200)
@@ -332,6 +336,7 @@ def build(db, get_user) -> APIRouter:
                                                     "ref": {"$in": [p["id"] for p in pcs if p.get("status") == "verified"]}}))
         for p in pcs:
             p["cash_registered"] = p["id"] in on_reg
+            p["invoice_backed"] = (p.get("source_info") or {}).get("kind") == "invoice" or bool(p.get("invoice_pending") or p.get("invoice_id"))
         lines = {}
         async for t in db[C["transactions"]].find({"bucket": "loan", "paycheck_id": {"$in": [p["id"] for p in pcs]}, "excluded_from_balance": {"$ne": True}, "archived": {"$ne": True}},
                                                   {"_id": 0, "id": 1, "paycheck_id": 1, "amount": 1, "direction": 1, "reason": 1, "description": 1, "created_by": 1, "created_at": 1}).sort("created_at", 1):
@@ -409,13 +414,45 @@ def build(db, get_user) -> APIRouter:
         stamp = {"by": actor(user), "at": now(), "note": body.note.strip()}
         done = []
         for pid in body.ids:
-            pc = await db[C["paychecks"]].find_one({"id": pid}, {"_id": 0, "status": 1, "archived": 1, "no_cash": 1, "cash_cleared": 1})
-            if not pc or pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or (pid in on_reg and not pc.get("no_cash")):
+            pc = await db[C["paychecks"]].find_one({"id": pid}, {"_id": 0, "status": 1, "archived": 1, "no_cash": 1, "cash_cleared": 1, "received_at": 1})
+            if not pc or pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or pc.get("received_at") or (pid in on_reg and not pc.get("no_cash")):
                 continue
             await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"cash_cleared": stamp},
                                                               "$push": {"history": history_entry(user, "verified", "verified", f"Reconciled · {stamp['note']} · Petty Cash not touched")}})
             done.append(pid)
         return {"cleared": done, "skipped": [i for i in body.ids if i not in done]}
+
+    @r.post("/{pid}/receive")
+    async def receive_paycheck(pid: str, body: ReceiveIn, user=Depends(get_user)):
+        """Resident paid us (not invoice-backed). Check: bank + face value, Petty Cash − Cash in Hand. Digital: bank + amount due only.
+        Cash: Petty Cash + (paycheck − Cash in Hand). Amount due = everything in the split except Cash in Hand."""
+        from .cash_ledger import OPERATING, PETTY, REG, cash_out, is_invoiced, on_paycheck_verified, post as reg_post  # noqa: PLC0415
+        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+        posted = await db[REG].find_one({"account_id": {"$in": [PETTY, OPERATING]}, "ref": pid, "archived": {"$ne": True},
+                                         "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout", "check_deposit", "digital_payment"]}}, {"_id": 1})
+        if pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or pc.get("received_at") or (posted and not pc.get("no_cash")):
+            raise HTTPException(status_code=409, detail="Only an approved paycheck that hasn't been reconciled yet can be received")
+        if pc.get("source") == "ministry_work" or await is_invoiced(db, pc):
+            raise HTTPException(status_code=409, detail="Invoice-backed: the employer pays the invoice into the bank — use Hand Out Cash or Reconciled (old portal)")
+        g, n = pc["gross_amount"], cash_out(pc["split"])
+        due = round(g - n, 2)
+        ts = now()
+        rec = {"method": body.method, "reported_total": g, "due": due, **({"check": g} if body.method == "check" else {"cash": g} if body.method == "cash" else {"digital": due})}
+        claim = await db[C["paychecks"]].update_one({"id": pid, "received_at": {"$exists": False}}, {
+            "$set": {"received": rec, "received_at": ts, "received_by": actor(user), "no_cash": False},
+            "$push": {"history": history_entry(user, "verified", "verified", {
+                "check": f"Check ${g:,.2f} deposited to the bank · ${n:,.2f} Cash in Hand from Petty Cash",
+                "cash": f"Cash ${g:,.2f} received · ${g - n:,.2f} into Petty Cash (${n:,.2f} kept as Cash in Hand)",
+                "digital": f"Zelle/Cash App ${due:,.2f} into the bank · ${g:,.2f} reported income tracked only · Petty Cash not touched"}[body.method])}})
+        if not claim.modified_count:
+            raise HTTPException(status_code=409, detail="Already received — reload")
+        if body.method == "digital":
+            who = f"{pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}"
+            await reg_post(db, OPERATING, due, "digital_payment", pid, f"Zelle / Cash App from the resident (amount due) · {who}", user.get("email"), ts,
+                           auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid, "reported_total": g})
+        else:
+            await on_paycheck_verified(db, {**pc, "received": rec, "no_cash": False, "verified_at": ts}, user.get("email"))
+        return await get_or_404(db, "paychecks", pid, "Paycheck")
 
     @r.post("/{pid}/hand-out-cash")
     async def hand_out_cash(pid: str, body: Optional[HandOutIn] = None, user=Depends(get_user)):
@@ -425,7 +462,7 @@ def build(db, get_user) -> APIRouter:
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
         from .cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
         posted = await db[REG].find_one({"account_id": {"$in": [PETTY, OPERATING]}, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
-        if pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or (posted and not pc.get("no_cash")):
+        if pc["status"] != "verified" or pc.get("archived") or pc.get("cash_cleared") or pc.get("received_at") or (posted and not pc.get("no_cash")):
             raise HTTPException(status_code=409, detail="Only an approved paycheck whose cash isn't on the Petty Cash register yet can be recorded")
         from .cash_ledger import cash_out  # noqa: PLC0415
         split = dict(pc["split"])

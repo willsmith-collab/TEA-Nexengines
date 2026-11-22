@@ -7,7 +7,7 @@ const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCD
 /** done = paycheck for this week, or cash handed out / reconciled this week (even for an earlier work week) · due = should see us and hasn't · off = every-2-weeks off week or skipped · none = no work logged. */
 export const weekStatus = (r) => {
   if (r.reconciled_week || r.paycheck_this_week) return "done";
-  if (!(r.week_invoices?.length || r.work_hours)) return "none";
+  if (!(r.week_invoices?.length || r.work_hours || r.employed)) return "none";  // employed residents are expected even before this week's invoice is logged
   if (!r.pay_due_week || r.week_skip) return "off";
   return "due";
 };

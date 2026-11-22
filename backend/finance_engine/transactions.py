@@ -100,12 +100,12 @@ def build(db, get_user) -> APIRouter:
         this_week, met_week, rec_by = set(), set(), {}
         async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
                                                {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1,
-                                                "cash_handed_at": 1, "cash_cleared": 1, "id": 1, "employer": 1, "pay_period_end": 1, "gross_amount": 1}):
+                                                "cash_handed_at": 1, "cash_cleared": 1, "received_at": 1, "id": 1, "employer": 1, "pay_period_end": 1, "gross_amount": 1}):
             hit = ws <= (_pc_day(p) or "") <= we
             if hit:
                 this_week.add(p["resident_id"])
             # reconciled = met with staff this week: cash handed out / reconciled this week, even for an earlier work week
-            for ts in (p.get("cash_handed_at"), (p.get("cash_cleared") or {}).get("at")):
+            for ts in (p.get("cash_handed_at"), (p.get("cash_cleared") or {}).get("at"), p.get("received_at")):
                 if ts and ws <= datetime.fromisoformat(ts).astimezone(_ET).date().isoformat() <= we:
                     met_week.add(p["resident_id"])
                     hit = True

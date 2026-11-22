@@ -14,7 +14,7 @@ import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { NoCashToggle } from "./NoCashToggle";
 import { InvoicePreview } from "./InvoicePreview";
-import { CashClearBar, needsCash, ReconciledNote, ReconciledPill } from "./CashClear";
+import { CashClearBar, needsCash, ReceivedNote, ReconciledNote, ReconciledPill } from "./CashClear";
 
 function WaterfallAlert({ pc, onChanged }) {
   const [note, setNote] = useState("");
@@ -101,6 +101,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
       )}
       {pc.cash_cleared && <ReconciledNote pc={pc} />}
+      {pc.received_at && pc.received?.method && <ReceivedNote pc={pc} />}
       {needsCash(pc) && isSuper && (() => {
         const cash = Math.round((pc.gross_amount - Object.values(pc.split).reduce((a, v) => a + (v || 0), 0) + (pc.split.checking || 0) + (pc.split.tithe || 0)) * 100) / 100;
         return (
