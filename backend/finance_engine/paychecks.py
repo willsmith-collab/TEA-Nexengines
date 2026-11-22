@@ -37,6 +37,7 @@ class Split(BaseModel):
 class Received(BaseModel):
     check: float = Field(0, ge=0)  # deposited into the bank (...1403)
     cash: float = Field(0, ge=0)  # into the Petty Cash drawer
+    kept: float = Field(0, ge=0)  # stayed in the resident's own account — never posts to bank or Petty Cash
 
 
 class ReceiveIn(BaseModel):
@@ -219,9 +220,9 @@ def _received(rec, gross: float) -> dict:
     """Check + cash the resident handed over must add up to the paycheck."""
     if rec is None:
         raise HTTPException(status_code=422, detail="Enter how the resident paid: the check amount (goes to the bank) and the cash amount (goes to Petty Cash)")
-    out = {"check": round(rec.check, 2), "cash": round(rec.cash, 2)}
-    if abs(out["check"] + out["cash"] - round(gross, 2)) > 0.005:
-        raise HTTPException(status_code=422, detail=f"Check ${out['check']:,.2f} + cash ${out['cash']:,.2f} must add up to the paycheck ${gross:,.2f}")
+    out = {"check": round(rec.check, 2), "cash": round(rec.cash, 2), "kept": round(rec.kept, 2)}
+    if abs(out["check"] + out["cash"] + out["kept"] - round(gross, 2)) > 0.005:
+        raise HTTPException(status_code=422, detail=f"Bank ${out['check']:,.2f} + Petty Cash ${out['cash']:,.2f} + kept ${out['kept']:,.2f} must add up to the paycheck ${gross:,.2f}")
     return out
 
 

@@ -146,12 +146,14 @@ async def on_paycheck_verified(db, pc: dict, by: str) -> None:
     meta = {"resident_id": pc["resident_id"], "paycheck_id": pc["id"]}
     rec = pc.get("received")
     if rec and not await is_invoiced(db, pc):  # resident paid by check and/or cash: check → bank, cash → Petty Cash; Cash in Hand comes out of their cash first
-        chk, cash = rec.get("check") or 0, rec.get("cash") or 0
+        chk, cash, kept = rec.get("check") or 0, rec.get("cash") or 0, rec.get("kept") or 0
+        n = r2(max(n - kept, 0))  # what they kept in their own account covers Cash in Hand first
+        kn = f" · ${kept:,.2f} kept in their own account" if kept else ""
         await post(db, OPERATING, chk, "check_deposit", pc["id"], f"Check from the resident deposited · {who}", by, on, extra=meta)
         if cash >= n:
-            await post(db, PETTY, cash - n, "cash_receipt", pc["id"], "Cash from the resident into Petty Cash" + (f" (${n:,.2f} kept as Cash in Hand)" if n else "") + f" · {who}", by, on, extra=meta)
+            await post(db, PETTY, cash - n, "cash_receipt", pc["id"], "Cash from the resident into Petty Cash" + (f" (${n:,.2f} kept as Cash in Hand)" if n else "") + f"{kn} · {who}", by, on, extra=meta)
         else:
-            await post(db, PETTY, cash - n, "cash_back", pc["id"], f"Cash-back to resident (their ${cash:,.2f} cash + Petty Cash) · {who}", by, on, extra=meta)
+            await post(db, PETTY, cash - n, "cash_back", pc["id"], f"Cash-back to resident (their ${cash:,.2f} cash + Petty Cash){kn} · {who}", by, on, extra=meta)
         return
     if pc.get("source") == "cash_payment":
         await post(db, PETTY, g, "cash_receipt", pc["id"], f"Cash payment from the resident into the Petty Cash drawer · {who}", by, on, extra=meta)

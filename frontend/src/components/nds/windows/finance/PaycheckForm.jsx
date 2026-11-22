@@ -39,30 +39,33 @@ const r2 = (v) => Math.round(v * 100) / 100;
 /** Standard Outside income split: $175 Rent + $125 PACT Fee, or 35% each when gross is under the safety floor. */
 export const standardSplit = (gross) => (gross >= FLOOR ? { rent: RENT, case_management: PACT } : { rent: r2(gross * 0.35), case_management: r2(gross * 0.35) });
 const blank = () => ({ pay_period_start: today(), pay_period_end: today(), employer: "", source: "employer_paycheck", gross_amount: "", notes: "",
-  split: { tithe: "", rent: "", case_management: "", savings: "", loan: "", checking: "" }, received: { check: "", cash: "" } });
+  split: { tithe: "", rent: "", case_management: "", savings: "", loan: "", checking: "" }, received: { check: "", cash: "", kept: "" } });
 
 const Received = ({ f, setF, gross }) => {
   const set = (k) => (e) => setF((x) => ({ ...x, received: { ...x.received, [k]: e.target.value } }));
-  const chk = Number(f.received.check) || 0, cash = Number(f.received.cash) || 0;
-  const left = r2(gross - chk - cash);
-  const back = r2(Number(f.split.checking) || 0);
+  const chk = Number(f.received.check) || 0, cash = Number(f.received.cash) || 0, kept = Number(f.received.kept) || 0;
+  const left = r2(gross - chk - cash - kept);
+  const back = r2(Math.max((Number(f.split.checking) || 0) - kept, 0));
   const petty = r2(cash - back);
   return (
     <div data-testid="fin-paycheck-form-received" className="p-2.5 border border-sky-400/30 rounded-sm space-y-1.5 bg-sky-500/[0.04]">
       <span className="nds-label-dim text-[9px]">How the resident paid us · required</span>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <label className="space-y-1"><span className="font-mono text-[9px] text-sky-200">Check deposited → bank (...1403) · the whole check</span>
           <input type="number" min="0" step="0.01" value={f.received.check} onChange={set("check")} placeholder="0.00" data-testid="fin-paycheck-form-received-check" className={`${field} w-full`} /></label>
         <label className="space-y-1"><span className="font-mono text-[9px] text-emerald-200">Cash they handed you → Petty Cash</span>
           <input type="number" min="0" step="0.01" value={f.received.cash} onChange={set("cash")} placeholder="0.00" data-testid="fin-paycheck-form-received-cash" className={`${field} w-full`} /></label>
+        <label className="space-y-1"><span className="font-mono text-[9px] text-violet-200">Kept in resident's account · not posted</span>
+          <input type="number" min="0" step="0.01" value={f.received.kept} onChange={set("kept")} placeholder="0.00" data-testid="fin-paycheck-form-received-kept" className={`${field} w-full`} /></label>
       </div>
       <span data-testid="fin-paycheck-form-received-left" className={`block font-mono text-[10px] ${left === 0 && gross ? "text-emerald-300" : "text-yellow-300"}`}>
-        {!gross ? "Enter the gross amount first" : left === 0 ? "Check + cash match the paycheck" : `${money(Math.abs(left))} ${left > 0 ? "still to place as check or cash" : "more than the paycheck"}`}
+        {!gross ? "Enter the gross amount first" : left === 0 ? "Bank + Petty Cash + kept match the paycheck" : `${money(Math.abs(left))} ${left > 0 ? "still to place as bank, cash or kept" : "more than the paycheck"}`}
       </span>
       <p className="text-[10px] text-nex-muted">Paid by check? Put the whole check here and 0 in cash. Cash you <b>give</b> the resident (Cash in Hand) comes out of Petty Cash on its own — don't take it off the check.</p>
       {gross > 0 && left === 0 && (
         <p data-testid="fin-paycheck-form-received-summary" className="font-mono text-[10px] text-nex-silver">
           {chk > 0 && <>Bank +{money(chk)} · </>}
+          {kept > 0 && <span data-testid="fin-paycheck-form-received-kept-note">{money(kept)} stays in their account (counts toward Cash in Hand) · </span>}
           {petty > 0 ? <>Petty Cash +{money(petty)}{back > 0 ? ` (they keep ${money(back)} of their cash as Cash in Hand)` : ""}</> : petty < 0 ? <>Petty Cash −{money(-petty)} paid out to them as Cash in Hand</> : back > 0 ? <>they keep their {money(back)} cash as Cash in Hand</> : <>no Petty Cash change</>}
         </p>
       )}
@@ -137,7 +140,7 @@ function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCance
   const total = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const remaining = Math.round(((Number(f.gross_amount) || 0) - total) * 100) / 100;
   const askRec = !line && !f.legacy_backfill && !f.no_cash;
-  const recOk = !askRec || (f.received.check !== "" || f.received.cash !== "") && r2(gross - (Number(f.received.check) || 0) - (Number(f.received.cash) || 0)) === 0;
+  const recOk = !askRec || (f.received.check !== "" || f.received.cash !== "" || f.received.kept !== "") && r2(gross - (Number(f.received.check) || 0) - (Number(f.received.cash) || 0) - (Number(f.received.kept) || 0)) === 0;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -146,7 +149,7 @@ function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCance
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
       const pc = line ? await finApi.post(`/paychecks-owed/${line.line_id}`, { entry: "paycheck_intake", split })
         : await finApi.post("/paychecks", { ...f, entry: "paycheck_intake", resident_id: residentId, gross_amount: Number(f.gross_amount), split,
-          received: askRec ? { check: Number(f.received.check) || 0, cash: Number(f.received.cash) || 0 } : null });
+          received: askRec ? { check: Number(f.received.check) || 0, cash: Number(f.received.cash) || 0, kept: Number(f.received.kept) || 0 } : null });
       toast.success(line ? `Invoice ${line.invoice_number} pay logged · waiting for verification` : f.source === "cash_payment" ? "Cash payment recorded · it counts right away" : "Paycheck submitted for verification");
       if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" });
       onDone();

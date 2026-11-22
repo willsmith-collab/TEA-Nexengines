@@ -67,7 +67,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_start} → {pc.pay_period_end}{pc.pay_date ? ` · paid ${pc.pay_date}` : ""}{pc.hours != null ? ` · ${pc.hours} hrs` : ""}</span>
         <Chip tone={tone} data-testid={`fin-paycheck-item-status-${pc.id}`}>{label}</Chip>
         {pc.legacy_import && <Chip tone="grey" data-testid={`fin-paycheck-item-imported-${pc.id}`}>Imported</Chip>}
-        {pc.received && <span data-testid={`fin-paycheck-item-received-${pc.id}`} className="font-mono text-[10px] text-sky-200">Paid by {[pc.received.check ? `check ${money(pc.received.check)} → bank` : "", pc.received.cash ? `cash ${money(pc.received.cash)} → Petty Cash` : ""].filter(Boolean).join(" + ")}</span>}
+        {pc.received && <span data-testid={`fin-paycheck-item-received-${pc.id}`} className="font-mono text-[10px] text-sky-200">Paid by {[pc.received.check ? `check ${money(pc.received.check)} → bank` : "", pc.received.cash ? `cash ${money(pc.received.cash)} → Petty Cash` : "", pc.received.kept ? `${money(pc.received.kept)} kept in their account` : ""].filter(Boolean).join(" + ")}</span>}
         {pc.source === "ministry_work" && <Chip tone="green" data-testid={`fin-paycheck-item-ministry-${pc.id}`}>Ministry Work · Rent & PACT covered by ministry</Chip>}
         {pc.source_info?.kind === "invoice" && (
           <button type="button" disabled={!pc.invoice_id} onClick={() => setInvOpen(true)} title={`${pc.source_info.label || ""}${pc.invoice_id ? " · click to view the invoice" : ""}`} data-testid={`fin-paycheck-item-invoice-${pc.id}`}
