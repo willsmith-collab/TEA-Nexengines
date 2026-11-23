@@ -40,7 +40,7 @@ async def board(db, n: int = 12, start: Optional[date] = None) -> dict:
     from .dues import _residents, in_stay, weeks_for  # noqa: PLC0415
     from .fin_admin_collect import FIRST, collected  # noqa: PLC0415
     fris = [f for f in ((start or coming_friday()) - timedelta(weeks=i) for i in range(n)) if f >= FIRST] or [FIRST]
-    alls = [r for r in await _residents(db) if not re.match(r"^TEST", r.get("first_name") or "", re.I)]
+    alls = [r for r in await _residents(db) if r.get("status") == "active" and not re.match(r"^TEST", r.get("first_name") or "", re.I)]
     money_in = await collected(db)
     paid_in = {k[0] for k, v in money_in["got"].items() if k[1] in fris and v > 0.004}
     res = [r for r in alls if r["id"] in paid_in or any(in_stay(r, f) for f in fris)]
@@ -144,13 +144,17 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=403, detail="Only the Financial Admin, a super admin or PMC can see this")
         from .cash_ledger import OPERATING, PETTY, REG, cash_out  # noqa: PLC0415
         from .common import C, RESIDENTS  # noqa: PLC0415
+        from .fin_admin_collect import INV_START, _et  # noqa: PLC0415
         q = {"status": "verified", "archived": {"$ne": True}, "cash_cleared": {"$ne": True}, "received_at": None, "cash_handed_at": {"$exists": False}, "verified_at": {"$gte": "2026-11-01"}}
         pcs = await db[C["paychecks"]].find(q, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "split": 1,
-                                                 "no_cash": 1, "source": 1, "stipend": 1}).to_list(2000)
+                                                 "no_cash": 1, "source": 1, "stipend": 1, "invoice_id": 1, "created_at": 1}).to_list(2000)
+        made = {i["id"]: i.get("created_at") async for i in db[C["invoices"]].find({"id": {"$in": list({p["invoice_id"] for p in pcs if p.get("invoice_id")})}}, {"_id": 0, "id": 1, "created_at": 1})}
+        pcs = [p for p in pcs if (_et(made.get(p["invoice_id"]) if p.get("invoice_id") else p.get("created_at")) or date.min) >= INV_START
+               and (p.get("pay_period_end") or "") >= "2026-11-06"]  # her work starts Fri Nov 13 · nothing for work before Nov 6
         on_reg = set(await db[REG].distinct("ref", {"account_id": {"$in": [PETTY, OPERATING]}, "ref": {"$in": [p["id"] for p in pcs]},  # incl. removed rows: those were settled by correction
                                                     "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt", "ministry_payout"]}}))
         names = {x["id"]: f"{x.get('preferred_name') or x.get('first_name') or ''} {x.get('last_name') or ''}".strip()
-                 async for x in db[RESIDENTS].find({"id": {"$in": list({p["resident_id"] for p in pcs})}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
+                 async for x in db[RESIDENTS].find({"id": {"$in": list({p["resident_id"] for p in pcs})}, "status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
         out = []
         for p in pcs:
             if not (p.get("no_cash") or p["id"] not in on_reg) or p["resident_id"] not in names:
