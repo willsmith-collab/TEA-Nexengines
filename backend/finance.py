@@ -1331,6 +1331,8 @@ async def settle_bill(db, bill: dict, acct: dict, by: str, paid_at: str, referen
         "pending": False, "removed": False, "raw": None,
     })
     await db.bills.update_one({"id": bill["id"]}, {"$set": {"transaction_id": tx.get("id")}})
+    from debt_balances import on_bill_paid  # noqa: PLC0415
+    await on_bill_paid(db, bill, paid_at, by)
     if bill.get("document_id"):
         await db.documents.update_one({"id": bill["document_id"]}, {"$set": {"invoice_status": "paid", "invoice_status_updated_at": _now_iso(), "invoice_status_updated_by": by}})
     return tx

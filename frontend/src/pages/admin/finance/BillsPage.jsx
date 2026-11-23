@@ -4,6 +4,7 @@ import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import { CutoverCard, ExhibitPill } from "./Cutover";
 import { CashLedgerCard } from "./CashLedger";
 import { OutflowCalendar, ReimburseButton } from "./OutflowCalendar";
+import { BalanceCell, TotalDebt, useDebt } from "./DebtBalance";
 import { RecurringBillsPanel, RecurringPill, MakeRecurringButton, isPmc } from "./RecurringBills";
 import { SpendReport } from "@/components/nds/windows/finance/flow/SpendReport";
 import { BANK_CARD, DEBT_CARD, canEditCard } from "@/lib/placement";
@@ -26,6 +27,8 @@ const BillsPage = ({ view }) => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState("pending");
+  const debtBal = useDebt();
+  const reloadDebt = debtBal.load;
 
   // Add-bank-account modal state
   const [showAddAcct, setShowAddAcct] = useState(false);
@@ -62,6 +65,7 @@ const BillsPage = ({ view }) => {
   const [showBillsArchived, setShowBillsArchived] = useState(false);
   const [showRecurring, setShowRecurring] = useState(false);
 
+  useEffect(() => { reloadDebt(); }, [bills, reloadDebt]);
   const load = useCallback(async () => {
     try {
       const params = new URLSearchParams();
@@ -317,7 +321,8 @@ const BillsPage = ({ view }) => {
           <div className="mono-label flex items-center gap-2">
             <Receipt size={12} /> BILLS
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <TotalDebt total={debtBal.total} count={debtBal.rows.length} />
             {user?.is_partner && (
               <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
                 <input type="checkbox" checked={showBillsArchived} onChange={(e) => setShowBillsArchived(e.target.checked)} data-testid="bills-show-archived" className="accent-nex-gold" />
@@ -354,6 +359,7 @@ const BillsPage = ({ view }) => {
                     <th className="text-left px-4 py-3">Vendor</th>
                     <th className="text-left px-4 py-3">Due</th>
                     <th className="text-right px-4 py-3">Amount</th>
+                    <th className="text-right px-4 py-3">Balance</th>
                     <th className="text-left px-4 py-3">Status</th>
                     <th className="text-left px-4 py-3">Memo</th>
                     <th className="px-4 py-3"></th>
@@ -374,6 +380,7 @@ const BillsPage = ({ view }) => {
                         {bill.due_date}{isOverdue(bill) && " · OVERDUE"}
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-nex-chrome">{fmtUsd(bill.amount)}</td>
+                      <BalanceCell bill={bill} debt={debtBal} />
                       <td className="px-4 py-3">
                         <StatusPill status={bill.status} />
                       </td>

@@ -3246,6 +3246,8 @@ from finance_engine.cash_batches import build as build_cash_batches  # noqa: E40
 api.include_router(build_cash_batches(db, get_current_user))  # /api/fin/cash/batches (reimbursement checks)
 from recurring import build as build_recurring  # noqa: E402
 api.include_router(build_recurring(db, get_current_user))  # /api/fin/recurring/*
+from debt_balances import build as build_debt_balances  # noqa: E402
+api.include_router(build_debt_balances(db, get_current_user))  # /api/fin/recurring/debt (Bills board balances)
 api.include_router(build_share_router(db=db, get_current_user=get_current_user))  # /api/admin/share-links + /api/share/*
 
 # Mount Documents router (file upload + object storage) — init storage once on load
