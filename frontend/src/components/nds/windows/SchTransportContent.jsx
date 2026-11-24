@@ -22,7 +22,7 @@ export default function SchTransportContent() {
         {d && !d.maps_ready && <span data-testid="transport-maps-missing" className="font-mono text-[10px] text-amber-300">Google Maps key not added yet — map and route optimizing are off</span>}
       </div>
       {err && <p data-testid="transport-error" className="text-sm text-red-300">{err}</p>}
-      {!d ? <p className="text-sm text-nex-muted">Loading…</p> : d.runs.map((r) => <RunPanel key={r.run} run={r} depots={d.depots} apiKey={key} onRun={setRun} />)}
+      {!d ? <p className="text-sm text-nex-muted">Loading…</p> : d.runs.map((r) => <RunPanel key={r.run} run={r} depots={d.depots} apiKey={key} onRun={setRun} onReload={load} />)}
       {d && <Roster canEdit={d.can_roster} day={day} />}
     </div>
   );

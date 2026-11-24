@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Bus, MessageSquare, UserPlus } from "lucide-react";
 import { residentSchApi } from "@/lib/schApi";
 import { fmtTime } from "./etTime";
+import RouteMap from "./RouteMap";
 
 const msg = (e) => e?.response?.data?.detail;
 
@@ -34,18 +35,19 @@ function MyOff({ api, run, onDone }) {
   );
 }
 
-function Run({ api, run, onDone }) {
+function Run({ api, run, onDone, mapKey, coord }) {
   return (
     <section data-testid={`portal-transport-run-${run.run}`} className="border border-white/10 p-3 space-y-2">
       <div className="flex items-baseline gap-2"><Bus className="h-4 w-4 text-nex-gold" /><span className="font-semibold text-nex-silver">{run.label}</span><span className="text-xs text-nex-muted">{run.stops.length} stops</span></div>
       {run.coordinators.length > 0 && <p className="text-xs text-emerald-300">Coordinator: {run.coordinators.map((c) => c.name).join(", ")}</p>}
+      {mapKey && run.stops.length > 0 && <RouteMap apiKey={mapKey} run={run} />}
       <ol className="space-y-1.5">
         <li className="text-xs text-nex-muted">Start · TEA · {run.depot_address}</li>
         {run.stops.map((s, i) => (
           <li key={s.key} data-testid={`portal-transport-stop-${run.run}-${i}`} className={`flex gap-2 text-sm ${s.mine ? "text-nex-gold" : "text-nex-silver"}`}>
             <span className="w-5 shrink-0 font-mono">{i + 1}.</span>
             <span className="w-16 shrink-0 font-mono text-xs pt-0.5">{fmtTime(s.time)}</span>
-            <span className="flex-1">{s.address}<span className="block text-[11px] text-nex-muted">{s.employer} · {s.riders} rider{s.riders === 1 ? "" : "s"}{s.mine ? " · your stop" : ""}</span></span>
+            <span className="flex-1">{s.address}<span className="block text-[11px] text-nex-muted">{s.employer} · {coord && s.names.length ? s.names.join(", ") : `${s.riders} rider${s.riders === 1 ? "" : "s"}`}{s.mine ? " · your stop" : ""}</span></span>
           </li>
         ))}
         <li className="text-xs text-nex-muted">Finish · back to TEA</li>
@@ -63,8 +65,8 @@ export default function PortalTransport({ token }) {
   if (!d) return <p className="text-sm text-nex-muted">Loading…</p>;
   return (
     <div data-testid="portal-transport" className="space-y-3">
-      <p className="text-xs text-nex-muted">Today's van route · {d.date}</p>
-      {d.runs.map((r) => <Run key={r.run} api={api} run={r} onDone={load} />)}
+      <p className="text-xs text-nex-muted">Today's van route · {d.date}{d.is_coordinator ? " · you're the coordinator on the roster today" : ""}</p>
+      {d.runs.map((r) => <Run key={r.run} api={api} run={r} onDone={load} mapKey={d.maps_key} coord={d.is_coordinator} />)}
     </div>
   );
 }

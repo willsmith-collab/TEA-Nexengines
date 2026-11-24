@@ -159,6 +159,65 @@ async def build_run(db, day: str, run: str, optimize: bool = False) -> dict:
             "optimized": bool(route), "optimized_at": (route or {}).get("at"), "nav_url": nav, "coordinators": coord, "rider_count": len(riders)}
 
 
+SENDS = "sch_transport_sends"
+DRIVER_AT, RIDER_AT, WINDOW_H = 5, 19, 3  # 5:00 AM manifest to the coordinator on duty · 7:00 PM heads-up to riders for tomorrow
+
+
+def _manifest_text(run: dict) -> str:
+    lines = [f"TEA Van · {run['label']} {run['date']} · start {run['depot_address']}"]
+    for i, st in enumerate(run["stops"], 1):
+        who = ", ".join(x["name"] for x in st["riders"])
+        lines.append(f"{i}. {_et(st['time']).strftime('%-I:%M %p')} {who} · {st['address']}")
+    return "\n".join(lines + [f"Route: {run['nav_url']}"])
+
+
+async def _once(db, key: str) -> bool:
+    r = await db[SENDS].update_one({"key": key}, {"$setOnInsert": {"key": key, "at": _now()}}, upsert=True)
+    return r.upserted_id is not None
+
+
+async def driver_texts(db, day: str) -> int:
+    n = 0
+    for k in ("am", "pm"):
+        run = await build_run(db, day, k)
+        if run["stops"] and run["coordinators"]:
+            text_people(db, msg=_manifest_text(run), category="transportation", trigger="transport_manifest", actor={"email": None},
+                        related={"type": "transport_run", "id": f"{day}:{k}"}, **coord_ids(run["coordinators"]))
+            n += 1
+    return n
+
+
+async def rider_texts(db, day: str) -> int:
+    n = 0
+    for k in ("am", "pm"):
+        run = await build_run(db, day, k)
+        for i, st in enumerate(run["stops"], 1):
+            for x in st["riders"]:
+                verb = "drop-off at work" if k == "am" else "pick-up from work"
+                text_people(db, msg=f"TEA Van tomorrow ({_et(x['time']).strftime('%a %b %-d')}): you're stop {i} of {len(run['stops'])} on the {run['label'].lower()} — "
+                                    f"{verb} at {st['address']} for your {_et(x['time']).strftime('%-I:%M %p')} shift. The van leaves from {run['depot_address']}.",
+                            category="transportation", trigger="transport_rider_heads_up", actor={"email": None}, related={"type": "transport_run", "id": f"{day}:{k}"},
+                            resident_ids=[x["resident_id"]])
+                n += 1
+    return n
+
+
+async def tick(db, now: datetime) -> dict:
+    """Called by the 15-minute SMS cron: each text goes out once, in its window."""
+    t, out = now.astimezone(ET), {}
+    day = t.date()
+    if DRIVER_AT <= t.hour < DRIVER_AT + WINDOW_H and await _once(db, f"driver:{day}"):
+        out["driver"] = await driver_texts(db, day.isoformat())
+    if RIDER_AT <= t.hour < RIDER_AT + WINDOW_H and await _once(db, f"riders:{day + timedelta(days=1)}"):
+        out["riders"] = await rider_texts(db, (day + timedelta(days=1)).isoformat())
+    return out
+
+
+class AddrIn(BaseModel):
+    resident_id: str
+    address: str = Field(min_length=5, max_length=200)
+
+
 class CoordIn(BaseModel):
     person_kind: Literal["staff", "partner", "resident"]
     person_id: str
@@ -202,6 +261,23 @@ def build(db, get_user) -> APIRouter:
         k = f"{body.event_id}:{body.resident_id}"
         await db[RUNS].update_one({"date": day, "run": run}, {("$pull" if body.on else "$addToSet"): {"excluded": k}, "$set": {"updated_at": _now()}, "$setOnInsert": {"depot": 0}}, upsert=True)
         return await build_run(db, day, run)
+
+    @r.post("/employer-address")
+    async def employer_address(body: AddrIn, user=Depends(get_user)):
+        res = await db.re_residents.find_one({"id": body.resident_id}, {"_id": 0, "fin_employer_id": 1, "fin_employer_name": 1})
+        if not res or not res.get("fin_employer_id"):
+            raise HTTPException(status_code=422, detail="This resident has no employer set — pick their employer on the Paycheck board first")
+        a = " ".join(body.address.split())
+        r2 = await db.fin_vendors.update_one({"id": res["fin_employer_id"]}, {"$set": {"address": a, "address_set_by": user.get("email"), "updated_at": _now()}})
+        if not r2.matched_count:
+            raise HTTPException(status_code=404, detail="Employer not found")
+        return {"ok": True, "employer": res.get("fin_employer_name"), "address": a, "found": bool(await geocode(db, a))}
+
+    @r.post("/{day}/texts/{kind}")
+    async def send_now(day: str, kind: Literal["driver", "riders"], user=Depends(get_user)):
+        if not is_pmc(user):
+            raise HTTPException(status_code=403, detail="Only a PMC can send these texts by hand")
+        return {"sent": await (driver_texts(db, day) if kind == "driver" else rider_texts(db, day))}
 
     @r.get("/people")
     async def people(user=Depends(get_user)):  # noqa: ARG001
@@ -249,9 +325,10 @@ def build_portal(db) -> APIRouter:
     from resident_engine.portal import resident_for_token  # noqa: PLC0415
     r = APIRouter(prefix="/sch/portal/transport", tags=["scheduler-transport-portal"])
 
-    def strip(run: dict, rid: str) -> dict:
+    def strip(run: dict, rid: str, coord: bool) -> dict:
         for s in run["stops"]:
             s["mine"] = any(x["resident_id"] == rid for x in s["riders"])
+            s["names"] = [x["name"] for x in s["riders"]] if coord else []
             s["riders"] = len(s["riders"])
         run["mine_off"] = [x for x in run.pop("excluded") if x["resident_id"] == rid]
         run["coordinators"] = [{"name": c["name"], "start": c["start"], "end": c["end"]} for c in run["coordinators"]]
@@ -261,7 +338,9 @@ def build_portal(db) -> APIRouter:
     async def view(token: str, day: str = ""):
         res = await resident_for_token(db, token)
         day = day or datetime.now(ET).date().isoformat()
-        return {"date": day, "runs": [strip(await build_run(db, day, k), res["id"]) for k in ("am", "pm")]}
+        coord = bool(await db[ROSTER].find_one({"date": day, "person_kind": "resident", "person_id": res["id"], "archived": {"$ne": True}}))
+        return {"date": day, "is_coordinator": coord, "maps_key": os.environ.get("REACT_APP_GOOGLE_MAPS_API_KEY") or _key(),
+                "runs": [strip(await build_run(db, day, k), res["id"], coord) for k in ("am", "pm")]}
 
     @r.post("/join")
     async def join(token: str, body: RiderIn):
