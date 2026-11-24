@@ -25,3 +25,22 @@ async def sync_partner_logins(db) -> int:
         have.add(email)
         n += 1 if r.upserted_id else 0
     return n
+
+
+async def grant_new_actions(db) -> int:
+    """One time (Nov 2026): actions that became checkboxes go to the people who could already do them, so nobody loses access."""
+    if await db.sys_migrations.find_one({"key": "actions_nov2026"}):
+        return 0
+    n = 0
+    async for u in db.users.find({"role": "staff"}, {"_id": 0, "id": 1, "card_access": 1, "staff_permissions": 1}):
+        ca, perms = u.get("card_access") or {}, set(u.get("staff_permissions") or [])
+        add = set()
+        if "case_manager" in perms or ca.get("cap_re_checkin") == "edit" or ca.get("cap_00") == "edit":
+            add.add("start_checkin_session")
+        if ca.get("cap_re_checkin") == "edit":
+            add.add("review_checkins")
+        if add - perms:
+            await db.users.update_one({"id": u["id"]}, {"$addToSet": {"staff_permissions": {"$each": sorted(add)}}})
+            n += 1
+    await db.sys_migrations.insert_one({"key": "actions_nov2026", "users": n})
+    return n

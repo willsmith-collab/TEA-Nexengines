@@ -49,7 +49,10 @@ PARTNER_PERM_CARDS = {
 STAFF_ACTION_HOME = {**{k: v[0] for k, v in STAFF_PERM_CARDS.items()}, **{k: v[0] for k, v in STAFF_PERM_VIEW.items()},
                      "view_resident_phi": "cap_re_intake", "view_resident_pin": "cap_00", "memo_ai_draft": "cap_re_memos", "set_login_pin": "cap_10",
                      "manage_contract_vendors": "cap_10", "financial_admin": "cap_fin_20", "assign_partners": "cap_00", "house_manager": "cap_re_properties",
-                     "cao": "cap_re_properties", "pmc": "cap_doc_center", "archive_records": "cap_00", "move_people": "cap_00"}
+                     "cao": "cap_re_properties", "pmc": "cap_doc_center", "archive_records": "cap_00", "move_people": "cap_00",
+                     "start_checkin_session": "cap_re_checkin", "review_checkins": "cap_re_checkin", "hand_out_cash": "cap_fin_02", "paycheck_corrections": "cap_fin_02",
+                     "paycheck_take_down": "cap_fin_02", "tea_stipend": "cap_fin_05", "reverse_vendor_check": "cap_fin_05", "transport_roster": "cap_sch_06",
+                     "transport_texts": "cap_sch_06", "sch_pmc_cards": "cap_sch_05"}
 PARTNER_ACTION_HOME = {"view_resident_profile": "cap_00", "view_resident_pillar": "cap_00", "view_resident_phi": "cap_re_intake", "view_resident_finance": "cap_00",
                        "view_agency_distributions": "cap_par_05", "view_program_stats": "cap_par_05", "submit_referrals": "cap_par_03", "manage_sponsorships": "cap_par_04",
                        "access_all_residents": "cap_00", "book_resident_sessions": "cap_sch_01", "view_schedule": "cap_sch_01", "view_tasks": "cap_sch_01",

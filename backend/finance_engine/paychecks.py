@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from .common import BUCKETS, C, ENGINE, actor, derive_balances, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
+from resident_engine.access import has
 
 SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income", "cash_payment": "deposit", "ministry_work": "ministry_work"}
 MINISTRY_NOTE = {"rent": "covered by ministry", "case_management": "covered by ministry", "checking": "cash disbursed"}
@@ -290,8 +291,8 @@ def build(db, get_user) -> APIRouter:
         split = {k: round(v, 2) for k, v in body.split.model_dump().items()}
         _balanced(split, body.gross_amount)
         await resident_or_404(db, body.resident_id)
-        if body.no_cash and user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can mark a historical correction")
+        if body.no_cash and not has(user, "paycheck_corrections"):
+            raise HTTPException(status_code=403, detail="You need the Paycheck corrections permission to mark a historical correction")
         from .waterfall import letters, record_skip  # noqa: PLC0415
         if body.client_token:
             same = await db[C["paychecks"]].find_one({"client_token": body.client_token}, {"_id": 0})
@@ -317,8 +318,8 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail="for_week must be a week-ending Friday")
             lk = await db["fin_dues_week_locks"].find_one({"resident_id": body.resident_id, "week": wk.isoformat(), "active": True}, {"_id": 0})
             if lk:
-                if user.get("role") != "super_admin":
-                    raise HTTPException(status_code=409, detail="That week was hand-locked — only a Super Admin can log a paycheck on it")
+                if not has(user, "paycheck_corrections"):
+                    raise HTTPException(status_code=409, detail="That week was hand-locked — it needs the Paycheck corrections permission to log a paycheck on it")
                 from .week_locks import release  # noqa: PLC0415
                 await release(db, lk, actor(user), "Paycheck logged from Paycheck Intake — the paycheck now decides this week")
             seen = arrived_at(wk)
@@ -338,7 +339,7 @@ def build(db, get_user) -> APIRouter:
             ex = doc["waterfall"]["expected"]
             skip_note = (body.order_note or body.override_reason or "").strip() or None
             if letters(skip_note) < 5:
-                if user.get("role") != "super_admin":
+                if not has(user, "paycheck_corrections"):
                     raise HTTPException(status_code=422, detail=f"This split skips the payment order (PACT Fee → Rent → Line of Credit → Cash in Hand): {' · '.join(b['text'] for b in doc['waterfall']['breaks'])}. "
                                                                 f"Add a reason (at least 5 letters) to log it anyway, or use the normal order — PACT Fee ${ex['case_management']:,.2f} · Rent ${ex['rent']:,.2f} · LOC ${ex['loan']:,.2f} · Cash ${ex['checking']:,.2f}.")
                 skip_note = None  # super admin without a real reason: stays a Problems Inbox item
@@ -396,8 +397,8 @@ def build(db, get_user) -> APIRouter:
     async def verify_paycheck(pid: str, body: Optional[VerifyIn] = None, user=Depends(get_user)):
         pc = await _editable(db, pid)
         if body and body.no_cash:
-            if user.get("role") != "super_admin":
-                raise HTTPException(status_code=403, detail="Only a super admin can mark a historical correction")
+            if not has(user, "paycheck_corrections"):
+                raise HTTPException(status_code=403, detail="You need the Paycheck corrections permission to mark a historical correction")
             pc = {**pc, "no_cash": True}  # saved with the approval below, so a failed approve leaves nothing behind
         w = pc.get("waterfall") or {}
         new_path = bool(w.get("order_skipped"))
@@ -502,8 +503,8 @@ def build(db, get_user) -> APIRouter:
     @r.post("/{pid}/hand-out-cash")
     async def hand_out_cash(pid: str, body: Optional[HandOutIn] = None, user=Depends(get_user)):
         """Auto-logged invoice paychecks were approved ledger-only; a super admin hands out the Cash in Hand now and Petty Cash drops by it."""
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can hand out cash here — the Financial Admin uses her board")
+        if not has(user, "hand_out_cash"):
+            raise HTTPException(status_code=403, detail="You need the Hand out cash permission — the Financial Admin uses her board")
         return await hand_out(db, pid, body, user)
 
 
@@ -638,8 +639,8 @@ def build(db, get_user) -> APIRouter:
         return n
 
     async def _take_down(pid: str, user: dict, note: str, verb: str) -> dict:
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail=f"Only a super admin can {verb} a paycheck")
+        if not has(user, "paycheck_take_down"):
+            raise HTTPException(status_code=403, detail=f"You need the Take down & restore paychecks permission to {verb} a paycheck")
         from .waterfall import letters  # noqa: PLC0415
         if letters(note) < 5:
             raise HTTPException(status_code=422, detail=f"Say why you {verb} it (5+ letters)")
@@ -667,8 +668,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{pid}/unarchive")
     async def unarchive_paycheck(pid: str, user=Depends(get_user)):
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can restore a paycheck")
+        if not has(user, "paycheck_take_down"):
+            raise HTTPException(status_code=403, detail="You need the Take down & restore paychecks permission to restore a paycheck")
         if not (await get_or_404(db, "paychecks", pid, "Paycheck")).get("archived"):
             raise HTTPException(status_code=409, detail="That paycheck isn't archived")
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"archived": False}, "$push": {"history": history_entry(user, "voided", "voided", "Restored from archive · stays voided")}})

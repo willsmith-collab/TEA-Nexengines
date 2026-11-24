@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from .common import C, actor, new_id, now
 from .flow import BUCKET_CAT, ET, LIVE
+from resident_engine.access import has
 
 CHECKS = "fin_vendor_checks"
 PAY_BUCKETS = [b for b, c in BUCKET_CAT.items() if c == "paychecks"]
@@ -164,8 +165,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{cid}/reverse")
     async def reverse(cid: str, body: ReasonIn, user=Depends(get_user)):
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can reverse a vendor check")
+        if not has(user, "reverse_vendor_check"):
+            raise HTTPException(status_code=403, detail="You need the Reverse vendor checks permission")
         if letters(body.reason) < 5:
             raise HTTPException(status_code=422, detail="Add a reason (5+ letters)")
         who, ts = actor(user), now()

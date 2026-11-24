@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from .access import is_sa, require_cm, require_sa, resident_for, scoped_ids
+from .access import has, is_sa, require_cm, require_sa, resident_for, scoped_ids
 from .common import C, actor, new_id, now
 
 STATUSES = ("draft", "submitted", "reviewed")
@@ -231,6 +231,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("", status_code=201)
     async def create(body: CheckinIn, user=Depends(get_user)):
+        if not has(user, "start_checkin_session"):
+            raise HTTPException(status_code=403, detail="You need the Start check-in sessions permission")
         res = await resident_for(db, user, body.resident_id)
         d = _clean(body)
         wk = week_number(res.get("intake_date"), body.checkin_date)
@@ -325,7 +327,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.patch("/{cid}/review")
     async def review(cid: str, body: ReviewIn, user=Depends(get_user)):
-        require_sa(user, "review check-ins")
+        if not has(user, "review_checkins"):
+            raise HTTPException(status_code=403, detail="You need the Review check-ins permission")
         rec = await _load(cid, user)
         if rec["status"] != "submitted":
             raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']}")

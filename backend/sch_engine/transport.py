@@ -14,6 +14,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from resident_engine.access import has
+
 from .comm import is_pmc
 from .sms_notify import text_people
 
@@ -239,7 +241,7 @@ def build(db, get_user) -> APIRouter:
     async def day_view(day: str = "", user=Depends(get_user)):  # noqa: ARG001
         day = day or datetime.now(ET).date().isoformat()
         return {"date": day, "maps_ready": bool(_key()), "depots": DEPOTS, "runs": [await build_run(db, day, "am"), await build_run(db, day, "pm")],
-                "can_roster": is_pmc(user)}
+                "can_roster": is_pmc(user) or has(user, "transport_roster")}
 
     @r.get("/maps-key")
     async def maps_key(user=Depends(get_user)):  # noqa: ARG001
@@ -275,8 +277,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{day}/texts/{kind}")
     async def send_now(day: str, kind: Literal["driver", "riders"], user=Depends(get_user)):
-        if not is_pmc(user):
-            raise HTTPException(status_code=403, detail="Only a PMC can send these texts by hand")
+        if not (is_pmc(user) or has(user, "transport_texts")):
+            raise HTTPException(status_code=403, detail="You need the Transportation texts permission")
         return {"sent": await (driver_texts(db, day) if kind == "driver" else rider_texts(db, day))}
 
     @r.get("/people")
@@ -293,8 +295,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/roster", status_code=201)
     async def add_coord(body: CoordIn, user=Depends(get_user)):
-        if not is_pmc(user):
-            raise HTTPException(status_code=403, detail="Only a PMC can set the coordinator roster")
+        if not (is_pmc(user) or has(user, "transport_roster")):
+            raise HTTPException(status_code=403, detail="You need the Transportation roster permission")
         date.fromisoformat(body.date)
         if body.end <= body.start:
             raise HTTPException(status_code=422, detail="The shift has to end after it starts")
@@ -308,8 +310,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.delete("/roster/{cid}")
     async def drop_coord(cid: str, user=Depends(get_user)):
-        if not is_pmc(user):
-            raise HTTPException(status_code=403, detail="Only a PMC can set the coordinator roster")
+        if not (is_pmc(user) or has(user, "transport_roster")):
+            raise HTTPException(status_code=403, detail="You need the Transportation roster permission")
         await db[ROSTER].update_one({"id": cid}, {"$set": {"archived": True, "archived_by": user.get("email"), "archived_at": _now()}})
         return {"ok": True}
 

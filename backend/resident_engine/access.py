@@ -30,6 +30,16 @@ STAFF_PERMS = {
     "set_login_pin": "Set login & PIN — change the sign-in login and set a new PIN for staff, partner and resident accounts (separate from seeing PINs)",
     "manage_contract_vendors": "Manage contract vendors — invite Contract Vendor accounts, assign residents to them and review their hours and invoices",
     "financial_admin": "Financial Admin — sees the Financial Admin card: PACT Fees collected each Friday and their $15-per-resident pay",
+    "start_checkin_session": "Start check-in sessions — open a new weekly check-in / sit-down session for a resident",
+    "review_checkins": "Review check-ins — approve or send back a submitted check-in session",
+    "hand_out_cash": "Hand out cash — pay a resident's Cash in Hand from Petty Cash or the bank on the Paychecks screen",
+    "paycheck_corrections": "Paycheck corrections — mark historical corrections, log on a hand-locked week, or save a split that skips the payment order",
+    "paycheck_take_down": "Take down & restore paychecks — void or reject a paycheck and restore a taken-down one",
+    "tea_stipend": "TEA Stipend — create a TEA Stipend invoice and pay out its Cash in Hand",
+    "reverse_vendor_check": "Reverse vendor checks — undo a recorded vendor check",
+    "transport_roster": "Transportation roster — add and remove coordinator shifts",
+    "transport_texts": "Transportation texts — send the van manifest or rider texts by hand",
+    "sch_pmc_cards": "PMC project cards — create and manage PMC-only Communication Board cards",
     "assign_partners": "Assign partners — assign a resident to a partner (or end it) from the resident file's Profile card",
 }
 

@@ -61,8 +61,9 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("", status_code=201)
     async def create(body: StipendIn, user=Depends(get_user)):
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can create a TEA Stipend")
+        from resident_engine.access import has  # noqa: PLC0415
+        if not has(user, "tea_stipend"):
+            raise HTTPException(status_code=403, detail="You need the TEA Stipend permission")
         wk = _week(body.week_ending)
         res = await db[RESIDENTS].find_one({"id": body.resident_id}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})
         if not res:

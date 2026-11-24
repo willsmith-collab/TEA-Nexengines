@@ -24,7 +24,7 @@ PMC_PARTNER_NAMES = {"andrew mcdonald"}
 
 
 def is_pmc(user: dict) -> bool:
-    if user.get("role") == "super_admin" or (user.get("email") or "").lower() in PMC_EMAILS:
+    if user.get("role") == "super_admin" or (user.get("email") or "").lower() in PMC_EMAILS or "sch_pmc_cards" in (user.get("staff_permissions") or []):
         return True
     return user.get("role") == "partner_user" and " ".join((user.get("name") or "").lower().split()) in PMC_PARTNER_NAMES
 

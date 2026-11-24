@@ -3303,8 +3303,9 @@ api.include_router(build_data_sync(db, require_super_admin))  # /api/admin/data-
 
 @app.on_event("startup")
 async def _people_sync():
-    from people_sync import sync_partner_logins  # noqa: PLC0415
+    from people_sync import grant_new_actions, sync_partner_logins  # noqa: PLC0415
     logger.info("People sync: %s partner logins added to the People board", await sync_partner_logins(db))
+    logger.info("Action checkboxes: %s people kept their check-in access", await grant_new_actions(db))
 
 
 @app.on_event("startup")
