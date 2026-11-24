@@ -4,7 +4,7 @@ import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RESIDENT_TOKEN_KEY } from "@/pages/PortalLoginPage";
 import axios from "axios";
-import { Loader2, CheckCircle2, LogOut, PlayCircle, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu, PenLine } from "lucide-react";
+import { Loader2, CheckCircle2, LogOut, PlayCircle, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu, PenLine, Bus } from "lucide-react";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 import LessonGate from "@/components/portal/lp/LessonGate";
 import MoneyTab from "@/components/portal/lp/MoneyTab";
@@ -29,6 +29,7 @@ const TABS = [["home", "Home", Home], ["money", "Money", Wallet], ["calendar", "
 import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
 import { TeaLogo } from "@/components/TeaLogo";
 import ResidentMySchedule from "@/components/nds/windows/sch/ResidentMySchedule";
+import PortalTransport from "@/components/nds/windows/sch/transport/PortalTransport";
 import { residentDocsApi } from "@/lib/docsApi";
 import { SignList } from "@/components/docs/SignList";
 import { BaselineGate } from "@/components/portal/baseline/BaselineGate";
@@ -174,8 +175,10 @@ export default function ResidentPortalPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <Tile icon={CalendarPlus} label="Book a session" sub="Open classes & sessions" accent onClick={() => setScreen("sessions")} testid="home-tile-sessions" />
                   <Tile icon={MessageSquare} label="Memos" sub="Message your staff" onClick={() => setScreen("memos")} testid="home-tile-memos" />
+                  <Tile icon={Bus} label="Van route" sub="Today's stops & times" onClick={() => setScreen("transport")} testid="home-tile-transport" />
                 </div>
                 {screen === "sessions" && <PortalScreen title="Book a session" onBack={() => setScreen(null)} testid="home-screen-sessions"><ResidentMySchedule token={token} sessionsOnly /></PortalScreen>}
+                {screen === "transport" && <PortalScreen title="Van route" onBack={() => setScreen(null)} testid="home-screen-transport"><PortalTransport token={token} /></PortalScreen>}
                 {screen === "memos" && <PortalScreen title="Memos" onBack={() => setScreen(null)} testid="home-screen-memos"><PortalMemos token={token} /></PortalScreen>}
               </div>
             )}

@@ -355,6 +355,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_sch_02", "Conflicts & Overrides", "LIVE",           "live",   "shield-alert",    "Every overridden double-booking, staff warning and capacity exception",          "sch_conflicts", "/admin",          1, 0),
         ("cap_sch_04", "Availability",        "LIVE",             "live",   "calendar-check",  "Who's free by day, week or month — green open slots for staff and residents; tap blocks to book", "sch_availability", "/admin", 1, 0),
         ("cap_sch_05", "Communications",      "LIVE",             "live",   "messages-square", "PMC project cards · members-only team thread · action items with due dates land on the calendar", "sch_comm", "/admin", 1, 0),
+        ("cap_sch_06", "Transportation",      "LIVE",             "live",   "bus",             "Daily van runs from work shifts: morning drop-offs, afternoon pick-ups, map, optimized route, manifest and coordinator roster", "sch_transport", "/admin", 1, 0),
         ("cap_sch_03", "Scheduler Audit Log", "LIVE",             "live",   "scroll-text",     "Immutable create / edit / cancel / override trail with before-after snapshots",  "sch_audit", "/admin",              1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         ("cap_sms", "SMS",                   "LIVE",             "live",   "send",            "Who gets texts, every text sent or skipped, delivery status and automatic text rules.", "sms_panel", "/admin", 1, 0),
@@ -388,7 +389,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         **dict.fromkeys(["cap_fin_res_actions", "cap_fin_ncn_trend", "cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_fin_18", "cap_fin_19", "cap_fin_20", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05", "cap_par_06"], "partner_engine"),
-        **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03", "cap_sch_04", "cap_sch_05"], SCH_VERTICAL_ID),
+        **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03", "cap_sch_04", "cap_sch_05", "cap_sch_06"], SCH_VERTICAL_ID),
         **dict.fromkeys(["cap_doc_center", "cap_re_docs"], DOC_VERTICAL_ID),
     }
     for c in caps:
@@ -794,7 +795,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         for mig, cap_id in (("add_cap_re_conduct", "cap_re_conduct"), ("add_cap_re_notes", "cap_re_notes"),
                             ("add_cap_re_memos", "cap_re_memos"), ("add_cap_fin_review", "cap_fin_review"),
                             ("add_cap_pillar_board", "cap_pillar_board"), ("add_cap_re_lifepass", "cap_re_lifepass"),
-                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18"), ("add_cap_fin_19", "cap_fin_19"), ("add_cap_fin_20", "cap_fin_20"), ("add_cap_sch_04", "cap_sch_04"), ("add_cap_sch_05", "cap_sch_05"), ("add_cap_people", "cap_people"), ("add_cap_sms_log", "cap_sms_log"), ("add_cap_fin_ncn_trend", "cap_fin_ncn_trend"), ("add_cap_site_staff", "cap_site_staff")):
+                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18"), ("add_cap_fin_19", "cap_fin_19"), ("add_cap_fin_20", "cap_fin_20"), ("add_cap_sch_04", "cap_sch_04"), ("add_cap_sch_05", "cap_sch_05"), ("add_cap_sch_06", "cap_sch_06"), ("add_cap_people", "cap_people"), ("add_cap_sms_log", "cap_sms_log"), ("add_cap_fin_ncn_trend", "cap_fin_ncn_trend"), ("add_cap_site_staff", "cap_site_staff")):
             if mig in doc.get("migrations", []):
                 continue
             tpl = doc.get("capabilities_template", [])
