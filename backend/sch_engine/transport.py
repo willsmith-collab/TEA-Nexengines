@@ -21,6 +21,7 @@ ET = ZoneInfo("America/New_York")
 DEPOTS = ["510 17th Ave S, North Myrtle Beach, SC 29582", "211 1st Ave S, North Myrtle Beach, SC 29582"]
 RUNS, ROSTER, GEO = "sch_transport_runs", "sch_transport_coordinators", "sch_transport_geocache"
 CUTOFF_H = 4
+WAVE_MIN = 90
 RUN_LABEL = {"am": "Morning drop-offs", "pm": "Afternoon pick-ups"}
 
 
@@ -117,7 +118,8 @@ async def build_run(db, day: str, run: str, optimize: bool = False) -> dict:
     stops: dict = {}
     for x in sorted(riders, key=lambda z: z[when]):
         a = x["work_address"] or "(no work address on file)"
-        st = stops.setdefault(a.lower(), {"address": a, "employer": x["employer"], "time": x[when], "riders": [], "missing": not x["work_address"]})
+        sk = a.lower() if x["work_address"] else f"missing:{x['event_id']}:{x['resident_id']}"
+        st = stops.setdefault(sk, {"key": sk, "address": a, "employer": x["employer"], "time": x[when], "riders": [], "missing": not x["work_address"]})
         st["time"] = min(st["time"], x[when])
         if any(y["resident_id"] == x["resident_id"] for y in st["riders"]):
             continue  # same shift entered twice
@@ -129,18 +131,25 @@ async def build_run(db, day: str, run: str, optimize: bool = False) -> dict:
     for s in stops:
         s["loc"] = None if s["missing"] else await geocode(db, s["address"])
     if optimize:
-        good = [s for s in stops if s["loc"]]
-        order = await _optimize(db, depot, [s["loc"] for s in good])
-        if order is None:
-            raise HTTPException(status_code=422, detail="Google Maps couldn't build the route — check the Maps key and the addresses")
-        route = {"sig": sig, "order": [good[i]["address"].lower() for i in order], "at": _now()}
+        waves, ordered_keys = [], []
+        for st in sorted(stops, key=lambda z: z["time"]):  # stops within 90 minutes ride one loop; loops run in time order
+            if not waves or _et(st["time"]) - _et(waves[-1][0]["time"]) > timedelta(minutes=WAVE_MIN):
+                waves.append([])
+            waves[-1].append(st)
+        for w in waves:
+            good = [x for x in w if x["loc"]]
+            order = await _optimize(db, depot, [x["loc"] for x in good])
+            if order is None:
+                raise HTTPException(status_code=422, detail="Google Maps couldn't build the route — check the Maps key and the addresses")
+            ordered_keys += [good[i]["key"] for i in order] + [x["key"] for x in w if not x["loc"]]
+        route = {"sig": sig, "order": ordered_keys, "at": _now()}
         await db[RUNS].update_one({"date": day, "run": run}, {"$set": {"route": route, "updated_at": _now()}, "$setOnInsert": {"depot": doc.get("depot") or 0, "excluded": doc.get("excluded", [])}}, upsert=True)
     if route:
         pos = {a: i for i, a in enumerate(route["order"])}
-        stops.sort(key=lambda s: (pos.get(s["address"].lower(), 999), s["time"]))
+        stops.sort(key=lambda s: (pos.get(s["key"], 999), s["time"]))
     else:
         stops.sort(key=lambda s: s["time"])
-    first = stops[0]["time"] if stops else datetime.combine(d, datetime.min.time(), ET).replace(hour=7 if run == "am" else 15).isoformat()
+    first = min(x["time"] for x in stops) if stops else datetime.combine(d, datetime.min.time(), ET).replace(hour=7 if run == "am" else 15).isoformat()
     t = _et(first) - timedelta(minutes=45 if run == "am" else 0)
     coord = await on_duty(db, day, t.strftime("%H:%M"))
     ordered = [s["address"] for s in stops if s["loc"]]

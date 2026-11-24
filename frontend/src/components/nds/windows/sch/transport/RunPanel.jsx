@@ -32,7 +32,7 @@ function Manifest({ run, onRider }) {
       <tbody className="divide-y divide-white/5">
         <tr><td className="py-1.5 text-nex-gold">T</td><td className="text-nex-muted text-xs">start</td><td className="text-nex-muted text-xs">TEA van base</td><td className="text-xs text-nex-silver">{run.depot_address}</td><td /></tr>
         {run.stops.map((s, i) => s.riders.map((x, j) => (
-          <tr key={`${s.address}-${x.resident_id}-${x.event_id}`} data-testid={`transport-stop-${run.run}-${i}-${j}`}>
+          <tr key={`${s.key}-${x.resident_id}-${x.event_id}`} data-testid={`transport-stop-${run.run}-${i}-${j}`}>
             <td className="py-1.5 text-nex-gold">{j === 0 ? i + 1 : ""}</td>
             <td className="text-xs text-nex-silver whitespace-nowrap">{fmtTime(x.time)}</td>
             <td className="text-nex-silver">{x.name}</td>

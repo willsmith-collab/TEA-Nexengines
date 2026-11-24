@@ -1,0 +1,48 @@
+{
+  "summary": "Scheduler Transportation card (sch_transport) + resident portal Van route tested. Backend: 11/12 pytest pass (only roster bad-date gives 500). Frontend: every requested flow works. Both runs render with a Google map and the manifest; on-duty line shows 'QA Super Admin (05:00–23:00)'; Optimize changes the line to 'route optimized by Google' and the button to Re-optimize; nav href is google.com/maps/dir with waypoints; switching the van base updates the manifest start/finish to 211 1st Ave S and switching back restores 510 17th Ave S; take-off/add-back via the minus icon and the Not riding chip works; roster optgroups Staff(10)/Partners(14)/Residents(43); add 2026-11-25 06:00-10:00 then delete works (the 2026-11-24 QA SA row was not touched). Portal at 390px shows both runs with numbered stops and no horizontal overflow. The >4h 'Add me' join works in the UI. The 'Text the coordinator' SMS was NOT pressed. Main logic issue: Optimize ignores shift times, so morning drop-offs list the 4:00 PM stop before the 6:00 AM stop. Residents see that wrong order in the portal too.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/sch/transport/{day}/{run}/optimize (build_run)", "issue": "Google waypoint optimization ignores shift times. On 2026-11-24 the AM run became 4:00 PM (Kevin, 113 Hwy 17 N) -> 6:00 AM -> 8:00 AM -> 9:00 AM, and the resident portal shows the same nonsensical order. The AM run also pulls in any shift that starts that day (even 4 PM), and the PM run any shift that ends that day (up to 10 PM), all in one van loop. Optimize inside time windows/clusters, or only reorder stops with close times.", "priority": "HIGH"},
+      {"endpoint": "build_run -> on_duty", "issue": "The on-duty coordinator time comes from stops[0]['time'] AFTER the route sort. Once optimized, stops[0] can be the 4 PM stop, so on-duty is checked for 15:15 instead of 05:15. This is hidden today only because the roster entry covers 05:00-23:00. Use min(stop times) instead.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "build_run stop grouping", "issue": "All riders without a work address are merged into one '(no work address on file)' stop, even with different employers and times (8:00 AM, 9:30 AM, 1:00 PM in AM). The portal shows it as '3 riders'. Key missing-address stops per rider/event instead."},
+      {"endpoint": "POST /api/sch/transport/roster", "issue": "An invalid date ('not-a-date') returns 500 because date.fromisoformat raises an uncaught ValueError. Validate it in the Pydantic model or wrap it and return 422."},
+      {"endpoint": "GET /api/sch/transport/day?day=bad, POST /transport/bad/am/optimize", "issue": "Both return 500 on a malformed day. Should be 422."},
+      {"endpoint": "POST /api/sch/portal/transport/override-request", "issue": "No rate limit or dedupe. A resident can tap the button repeatedly and send unlimited SMS to the coordinator on duty."},
+      {"endpoint": "optimize/depot/rider/people/roster GET", "issue": "Only get_user is checked, with no role check. Any desk user can change runs, and /people lists every active resident and partner name."},
+      {"endpoint": "POST /api/sch/portal/transport/join", "issue": "Removes the exclusion from BOTH the am and pm runs, even if the coordinator only removed the resident from one."},
+      {"endpoint": "DELETE /api/sch/transport/roster/{cid}", "issue": "Returns ok:true for an unknown id. Should be 404."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "RunPanel Manifest", "issue": "With grouped missing-address stops, rows are listed out of time order (9:30 AM and 1:00 PM rows appear before stop 3 at 9:00 AM).", "selector": "[data-testid^=transport-stop-am-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Transportation card", "issues": ["Taking any rider off clears the optimized route (signature changes), so the line falls back to 'listed by time'. It is restored if the rider is added back. Expected, but it may surprise coordinators.", "Roster delete (trash) has no confirm.", "Roster form date does not follow the top date picker after the first render.", "Native browser date/time inputs are used, not the shadcn calendar."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_transport.py", "/app/test_reports/pytest/sch_transport.xml"],
+  "action_items": [
+    "Make Optimize respect shift times (cluster by time window or constrain the order) so morning drop-offs aren't routed 4 PM-first. Consider limiting the AM/PM runs to actual morning/afternoon shifts.",
+    "In build_run, compute the on-duty lookup time from the earliest stop time, not stops[0] after the route sort.",
+    "Don't merge different riders with no work address into one stop.",
+    "Return 422 (not 500) for malformed dates on roster POST, /day and /{day}/{run}/* routes.",
+    "Throttle /portal/transport/override-request (e.g. one SMS per event per 15 min).",
+    "Optional: role-gate optimize/depot/rider/people; make DELETE roster return 404 for an unknown id."
+  ],
+  "critical_code_review_comments": [
+    "transport.py build_run: `first = stops[0]['time']` after the route sort gives the wrong on-duty window.",
+    "transport.py: an empty work_address collapses into a single '(no work address on file)' key.",
+    "transport.py add_coord: `date.fromisoformat(body.date)` is unguarded (500).",
+    "override-request sends SMS on every call with no throttle."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_transport.py"],
+  "success_rate": {"backend": "92% (11/12)", "frontend": "100% of requested flows functional (logic issue in optimized order)"},
+  "seed_data_creation": "None kept. Created and deleted roster shift id a00882ab81e67460 (Adrienne Battle, 2026-11-25) plus one API test roster row (archived). Toggled riders off/on and restored. Kevin Lamar Harris was excluded from AM and rejoined via the portal. AM depot left at 0. Side effect: the 2026-11-24 PM run is not optimized; AM is optimized (route doc updated).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "SA token via POST /api/auth/sign-in; set localStorage nex_token and open /admin/w/sch_transport. Portal: localStorage tea_resident_token = /root/ptok (Kevin Lamar Harris, event f9778eda-a8e6-4365-ae0b-ba184f8b3990, 4 PM shift on 2026-11-24). Run pytest with `-n 0` (or the default xdist). Never press portal-transport-text more than once (real SMS). Do not delete the 2026-11-24 QA Super Admin roster row."
+}

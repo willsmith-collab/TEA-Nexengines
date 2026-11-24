@@ -42,7 +42,7 @@ function Run({ api, run, onDone }) {
       <ol className="space-y-1.5">
         <li className="text-xs text-nex-muted">Start · TEA · {run.depot_address}</li>
         {run.stops.map((s, i) => (
-          <li key={s.address} data-testid={`portal-transport-stop-${run.run}-${i}`} className={`flex gap-2 text-sm ${s.mine ? "text-nex-gold" : "text-nex-silver"}`}>
+          <li key={s.key} data-testid={`portal-transport-stop-${run.run}-${i}`} className={`flex gap-2 text-sm ${s.mine ? "text-nex-gold" : "text-nex-silver"}`}>
             <span className="w-5 shrink-0 font-mono">{i + 1}.</span>
             <span className="w-16 shrink-0 font-mono text-xs pt-0.5">{fmtTime(s.time)}</span>
             <span className="flex-1">{s.address}<span className="block text-[11px] text-nex-muted">{s.employer} · {s.riders} rider{s.riders === 1 ? "" : "s"}{s.mine ? " · your stop" : ""}</span></span>

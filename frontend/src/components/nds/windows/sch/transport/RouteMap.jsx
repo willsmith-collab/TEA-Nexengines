@@ -36,7 +36,7 @@ export default function RouteMap({ apiKey, run }) {
       <APIProvider apiKey={apiKey}>
         <Map defaultCenter={run.depot_loc || { lat: 33.82, lng: -78.68 }} defaultZoom={11} gestureHandling="greedy" disableDefaultUI zoomControl style={{ width: "100%", height: "100%" }}>
           {run.depot_loc && <Marker position={run.depot_loc} title={`TEA · ${run.depot_address}`} label={{ text: "T", color: "#000", fontWeight: "700" }} />}
-          {run.stops.map((s) => { n += 1; return s.loc && <Marker key={s.address} position={s.loc} title={`${n}. ${s.address}`} label={{ text: String(n), color: "#000", fontWeight: "700" }} />; })}
+          {run.stops.map((s) => { n += 1; return s.loc && <Marker key={s.key} position={s.loc} title={`${n}. ${s.address}`} label={{ text: String(n), color: "#000", fontWeight: "700" }} />; })}
           <Fit points={pts} />
           <Path points={pts} />
         </Map>
