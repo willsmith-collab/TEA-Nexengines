@@ -1,0 +1,27 @@
+"""Everyone with a login shows on the People board (owner, Nov 2026): a login with the Partner role and no Partners directory
+record gets one, linked to the login. No new login is made. Runs at startup and whenever a login is added or edited."""
+import uuid
+
+from partner_engine.common import C as PC
+
+SYS = {"id": "system", "name": "People sync", "email": None}
+
+
+async def sync_partner_logins(db) -> int:
+    from finance_engine.common import now  # noqa: PLC0415
+    have = {(p.get("email") or "").strip().lower() async for p in db[PC["partners"]].find({}, {"_id": 0, "email": 1})}
+    n = 0
+    async for u in db.users.find({"role": "partner"}, {"_id": 0, "id": 1, "email": 1, "name": 1, "title": 1, "mobile_phone_number": 1, "status": 1, "created_at": 1}):
+        email = (u.get("email") or "").strip().lower()
+        if not email or email in have:
+            continue
+        parts = (u.get("name") or email.split("@")[0]).strip().split()
+        ts, st = now(), "inactive" if u.get("status") == "disabled" else "active"
+        doc = {"id": str(uuid.uuid4()), "first_name": parts[0], "last_name": " ".join(parts[1:]), "email": email, "phone": u.get("mobile_phone_number") or "",
+               "type": "org_ambassador", "organization": "", "notes": u.get("title") or "", "status": st, "invite_sent_at": None, "last_login_at": None,
+               "password_hash": None, "login_user_id": u["id"], "created_at": ts, "updated_at": ts, "created_by": SYS,
+               "history": [{"at": ts, "actor": SYS, "from_status": None, "to_status": st, "note": "Added from their login (Users & Roles) so they show on the People board"}]}
+        r = await db[PC["partners"]].update_one({"email": email}, {"$setOnInsert": doc}, upsert=True)
+        have.add(email)
+        n += 1 if r.upserted_id else 0
+    return n

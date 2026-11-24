@@ -3302,6 +3302,12 @@ api.include_router(build_data_sync(db, require_super_admin))  # /api/admin/data-
 
 
 @app.on_event("startup")
+async def _people_sync():
+    from people_sync import sync_partner_logins  # noqa: PLC0415
+    logger.info("People sync: %s partner logins added to the People board", await sync_partner_logins(db))
+
+
+@app.on_event("startup")
 async def _mirror_catch_up():
     from data_sync import catch_up  # noqa: PLC0415
     asyncio.get_event_loop().create_task(catch_up(db))

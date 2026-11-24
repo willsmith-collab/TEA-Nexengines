@@ -193,6 +193,8 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         text_people(db, msg=f"TEA: Hi {doc['name'].split()[0]}, you've been added to The Exchange Alliance. Sign in at {origin}/login with {email}: "
                             f"tap 'Get a code by email' to choose your 6-digit PIN.", category="welcome", trigger="person_added", actor=who(user),
                     related={"kind": "staff", "id": doc["id"]}, user_ids=[doc["id"]])
+        from people_sync import sync_partner_logins  # noqa: PLC0415
+        await sync_partner_logins(db)  # a Partner-role login also gets its People board record
         return {"user": staff_row(doc), "temporary_password": None, "email_sent": sent, "welcome_text": True}
 
     @r.patch("/users/{uid}")
@@ -254,6 +256,8 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
             await db.login_attempts.delete_one({"email": cur["email"]})
         await audit(user, "staff", uid, upd.get("email", cur["email"]), "updated", changes)
         fresh = await load_user(uid)
+        from people_sync import sync_partner_logins  # noqa: PLC0415
+        await sync_partner_logins(db)
         return {"user": {**staff_row(fresh), "is_owner": is_owner}}
 
     @r.post("/users/{uid}/reset-password")
