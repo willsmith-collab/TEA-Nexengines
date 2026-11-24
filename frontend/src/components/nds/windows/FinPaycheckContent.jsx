@@ -4,6 +4,7 @@ import { FileText, History, Plus, Wallet } from "lucide-react";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import LegacyMissing from "@/components/nds/windows/finance/LegacyMissing";
 import LegacyPaycheckSweep from "@/components/nds/windows/finance/LegacyPaycheckSweep";
+import MemoSmsPill from "@/components/nds/windows/finance/MemoSmsPill";
 import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
@@ -99,6 +100,7 @@ export default function FinPaycheckContent({ win }) {
               <PayWeekControls r={r} week={wk} onChanged={load} /></div>}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
+              <MemoSmsPill resident={r} />
               <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
                 onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: { ...weekPrefill(wk), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: r.week_invoices || [] })}
