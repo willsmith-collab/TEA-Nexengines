@@ -14,12 +14,36 @@ export function useDebt() {
   return { ...d, load, find: (name) => byKey[k(name)] };
 }
 
-export function TotalDebt({ total, count }) {
+export function TotalDebt({ debt, bills }) {
+  const [open, setOpen] = useState(false);
+  const shown = new Set((bills || []).map((b) => k(b.vendor_name)));
+  const hidden = debt.rows.filter((d) => !shown.has(d.key));
+  const hiddenSum = hidden.reduce((s, d) => s + d.balance, 0);
+  const remove = async (d) => {
+    if (!window.confirm(`Remove the ${fmtUsd(d.balance)} balance for ${d.vendor_name} from Total debt?`)) return;
+    try { await apiClient.delete(`/fin/recurring/debt/${d.id}`); toast.success("Balance removed"); debt.load(); } catch (err) { toast.error(formatApiError(err)); }
+  };
   return (
-    <div data-testid="bills-total-debt" className="flex items-baseline gap-2 px-3 py-1.5 border border-red-400/40 bg-red-500/5">
-      <span className="mono-body text-[10px] uppercase tracking-[0.15em] text-nex-chrome">Total debt</span>
-      <span data-testid="bills-total-debt-amount" className="font-semibold text-red-200 tabular-nums">{fmtUsd(total)}</span>
-      <span className="mono-body text-[9px] text-nex-muted">{count} balances</span>
+    <div className="relative">
+      <button type="button" onClick={() => setOpen(!open)} data-testid="bills-total-debt" className="flex items-baseline gap-2 px-3 py-1.5 border border-red-400/40 bg-red-500/5 hover:border-red-300">
+        <span className="mono-body text-[10px] uppercase tracking-[0.15em] text-nex-chrome">Total debt</span>
+        <span data-testid="bills-total-debt-amount" className="font-semibold text-red-200 tabular-nums">{fmtUsd(debt.total)}</span>
+        <span className="mono-body text-[9px] text-nex-muted underline">{debt.rows.length} balances</span>
+      </button>
+      {open && <div data-testid="total-debt-breakdown" className="absolute right-0 z-30 mt-2 w-[26rem] max-h-[28rem] overflow-auto p-3 border border-nex-border bg-black/95 text-xs">
+        <p className="mono-body text-[10px] text-nex-muted mb-2">Every saved balance. Rows marked "not in this list" have no bill on the rows below, so they're in the total but you won't see them when you add up the Balance column.</p>
+        {hidden.length > 0 && <p data-testid="total-debt-hidden-sum" className="mb-2 text-amber-300">Not in this list: {hidden.length} balances · {fmtUsd(hiddenSum)}</p>}
+        {debt.rows.map((d) => (
+          <div key={d.id} data-testid={`total-debt-row-${d.id}`} className="flex items-center justify-between gap-2 py-1 border-t border-nex-border/40">
+            <span className="truncate">{d.vendor_name}{!shown.has(d.key) && <span className="ml-1 text-amber-300 text-[9px]">not in this list</span>}
+              <span className="block mono-body text-[9px] text-nex-muted">as of {d.as_of}</span></span>
+            <span className="flex items-center gap-2 shrink-0">
+              <span className="tabular-nums text-red-200">{fmtUsd(d.balance)}</span>
+              <button type="button" onClick={() => remove(d)} data-testid={`total-debt-remove-${d.id}`} className="text-[9px] text-nex-muted hover:text-red-300">Remove</button>
+            </span>
+          </div>
+        ))}
+      </div>}
     </div>
   );
 }

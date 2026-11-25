@@ -322,7 +322,7 @@ const BillsPage = ({ view }) => {
             <Receipt size={12} /> BILLS
           </div>
           <div className="flex items-center gap-3 flex-wrap">
-            <TotalDebt total={debtBal.total} count={debtBal.rows.length} />
+            <TotalDebt debt={debtBal} bills={bills} />
             {user?.is_partner && (
               <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
                 <input type="checkbox" checked={showBillsArchived} onChange={(e) => setShowBillsArchived(e.target.checked)} data-testid="bills-show-archived" className="accent-nex-gold" />
