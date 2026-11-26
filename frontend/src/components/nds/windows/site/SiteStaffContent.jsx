@@ -6,6 +6,7 @@ import { ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/par
 import { inputCls, GoldButton } from "@/components/nds/windows/resident/ui";
 import { parErr } from "@/lib/partnerApi";
 import { FramedPhoto } from "@/legacy/components/StaffSection";
+import { SiteGifts } from "./SiteGifts";
 
 const ROOT = process.env.REACT_APP_BACKEND_URL;
 const BASE = `${ROOT}/api/site-admin/staff`;
@@ -102,6 +103,7 @@ export default function SiteStaffContent() {
         <h3 className="text-sm text-white font-semibold mr-auto">Supporters page · Staff</h3>
         <a href="/supporters" target="_blank" rel="noreferrer" data-testid="site-staff-view-page" className="font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold">View page ↗</a>
       </div>
+      <SiteGifts />
       {tiers.map((t) => {
         const list = staff.filter((s) => s.tier === t.key);
         return (

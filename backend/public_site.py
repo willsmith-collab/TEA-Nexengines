@@ -142,7 +142,8 @@ def build(db, send_email, normalize_phone, put_object, owner_email: str) -> APIR
     async def campaign_goal():
         goal = dict(await content("campaign_goal"))
         paid = [d async for d in db.site_donations.find({"status": "paid"}, {"_id": 0, "amount": 1})]
-        raised = goal.get("raised_dollars", 0) + sum(d["amount"] for d in paid)
+        gifts = [g async for g in db.site_gifts.find({"deleted": {"$ne": True}}, {"_id": 0, "amount": 1})]
+        raised = goal.get("raised_dollars", 0) + sum(d["amount"] for d in paid) + round(sum(g["amount"] for g in gifts))
         goal.update(raised_dollars=raised, pct=round(raised * 100 / goal["goal_dollars"]) if goal.get("goal_dollars") else 0,
                     as_of=now())
         return goal

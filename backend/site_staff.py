@@ -43,6 +43,13 @@ class StaffIn(BaseModel):
     photo_y: int = Field(30, ge=-100, le=100)
 
 
+class GiftIn(BaseModel):
+    donor: str = Field(min_length=1, max_length=160)
+    amount: float = Field(gt=0, le=10_000_000)
+    received_on: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    note: str = Field("", max_length=300)
+
+
 class StaffPatch(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=120)
     title: Optional[str] = Field(None, max_length=160)
@@ -140,4 +147,24 @@ def build(db, get_user, put_object, get_object):
             raise HTTPException(status_code=404, detail="Not found")
         return {"ok": True}
 
-    return [pub, adm]
+    gifts = APIRouter(prefix="/site-admin/gifts", tags=["site-admin"])
+
+    @gifts.get("")
+    async def gift_list(user=Depends(get_user)):
+        rows = await db.site_gifts.find({"deleted": {"$ne": True}}, {"_id": 0}).sort("received_on", -1).to_list(500)
+        return {"gifts": rows, "total": round(sum(g["amount"] for g in rows), 2)}
+
+    @gifts.post("")
+    async def gift_add(body: GiftIn, user=Depends(get_user)):
+        d = {"id": str(uuid.uuid4()), **body.model_dump(), "donor": body.donor.strip(), "created_at": now(), "created_by": user.get("email")}
+        await db.site_gifts.insert_one({**d})
+        return d
+
+    @gifts.delete("/{gid}")
+    async def gift_remove(gid: str, user=Depends(get_user)):
+        r = await db.site_gifts.update_one({"id": gid, "deleted": {"$ne": True}}, {"$set": {"deleted": True, "deleted_at": now(), "deleted_by": user.get("email")}})
+        if not r.modified_count:
+            raise HTTPException(status_code=404, detail="Not found")
+        return {"ok": True}
+
+    return [pub, adm, gifts]

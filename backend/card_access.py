@@ -163,7 +163,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/sch/transport(/|$)", ["cap_sch_06"]),
     _r(r"^/api/sch/(?!portal|public|residents-picker|comm/)", ["cap_sch_01", "cap_sch_02", "cap_sch_04"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02", "cap_sch_04"]),
     _r(r"^/api/people(/|$)", ["cap_people"]),
-    _r(r"^/api/site-admin/staff(/|$)", ["cap_site_staff"]),
+    _r(r"^/api/site-admin/(staff|gifts)(/|$)", ["cap_site_staff"]),
     _r(r"^/api/sms/(log|log\.csv)(/|$)", ["cap_sms", "cap_sms_log"]),
     _r(r"^/api/sms/(people|rules|webhooks|simulate-reply)(/|$)", ["cap_sms"]),
     _r(r"^/api/problems(/|$)", ["cap_ops_problems"]),

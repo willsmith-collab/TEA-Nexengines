@@ -359,7 +359,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_sch_03", "Scheduler Audit Log", "LIVE",             "live",   "scroll-text",     "Immutable create / edit / cancel / override trail with before-after snapshots",  "sch_audit", "/admin",              1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         ("cap_sms", "SMS",                   "LIVE",             "live",   "send",            "Who gets texts, every text sent or skipped, delivery status and automatic text rules.", "sms_panel", "/admin", 1, 0),
-        ("cap_site_staff", "Website Staff",  "LIVE",             "live",   "users",           "Staff shown on the public Supporters page: photos, titles, short bios and order, PMC first.", "site_staff", "/admin", 1, 0),
+        ("cap_site_staff", "Website Staff",  "LIVE",             "live",   "users",           "Staff shown on the public Supporters page (photos, titles, bios, order) plus checks and cash gifts that count toward the Impact page goal.", "site_staff", "/admin", 1, 0),
         ("cap_sms_log", "SMS Log",           "LIVE",             "live",   "message-square",  "Every text that reached the phone (delivered), with filters for sent, failed and skipped.", "sms_log", "/admin", 1, 0),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
