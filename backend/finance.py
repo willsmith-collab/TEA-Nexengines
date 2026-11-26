@@ -1242,6 +1242,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         updates["updated_at"] = _now_iso()
         updates["updated_by"] = current["email"]
         await db.bills.update_one({"id": bill_id}, {"$set": updates})
+        if updates.get("vendor_name") and updates["vendor_name"] != bill.get("vendor_name"):
+            from debt_balances import rename_balance  # noqa: PLC0415
+            await rename_balance(db, bill.get("vendor_name"), updates["vendor_name"], current["email"])
         return {"success": True}
 
     @router.delete("/bills/{bill_id}")

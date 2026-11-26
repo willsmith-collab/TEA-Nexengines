@@ -47,6 +47,24 @@ async def on_bill_paid(db, bill: dict, paid_at: str, by: str):
     await db[COL].update_one({"key": d["key"]}, {"$set": {"balance": new, "as_of": max(paid_at[:10], d["as_of"]), "updated_at": now()}, "$push": {"history": h}})
 
 
+async def rename_balance(db, old: str, new: str, by: str):
+    """Bill renamed → its saved balance follows the new name, so one creditor is never counted twice."""
+    ok, nk = key(old), key(new)
+    if not ok or not nk or ok == nk:
+        return
+    d = await db[COL].find_one({"key": ok, "archived": {"$ne": True}}, {"_id": 0, "id": 1})
+    if not d:
+        return
+    tgt = await db[COL].find_one({"key": nk}, {"_id": 0, "id": 1, "archived": 1})
+    if tgt and not tgt.get("archived"):  # new name already has its own balance → keep that one, retire the old
+        await db[COL].update_one({"id": d["id"]}, {"$set": {"archived": True, "archived_at": now(), "archive_reason": f"Bill renamed to {new.strip()}"}})
+        return
+    if tgt:
+        await db[COL].update_one({"id": tgt["id"]}, {"$set": {"key": f"{nk}#old-{tgt['id']}"}})
+    h = {"at": now(), "by": by, "kind": "rename", "from": old.strip(), "to": new.strip()}
+    await db[COL].update_one({"id": d["id"]}, {"$set": {"key": nk, "vendor_name": new.strip(), "updated_at": now()}, "$push": {"history": h}})
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/recurring/debt", tags=["finance-recurring"])
 

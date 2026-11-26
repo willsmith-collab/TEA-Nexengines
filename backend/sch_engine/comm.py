@@ -208,7 +208,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
     async def unread(user=Depends(get_user)):
         reads = {x["card_id"]: x["at"] async for x in db[READS].find({"user_id": user.get("id")}, {"_id": 0})}
         n = 0
-        async for c in db[CARDS].find({"member_ids": user.get("id"), "archived": {"$ne": True}}, {"_id": 0, "id": 1}):
+        async for c in db[CARDS].find({**({} if is_sa(user) else {"member_ids": user.get("id")}), "archived": {"$ne": True}}, {"_id": 0, "id": 1}):
             n += await db[MSGS].count_documents({"card_id": c["id"], "author.id": {"$ne": user.get("id")}, "at": {"$gt": reads.get(c["id"], "")}})
         return {"unread": n}
 

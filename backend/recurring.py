@@ -301,6 +301,9 @@ def build(db, get_user) -> APIRouter:
                "updated_at": _now(), "updated_by": user.get("email")}
         await db[REG].update_one({"id": iid}, {"$set": upd})
         await _resync({**o, **upd})
+        if upd["vendor"] != o["vendor"]:
+            from debt_balances import rename_balance  # noqa: PLC0415
+            await rename_balance(db, o["vendor"], upd["vendor"], user.get("email"))
         return {**o, **upd}
 
     @r.post("/items/{iid}/stop")
