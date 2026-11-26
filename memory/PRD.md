@@ -1735,3 +1735,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Bill/recurring-bill rename moves the saved debt balance to the new name (debt_balances.rename_balance).
 - Communications: super_admin sees every card and can do everything on it (list, open, edit, archive, calendar details) without being added as a member. Unread count covers all cards for super admins.
 - Owner chose NOT to move the 9 archived landlord invoices.
+- 2026-11-26: Public /impact page has a new "Campus Wide Good Samaritan Feast" visual story (legacy/pages/FeastStory.jsx + feastStory.js): 33 photos from the owner's Drive folder in label order (HEIC converted to webp, stored in frontend/public/impact/feast/01-33.webp), 5 chapters with AI-written captions, full-screen viewer with prev/next.

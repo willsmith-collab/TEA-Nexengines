@@ -25,6 +25,7 @@ import Footer from "../components/Footer";
 import ImpactThermometer from "../components/ImpactThermometer";
 import { DonorTiersStrip } from "./Donate";
 import useDocumentMeta from "../hooks/useDocumentMeta";
+import FeastStory from "./FeastStory";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/site`;
 
@@ -388,6 +389,8 @@ export default function PublicImpact() {
           </section>
         </>
       )}
+
+      <FeastStory />
 
       {/* 🌡️ Live Impact Thermometer — SA-editable quarterly campaign
           goal + progress bar. Silent-hides when campaign is inactive. */}
