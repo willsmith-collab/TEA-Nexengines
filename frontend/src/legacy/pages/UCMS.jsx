@@ -63,6 +63,18 @@ export default function UCMS() {
             their story at every stop. Residents may choose who can see their records. Built for
             transparency with auditors — built for the privacy of the Last, the Least and the Lost we serve.
           </p>
+          <div data-testid="pact-meaning" className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-px bg-[#E8E5DA] border border-[#E8E5DA] max-w-4xl">
+            {[["P", "Personal", "Every plan is built around one person, their goals and their pace."],
+              ["A", "Advancement", "Steady steps forward: stable housing, steady income, a way up."],
+              ["C", "Career", "Real jobs with real employers, not just a place to stay."],
+              ["T", "Training", "Life skills, job skills and coaching to keep the progress going."]].map(([l, w, d]) => (
+              <div key={l} data-testid={`pact-letter-${l}`} className="bg-white p-5">
+                <div className="font-display text-4xl font-bold text-[#C9A227] leading-none">{l}</div>
+                <div className="mt-2 font-semibold text-[#0A0612]">{w}</div>
+                <p className="mt-1 text-sm text-[#6B6F76] leading-relaxed">{d}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 

@@ -18,7 +18,7 @@ const NAV = [
   { to: "/impact",                   label: "Impact" },
   { to: "/employers",                label: "Employers" },
   { to: "/alliances",                label: "Non-Profit Alliances" },
-  { to: "/personal-advancement-career-training", label: "Personal Advancement and Career Training" },
+  { to: "/personal-advancement-career-training", label: "PACT", title: "Personal Advancement and Career Training" },
   { to: "/supporters",               label: "Supporters" },
   { href: DEMO_URL, label: "Live Demo" },
 ];
@@ -35,7 +35,7 @@ function NavItem({ item, className, onClick }) {
     );
   }
   return (
-    <Link to={item.to} data-testid={navId(item.label)} onClick={onClick} className={className}>
+    <Link to={item.to} title={item.title} data-testid={navId(item.label)} onClick={onClick} className={className}>
       {item.label}
     </Link>
   );
