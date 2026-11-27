@@ -179,7 +179,7 @@ function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCance
   return (
     <form onSubmit={submit} data-testid="fin-paycheck-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
       {invoices.length > 0 && <InvoicePicker invoices={invoices} line={line} onPick={pick} onClear={clear} />}
-      {f.for_week && !line && <p data-testid="fin-paycheck-form-for-week" className="font-mono text-[10px] text-amber-200">Counts toward the week ending {f.for_week}</p>}
+      {f.for_week && !line && <p data-testid="fin-paycheck-form-for-week" className="font-mono text-[10px] text-amber-200">Counts toward the week ending {new Date(`${f.for_week}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p>}
       {line && <p data-testid="fin-paycheck-form-from-invoice" className="font-mono text-[10px] text-sky-300">From invoice {line.invoice_number} · {line.vendor_name} · pay and dates come from the invoice</p>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Period start</span>

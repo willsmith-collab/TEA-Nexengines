@@ -37,7 +37,7 @@ def build(db, get_user) -> APIRouter:
             if wk < CUTOVER or wk > date.today() + timedelta(days=21):
                 raise HTTPException(status_code=422, detail=f"Pick a Friday between {CUTOVER} and three weeks from today")
         inv = await db[C["invoices"]].find_one({"id": iid}, {"_id": 0, "id": 1, "invoice_number": 1, "pay_week_override": 1, "flow": 1})
-        if not inv or inv.get("flow") != "receivable":
+        if not inv or inv.get("flow") not in (None, "receivable"):  # new employer invoices may not carry a flow yet
             raise HTTPException(status_code=404, detail="Employer invoice not found")
         who = actor(user)
         upd = {"$set": {"pay_week_override": wk.isoformat()}} if wk else {"$unset": {"pay_week_override": ""}}

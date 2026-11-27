@@ -1,0 +1,37 @@
+{
+  "summary": "Tested per-resident pay timing (same week / next week), the wrong-week blocks, and the pay-week-only invoice chips on the Paycheck Intake board. Backend: 12/12 new pytest tests pass (tests/test_pay_timing.py). (1) GET /api/fin/residents returns pay_timing, wrong_week and next_invoices on every row. Every week_invoices entry falls inside the viewed Sat-Fri week, checked for the current week and for week_start 2026-11-14. Angelia Glover now shows ONE invoice (E55431AA, $366.88) for 11-21..27, and reconciled_by holds only that paycheck. (2) PATCH pay-timing saves this_week, next_week and null and they persist. 'monthly' returns 422 and an unknown resident returns 404. (3) POST /api/fin/paychecks for a next_week resident, cash, period 11-21..27, no for_week: 409 naming Dec 4. With for_week 2026-12-04 it passes the timing check and then stops at the line-of-credit check I set up on purpose (422, nothing written). this_week with for_week 12-04: 409 naming Nov 27. Past weeks (period 11-07..13, for_week 11-20, period 11-14..20) and legacy_backfill/no_cash are not blocked; they also stopped at the 422 by design. (4) POST /api/fin/paychecks-owed/{line}: 409 naming Dec 4 when the invoice pays Nov 27 and the resident is next_week. No paycheck was created. (5) POST /api/fin/invoices sets pay_week_override automatically: next_week + period_end 11-20 gives 2026-12-04 with a pay_week_moved history note. this_week + period_end 11-27 gives 2026-11-27. this_week + period_end 11-21 gets no override (the rule already gives the right week). No timing gets no override. (6) wrong_week shows {pays 11-27, should 12-04}. After the override the invoice moves from week_invoices to next_invoices and wrong_week clears. Frontend (/admin/w/fin_paychecks as QA SA): there are 43 timing selects, each with the options 'Paid · not set' (amber border), 'Paid same week' and 'Paid next week'. Choosing next_week shows the toast \"Adam's check pays the following week\" and persists after reload. The red pill 'Wrong week · TEST-UIWW pays Nov 27, should be Dec 4' appears. Move shows the toast 'Invoice TEST-UIWW now pays the week ending Dec 4', the pill disappears and the chip leaves this week's chips. Switching to 'same week' brings the pill back with should = Nov 27, as expected. Log Paycheck then 'Record a cash payment' shows 'Counts toward the week ending 2026-12-04' (fin-paycheck-form-for-week) with source cash_payment and period 11-21..11-27. Clearing to 'Paid · not set' shows the toast 'Pay timing cleared' and persists. Angelia's row shows one chip, E55431AA · $366.88.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/paychecks (check_paycheck_week)", "issue": "When for_week is not sent, the week comes from friday(pay_period_end). A typical check for LAST week's work (period ending last Friday) counts as a past-week catch-up and is never blocked. pc_week then counts it toward last week, even for a 'next_week' resident (verified: next_week + period 11-14..20 passes the timing check). The UI covers this because weekPrefill always sends for_week=next Friday in the current week. Direct API calls or other entry points (StaffLogPaycheck prefill only sets pay_period_end) are not protected."},
+      {"endpoint": "GET /api/fin/residents wrong_week", "issue": "Only invoices CREATED in the viewed week are checked. An earlier-created invoice that pays this week, for a resident whose timing was set or changed later, is not flagged, but it would still be blocked by paychecks-owed."},
+      {"endpoint": "POST /api/fin/invoices auto override", "issue": "The override only applies when all linked residents share one timing. A mix like {None, 'next_week'} or {this_week, next_week} gets no override and no warning."},
+      {"endpoint": "POST /api/fin/invoice-week/{iid} (Move button)", "issue": "Returns 404 'Employer invoice not found' for any invoice without flow:'receivable', for example a draft created via POST /api/fin/invoices before a line is assigned. A wrong-week pill on such an invoice would show an error toast when Move is clicked."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Log paycheck form", "issues": ["'Counts toward the week ending 2026-12-04' shows an ISO date. The rest of the UI (wrong-week pill, toasts) uses 'Dec 4'. Use fmtDay for consistency.", "Period start/end use the browser's native date picker (type=date), not the shadcn calendar (existing behaviour)."]},
+      {"screen": "Paycheck board row", "issues": ["The 'Move' link inside the red wrong-week pill is 9px underlined text, a small tap target.", "Joseph Chambers shows two chips with the same invoice number (2F437C0A · $325 twice) because the invoice has 2 lines. They could be merged or labelled per line."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_pay_timing.py", "/app/test_reports/pytest/pay_timing.xml"],
+  "action_items": [
+    "Optional: in check_paycheck_week, when for_week is missing and the resident has a timing, treat a check turned in this week as counting toward expected_week (or require for_week), so a last-week period on a next_week resident is not silently counted toward last week.",
+    "Optional: show the for_week date as 'Dec 4' in PaycheckForm.",
+    "Optional: let the Move endpoint accept invoices without flow:'receivable' (or hide Move for them)."
+  ],
+  "critical_code_review_comments": [
+    "pay_timing.py check_paycheck_week: see minor issue 1. The derived week for a no-for_week paycheck ignores timing for past periods.",
+    "invoices.py create_invoice: mixed-timing residents get no override (len(tim)==1 guard).",
+    "transactions.py residents_with_balances is ~120 lines in one function with several inline imports. Consider extracting the week_inv/next_inv/wrong_week builders."
+  ],
+  "updated_files": ["/app/backend/tests/test_pay_timing.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary only: TEST- draft invoices on vendor ELKO POOL AND SPA, plus TEST-line-* invoice lines inserted straight into Mongo for Adam Watts (0e9e9d5b). All were deleted (0 TEST- invoices, 0 TEST-line lines left). No paychecks were created. Adam Watts' pay timing was set and then reset to null; 0 residents have a pay timing set. fin_pay_timing_by/at audit fields remain on Adam with timing null.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_pay_timing.py -p no:xdist -o addopts=''. The tests clean up after themselves and reset Adam Watts' timing to null. Paycheck POSTs need entry:'paycheck_intake'. Use gross 99999 with split {loan:99999} so the request stops at the LOC check (Adam owes $1,725) and creates nothing. UI: put the SA token in localStorage nex_token and open /admin/w/fin_paychecks. Testids: fin-paycheck-timing-select-<rid>, fin-paycheck-wrong-week-<rid>-<inv#>, fin-paycheck-wrong-week-fix-<rid>-<inv#>, fin-paycheck-log-<rid>, then fin-paycheck-form-cash-instead, then fin-paycheck-form-for-week. To force a wrong-week pill, mark the line paycheck_dismissed:true and set the invoice flow:'receivable' (that avoids the invoice_pc_sync auto-paycheck)."
+}
