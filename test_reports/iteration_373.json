@@ -1,0 +1,31 @@
+{
+  "summary": "Tested the 'Date of birth, SSN & ID photo' permission (view_ssn_dob) from end to end. Backend: 6/6 new pytest tests pass, plus extra probes. Frontend: every requested flow works. 1) Access Matrix (SA Controls > Access matrix): the am-action-view_ssn_dob checkbox appears under Resident Engine > Campus Resident (cap_00) with the label 'Date of birth, SSN & ID photo: tap Show to see them in full (every view is logged)'. Unticking it and saving stuck after closing and reopening the window. Ticking it and saving also stuck. It also shows for a partner (Adam Bagley, unchecked, not saved). 2) Profile as SA, James Shaw: DOB shows ••/••/•••• with a Show button; the confirm dialog names James Shaw and mentions the 30 seconds and the audit log; Yes shows 1985-03-12; the countdown goes 30 -> 28 after 2.5s; Hide masks it again. SSN •••-••-8174 -> 249-63-8174 the same way. ssn-views goes up by 2 with the newest first: 'SSN · QA Super Admin · time' and 'date of birth · QA Super Admin · time'. James's Photo ID row shows profile-id-none 'Not uploaded yet'. 3) Stephanie Dowe (688e54a1): 'View ID · uploaded Nov 19, 2026' opens profile-id-dialog with the image (3072x4096, loaded). Escape closes it, and the view history adds 'ID photo · QA Super Admin'. 4) Temp staff, signed in through the /admin/login UI (Staff > email + PIN). WITHOUT the box: DOB ••/••/1985, no dob-show-full or ssn-show-full, no ssn-views, and Stephanie shows profile-id-locked 'On file · needs the date of birth & SSN permission' with no open button. WITH the box: Show buttons work for DOB and SSN, views are logged under 'TEST_Pii Staff', and the ID image opens. Backend: the reveal endpoints return 403 without the box and 200 with it. ssn/views returns 403 without it. resident-id returns {has_id:true, can_view:false, document:null} without it. The portal-ID file returns 403 without it and 200 with it. The documents list hides the resident_portal_id documents without it. Revoking takes effect at once on an already-issued token (403 and year-only). Anonymous requests get 401 and a bad id gets 404. A masked DOB PATCH does not overwrite the real value. The reveal responses send Cache-Control: no-store.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "vendor_portal.py:323 (contract vendor portal worker info)", "issue": "Code review only, not exercised. This path returns info.get('dob') of the assigned worker to contract vendors and is not gated by view_ssn_dob or hide_dob. Confirm this is intended; otherwise it leaks the full date of birth outside the checkbox."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Profile > Date of birth row (SsnRow.jsx dobShown/fmtDate)", "issues": ["The revealed DOB shows as raw ISO '1985-03-12', while the masked form is MM/DD/YYYY ('••/••/1985'). Format the revealed value as 03/12/1985 (or 'Mar 12, 1985') to match."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_pii_dob_ssn_idphoto.py", "/app/test_reports/pytest/pii_results.xml"],
+  "action_items": [
+    "Optional: format the revealed DOB as MM/DD/YYYY to match the masked display",
+    "Confirm whether vendor_portal.py worker 'dob' should be masked with hide_dob for contract vendors"
+  ],
+  "critical_code_review_comments": [
+    "server.py:1122 /me can_ssn_dob is calculated separately (role==super_admin or 'view_ssn_dob' in staff_permissions) from access.can_ssn_dob/has(). Partners work today because roles.py maps the granted partner perms into staff_permissions. Keep these two in sync or reuse can_ssn_dob() so the UI flag and the server gate cannot drift apart.",
+    "documents.py download(): portal ID files skip _read_resident and the is_phi check and use _in_scope + can_ssn_dob instead. This is intended, but it means a desk partner with the box and the resident in scope can open the ID file. That matches the spec."
+  ],
+  "updated_files": ["/app/backend/tests/test_pii_dob_ssn_idphoto.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Testing added audit rows to sys_console_audit (viewed_full_dob, viewed_full_ssn and viewed_id_photo for James ab858666 and Stephanie 688e54a1, by QA SA and TEST_Pii Staff). That is the expected audit trail, so it was not deleted. Temp staff test-pii-staff-0001 was toggled off and on several times and was left in its original state (actions=['view_ssn_dob']). No real person's permissions were changed; the partner Adam Bagley was only viewed, never saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Navigation: put the SA token in localStorage nex_token, open /admin, click nds-cap-pop-cap_00 (FULL/own tab is not supported for cap_00), search with campus-residents-search, click campus-resident-row-<id>, then resident-card-profile. Access Matrix: nds-cap-pop-cap_re_sa > sa-tab-access > am-person-staff-test-pii-staff-0001 > the am-engine-toggle-* with text 'Resident Engine' > am-card-toggle-cap_00 > am-action-view_ssn_dob (Radix data-state) > am-save. The temp staff hits a SignWall (5 docs to sign); hide it with add_style_tag('[data-testid=\"sign-wall\"]{display:none!important}'). Login testids: signin-choice-staff, signin-identifier, signin-pin, signin-submit. Run the pytest file with -n 0 (its tests toggle the temp staff in order and the fixture restores it)."
+}

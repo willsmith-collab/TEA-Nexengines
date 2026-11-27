@@ -57,7 +57,11 @@ function RevealRow({ resident, can, kind, label, masked, has, path, pick, onView
   );
 }
 
-const dobShown = (v) => (!v ? null : String(v).includes("•") ? v : fmtDate(v));
+const dobShown = (v) => {
+  if (!v) return null;
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[2]}/${m[3]}/${m[1]}` : String(v).includes("•") ? v : fmtDate(v);
+};
 
 /** Date of birth, SSN and who has viewed them. `sa` = the viewer has the "Date of birth, SSN & ID photo" checkbox. */
 export function SsnRow({ resident, sa }) {
