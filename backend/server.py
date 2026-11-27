@@ -1119,6 +1119,7 @@ def _user_public(u: dict) -> dict:
         "is_partner": u.get("role") in ("partner", "super_admin"),
         "is_super_admin": u.get("role") == "super_admin",
         "phi_lead": _phi_lead(u),
+        "can_ssn_dob": u.get("role") == "super_admin" or "view_ssn_dob" in (u.get("staff_permissions") or []),
         "has_pin": bool(u.get("pin_hash")),
         "must_change_password": bool(u.get("must_change_password")),
         "mobile_phone_number": u.get("mobile_phone_number", ""),
@@ -3303,9 +3304,10 @@ api.include_router(build_data_sync(db, require_super_admin))  # /api/admin/data-
 
 @app.on_event("startup")
 async def _people_sync():
-    from people_sync import grant_new_actions, sync_partner_logins  # noqa: PLC0415
+    from people_sync import grant_new_actions, grant_ssn_dob, sync_partner_logins  # noqa: PLC0415
     logger.info("People sync: %s partner logins added to the People board", await sync_partner_logins(db))
     logger.info("Action checkboxes: %s people kept their check-in access", await grant_new_actions(db))
+    logger.info("Date of birth & SSN checkbox: given to %s PMC lead records", await grant_ssn_dob(db))
 
 
 @app.on_event("startup")

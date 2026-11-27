@@ -6,8 +6,8 @@ from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .access import can_phi, history_entry, log_resident, require_cm, resident_for
-from .common import C, actor, decrypt, encrypt, new_id, now
+from .access import can_phi, can_ssn_dob, history_entry, log_resident, require_cm, resident_for
+from .common import C, actor, decrypt, encrypt, hide_dob, is_masked, new_id, now
 
 YES_NO = [["yes", "Yes"], ["no", "No"]]
 SECTIONS = [
@@ -73,7 +73,11 @@ def build(db, get_user) -> APIRouter:
             secs["health"] = {k: _dec(v) for k, v in (secs.get("health") or {}).items()}
         else:
             secs.pop("health", None)
+        if not can_ssn_dob(user) and secs.get("personal"):
+            secs["personal"] = hide_dob(secs["personal"])
         ans = (legacy or {}).get("answers") or {}
+        if not can_ssn_dob(user):
+            ans = hide_dob(ans)
         legacy_view = {k: (_dec_plain(v) if phi else "hidden — PHI") if isinstance(v, str) and v.startswith("phi:") else v
                        for k, v in ans.items()} if legacy else None
         return {"resident_id": res["id"], "status": res.get("intake_status") or "not_started", "id": doc.get("id"),
@@ -112,6 +116,8 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail=f"Unknown fields in {key}: {sorted(bad)}")
             cur = dict(secs.get(key) or {})
             for f, v in vals.items():
+                if is_masked(v):
+                    continue  # year-only date of birth from someone without the checkbox: keep the real one
                 if key == "health":
                     cur[f] = None if v in (None, "") else encrypt(json.dumps(v))
                 elif key == "agreement":

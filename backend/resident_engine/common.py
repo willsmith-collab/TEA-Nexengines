@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -39,6 +40,25 @@ def decrypt(value: str) -> Optional[str]:
         return Fernet(os.environ["HOH2_PHI_KEY"].encode()).decrypt(value[4:].encode()).decode()
     except Exception:  # noqa: BLE001
         return None
+
+
+DOB_KEYS = ("dob", "date_of_birth", "date_of_birth_501746")
+
+
+def is_masked(v) -> bool:
+    return isinstance(v, str) and "•" in v
+
+
+def year_only(v):
+    """Date of birth for people without the 'date of birth & SSN' checkbox: just the year."""
+    if v in (None, ""):
+        return v
+    m = re.search(r"(19|20)\d{2}", str(v))
+    return f"••/••/{m.group(0)}" if m else "••/••/••••"
+
+
+def hide_dob(d: dict, keys=DOB_KEYS) -> dict:
+    return {**d, **{k: year_only(d[k]) for k in keys if d.get(k) not in (None, "")}}
 
 
 def public_resident(doc: dict) -> dict:

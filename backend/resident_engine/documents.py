@@ -9,8 +9,8 @@ from fastapi.responses import Response
 
 from documents import APP_NAME, get_object, put_object
 
-from .access import can_phi, desk_partner, has, require_cm, require_sa, resident_for, resident_scope
-from .common import C, actor, new_id, now
+from .access import can_phi, can_ssn_dob, desk_partner, has, require_cm, require_sa, resident_for, resident_scope
+from .common import C, actor, hide_dob, is_masked, new_id, now
 
 MAX_BYTES = 25 * 1024 * 1024
 DOC_TYPES = ("id_government", "social_security", "birth_certificate", "lease", "employment_letter", "court_order",
@@ -27,6 +27,17 @@ async def store_file(resident_id: str, filename: str, data: bytes, content_type:
     return path
 
 
+def _heic_to_jpeg(data: bytes) -> bytes:
+    """iPhone ID photos (HEIC) don't open in most browsers: show them as JPEG."""
+    import io  # noqa: PLC0415
+    from PIL import Image, ImageOps  # noqa: PLC0415
+    from pillow_heif import register_heif_opener  # noqa: PLC0415
+    register_heif_opener()
+    out = io.BytesIO()
+    ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB").save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/documents", tags=["resident-documents"])
     col = db[C["documents"]]
@@ -39,6 +50,11 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Document not found")
         await resident_for(db, user, doc["resident_id"])
         return doc
+
+    async def _in_scope(rid: str, user: dict) -> None:
+        """Staff, or a partner whose resident this is (the resident's ID photo also needs the date of birth & SSN checkbox)."""
+        if not await db[C["residents"]].find_one({"id": rid, **resident_scope(user)}, {"_id": 1}):
+            raise HTTPException(status_code=404, detail="Resident not found")
 
     async def _read_resident(rid: str, user: dict) -> dict:
         """Read-only: every staff member (not desk partners) can view a resident's documents, PHI included (owner decision, 2026-11)."""
@@ -58,7 +74,7 @@ def build(db, get_user) -> APIRouter:
         await _read_resident(resident_id, user)
         flt = {"resident_id": resident_id, **({"status": status} if status else {}),
                **({"document_type": document_type} if document_type else {}),
-               **({} if can_phi(user) else {"source": {"$ne": "resident_portal_id"}})}  # resident-uploaded IDs: only staff with view_resident_phi
+               **({} if can_ssn_dob(user) else {"source": {"$ne": "resident_portal_id"}})}  # resident-uploaded IDs: only people with the date of birth & SSN checkbox
         docs = await col.find(flt, HIDE).sort("uploaded_at", -1).to_list(1000)
         active = await col.count_documents({**flt, "status": "active"})
         return {"documents": docs, "types": list(DOC_TYPES), "phi_types": sorted(PHI_TYPES), "active_count": active,
@@ -127,7 +143,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Signed document not found")
         await _read_resident(q["person_id"], user)
         res = await db[C["residents"]].find_one({"id": q["person_id"]}, {"_id": 0, **{k: 1 for k in DETAIL_KEYS}})
-        return {"title": q["title"], "details": {k: (res or {}).get(k) or "" for k in DETAIL_KEYS}}
+        details = {k: (res or {}).get(k) or "" for k in DETAIL_KEYS}
+        return {"title": q["title"], "details": details if can_ssn_dob(user) else hide_dob(details, ["dob"])}
 
     @r.post("/signed/{qid}/replace")
     async def replace_signed(qid: str, body: ReplaceIn, user=Depends(get_user)):
@@ -143,7 +160,7 @@ def build(db, get_user) -> APIRouter:
         lib = await db.doc_library.find_one({"id": q["library_id"]}, {"_id": 0})
         if not lib or lib.get("status") != "active":
             raise HTTPException(status_code=409, detail="This document is archived in the Document Center, so it can't be sent again")
-        fix = {k: " ".join(str(v or "").split())[:200] for k, v in (body.details or {}).items() if k in DETAIL_KEYS}
+        fix = {k: " ".join(str(v or "").split())[:200] for k, v in (body.details or {}).items() if k in DETAIL_KEYS and not is_masked(v)}
         for k in ("first_name", "last_name"):
             if k in fix and not fix[k]:
                 raise HTTPException(status_code=422, detail=f"{k.replace('_', ' ').capitalize()} can't be empty")
@@ -172,15 +189,34 @@ def build(db, get_user) -> APIRouter:
                                               "signed_at": q.get("signed_at"), "reason": body.reason.strip(), "details_fixed": sorted(fix), "by": actor(user), "at": now()})
         return {"ok": True, "new_request_id": row["id"], "title": lib["title"]}
 
+    @r.get("/resident-id/{resident_id}")
+    async def resident_id_photo(resident_id: str, user=Depends(get_user)):
+        """The ID the resident uploaded in their portal, for the profile (opening the file itself is logged)."""
+        await _in_scope(resident_id, user)
+        d = await col.find_one({"resident_id": resident_id, "source": "resident_portal_id", "status": {"$ne": "archived"}},
+                               {"_id": 0, "id": 1, "uploaded_at": 1, "content_type": 1, "file_name": 1}, sort=[("uploaded_at", -1)])
+        if not can_ssn_dob(user):
+            return {"has_id": bool(d), "can_view": False, "document": None}
+        return {"has_id": bool(d), "can_view": True, "document": d}
+
     @r.get("/{document_id}/file")
     async def download(document_id: str, user=Depends(get_user)):
         doc = await col.find_one({"id": document_id}, {"_id": 0})
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
-        await _read_resident(doc["resident_id"], user)
-        if doc.get("source") == "resident_portal_id" and not can_phi(user):
-            raise HTTPException(status_code=403, detail="The ID/private-info switch is needed to open a resident's ID")
+        if doc.get("source") != "resident_portal_id":
+            await _read_resident(doc["resident_id"], user)
+        else:
+            await _in_scope(doc["resident_id"], user)
+            if not can_ssn_dob(user):
+                raise HTTPException(status_code=403, detail="You need the 'Date of birth, SSN & ID photo' permission to open a resident's ID")
+            from .residents import pii_log  # noqa: PLC0415
+            res = await db[C["residents"]].find_one({"id": doc["resident_id"]}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})
+            await pii_log(db, user, res or {"id": doc["resident_id"]}, "resident_id_photo", "viewed_id_photo")
         data, ctype = await asyncio.to_thread(get_object, doc["storage_path"])
+        if doc.get("source") == "resident_portal_id" and (doc.get("content_type") or ctype) in ("image/heic", "image/heif"):
+            data = await asyncio.to_thread(_heic_to_jpeg, data)
+            return Response(content=data, media_type="image/jpeg", headers={"Content-Disposition": 'inline; filename="photo-id.jpg"', "Cache-Control": "no-store"})
         name = (doc.get("file_name") or "document").replace('"', "")
         return Response(content=data, media_type=doc.get("content_type") or ctype,
                         headers={"Content-Disposition": f'inline; filename="{name}"'})

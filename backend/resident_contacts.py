@@ -10,7 +10,8 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from doc_engine.profiles import TZ, contact_fields
-from resident_engine.common import actor, new_id, now
+from resident_engine.access import can_ssn_dob
+from resident_engine.common import actor, hide_dob, new_id, now
 
 PERM = "export_resident_contacts"
 ACTION = "resident_contact_export"
@@ -160,6 +161,8 @@ def build(db, get_user) -> APIRouter:
     async def residents(include_archived: bool = False, user=Depends(get_user)):
         await guard(user)
         rows, bad = await contact_rows(db, None, include_archived)
+        if not can_ssn_dob(user):
+            rows = [hide_dob(x, ["dob"]) for x in rows]
         return {"residents": rows, "unreadable": bad, "cap": CAP}
 
     @r.post("/export")
@@ -178,7 +181,10 @@ def build(db, get_user) -> APIRouter:
         if not rows:
             raise HTTPException(status_code=422, detail="None of the selected residents could be read")
         skipped = len(ids) - len(rows)
-        await audit(db, user, "allowed", fmt=fmt, ids=[x["id"] for x in rows], filters={**filters, "skipped": skipped})
+        full = can_ssn_dob(user)
+        if not full:
+            rows = [hide_dob(x, ["dob"]) for x in rows]
+        await audit(db, user, "allowed", fmt=fmt, ids=[x["id"] for x in rows], filters={**filters, "skipped": skipped, "full_dob": full})
         stamp = datetime.now(TZ).strftime("%Y%m%d-%H%M")
         content = to_csv(rows) if fmt == "csv" else to_pdf(rows, user.get("name") or user.get("email") or "staff")
         media = "text/csv; charset=utf-8" if fmt == "csv" else "application/pdf"

@@ -38,7 +38,7 @@ STAFF_PERM_CARDS = {
 }
 # Permissions that only need See on a card (never grant Edit). view_resident_pin stays a separate special permission.
 STAFF_PERM_VIEW = {"view_resident_phi": ["cap_00", "cap_re_intake", "cap_re_notes", "cap_re_docs", "cap_re_memos", "cap_re_checkin"],
-                   "sms_view_log": ["cap_sms", "cap_sms_log"], "export_resident_contacts": ["cap_re_sa"]}
+                   "sms_view_log": ["cap_sms", "cap_sms_log"], "export_resident_contacts": ["cap_re_sa"], "view_ssn_dob": ["cap_00"]}
 PARTNER_PERM_CARDS = {
     "submit_referrals": ["cap_par_03", "cap_re_intake"],
     "book_resident_sessions": ["cap_sch_01"],
@@ -56,7 +56,7 @@ STAFF_ACTION_HOME = {**{k: v[0] for k, v in STAFF_PERM_CARDS.items()}, **{k: v[0
 PARTNER_ACTION_HOME = {"view_resident_profile": "cap_00", "view_resident_pillar": "cap_00", "view_resident_phi": "cap_re_intake", "view_resident_finance": "cap_00",
                        "view_agency_distributions": "cap_par_05", "view_program_stats": "cap_par_05", "submit_referrals": "cap_par_03", "manage_sponsorships": "cap_par_04",
                        "access_all_residents": "cap_00", "book_resident_sessions": "cap_sch_01", "view_schedule": "cap_sch_01", "view_tasks": "cap_sch_01",
-                       "view_documents": "cap_doc_center"}
+                       "view_documents": "cap_doc_center", "view_ssn_dob": "cap_00"}
 
 # What a person sees inside a card (plain words for the matrix).
 CARD_SECTIONS = {
@@ -97,6 +97,7 @@ def _r(pattern, cards, read_extra=(), read_open=False, force_view=False, write=N
 RES = ["cap_00"]
 ROUTES = [  # first match wins: keep specific rules above the general ones (e.g. /api/fin/statements above ^/api/fin/)
     _r(r"^/api/re/contacts(/|$)", ["cap_re_sa"], force_view=True),
+    _r(r"^/api/re/residents/[^/]+/(ssn|dob)/reveal$", RES, force_view=True),  # a read: also gated by the view_ssn_dob checkbox
     _r(r"^/api/re/sa/", ["cap_re_sa"]),
     _r(r"^/api/dupes(/|$)", ["cap_re_sa"]),
     _r(r"^/api/re/case-notes(/|$)|^/api/lp/residents/[^/]+/notes(/|$)", ["cap_re_notes", *RES]),

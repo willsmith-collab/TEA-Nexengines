@@ -22,6 +22,7 @@ PERMISSIONS = {
     "view_schedule": "Schedule and upcoming sessions shared with them",
     "view_tasks": "Their task list",
     "view_documents": "Documents to read and sign",
+    "view_ssn_dob": "Date of birth, SSN & ID photo: tap Show to see them in full (every view is logged)",
 }
 PORTAL_BASICS = {"view_schedule", "view_tasks", "view_documents"}
 TYPE_DEFAULTS = {

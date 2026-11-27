@@ -5,7 +5,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .common import C, GOV_ID_KEYS, PHASES, actor, encrypt, get_or_404, new_id, now
+from .access import can_ssn_dob
+from .common import C, GOV_ID_KEYS, PHASES, actor, encrypt, get_or_404, hide_dob, new_id, now
 from .residents import CaseManager, Housing, ResidentIn, create_resident
 
 SCHEMA_VERSION = "2026-10-tea-1"
@@ -39,17 +40,17 @@ async def _housing_tree(db) -> list:
         for r in p.get("rooms", [])]} for p in props]
 
 
-def _mask(intake: dict) -> dict:
+def _mask(intake: dict, user: dict) -> dict:
     answers = {k: ("encrypted" if isinstance(v, str) and v.startswith("phi:") else v)
                for k, v in (intake.get("answers") or {}).items()}
-    return {**intake, "answers": answers}
+    return {**intake, "answers": answers if can_ssn_dob(user) else hide_dob(answers)}
 
 
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/intake", tags=["resident-engine"])
 
     @r.get("/schema")
-    async def schema(user=Depends(get_user)):  # noqa: ARG001
+    async def schema(user=Depends(get_user)):
         identity = [
             {"key": "first_name", "label": "First Name", "type": "text", "required": True},
             {"key": "last_name", "label": "Last Name", "type": "text", "required": True},
@@ -79,14 +80,14 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("")
     async def list_intakes(resident_id: Optional[str] = None, status: Optional[str] = None,
-                           user=Depends(get_user)):  # noqa: ARG001
+                           user=Depends(get_user)):
         flt = {k: v for k, v in {"resident_id": resident_id, "status": status}.items() if v}
         docs = await db[C["intake"]].find(flt, {"_id": 0}).sort("submitted_at", -1).to_list(500)
-        return {"intakes": [_mask(d) for d in docs]}
+        return {"intakes": [_mask(d, user) for d in docs]}
 
     @r.get("/{intake_id}")
-    async def get_intake(intake_id: str, user=Depends(get_user)):  # noqa: ARG001
-        return _mask(await get_or_404(db, "intake", intake_id, "Intake"))
+    async def get_intake(intake_id: str, user=Depends(get_user)):
+        return _mask(await get_or_404(db, "intake", intake_id, "Intake"), user)
 
     @r.post("/submit", status_code=201)
     async def submit(body: IntakeSubmit, user=Depends(get_user)):
@@ -111,7 +112,7 @@ def build(db, get_user) -> APIRouter:
                   "submitted_by": actor(user), "reviewed_by": None, "reviewed_at": None, "created_at": ts}
         await db[C["intake"]].insert_one(dict(intake))
         return {"resident": {k: resident[k] for k in ("id", "first_name", "last_name", "status", "current_phase",
-                                                       "intake_date")}, "intake": _mask(intake)}
+                                                       "intake_date")}, "intake": _mask(intake, user)}
 
     @r.patch("/{intake_id}/review")
     async def review(intake_id: str, body: Review, user=Depends(get_user)):
@@ -120,10 +121,10 @@ def build(db, get_user) -> APIRouter:
         await get_or_404(db, "intake", intake_id, "Intake")
         await db[C["intake"]].update_one({"id": intake_id}, {"$set": {
             "status": body.status, "review_note": body.note, "reviewed_by": actor(user), "reviewed_at": now()}})
-        return _mask(await get_or_404(db, "intake", intake_id, "Intake"))
+        return _mask(await get_or_404(db, "intake", intake_id, "Intake"), user)
 
     @r.delete("/{intake_id}")
-    async def delete_intake(intake_id: str, user=Depends(get_user)):  # noqa: ARG001
+    async def delete_intake(intake_id: str, user=Depends(get_user)):
         res = await db[C["intake"]].delete_one({"id": intake_id})
         if not res.deleted_count:
             raise HTTPException(status_code=404, detail="Intake not found")

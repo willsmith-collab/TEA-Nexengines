@@ -7,8 +7,8 @@ from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .access import can_phi, history_entry, log_resident, require_phi_lead, require_sa
-from .common import C, PHASES, actor, decrypt, encrypt, get_or_404, new_id, now
+from .access import can_phi, can_ssn_dob, history_entry, log_resident, require_phi_lead, require_sa
+from .common import C, PHASES, actor, decrypt, encrypt, get_or_404, hide_dob, is_masked, new_id, now
 from .intake import QUESTIONS, SENSITIVE
 from .intake_v2 import SECTIONS
 from .lifepass_pin import e164, phone_hash
@@ -110,7 +110,10 @@ def build(db, get_user) -> APIRouter:
         res = await get_or_404(db, "residents", rid, "Resident")
         v2, leg = await _docs(rid)
         phi = can_phi(user)
-        return {"sections": _catalog(leg, phi), "values": _values(res, v2, leg, phi), "has_pin": bool(res.get("pin_hash"))}
+        vals = _values(res, v2, leg, phi)
+        if not can_ssn_dob(user):
+            vals = hide_dob(vals, [k for k in vals if k == "dob" or k.endswith((".dob", ".date_of_birth", ".date_of_birth_501746"))])
+        return {"sections": _catalog(leg, phi), "values": vals, "has_pin": bool(res.get("pin_hash"))}
 
     @r.put("/{rid}/details")
     async def put_details(rid: str, body: DetailsIn, user=Depends(get_user)):
@@ -122,7 +125,7 @@ def build(db, get_user) -> APIRouter:
         bad = sorted(set(body.values) - set(known))
         if bad:
             raise HTTPException(status_code=422, detail=f"Unknown fields: {bad}")
-        vals = {k: (v.strip() if isinstance(v, str) else v) for k, v in body.values.items()}
+        vals = {k: (v.strip() if isinstance(v, str) else v) for k, v in body.values.items() if not is_masked(v)}
         for k, v in vals.items():
             f = known[k]
             if f.get("options") and v not in (None, "") and v not in [o[0] for o in f["options"]]:

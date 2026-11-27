@@ -346,7 +346,7 @@ async def apply_partner_desk(db, user: dict) -> dict:
     base = (role.get("cards") if role and role.get("cards") is not None else None) if role else DEFAULT_PARTNER_CARDS
     cards = None if base is None and role else sorted(set(base or []) | set(p.get("extra_cards") or []))
     pmc = p.get("type") == "pmc_lead"
-    perms = [*(["case_manager"] if "view_resident_profile" in granted else []), *(["view_resident_phi"] if "view_resident_phi" in granted else []), *(["pmc"] if pmc else [])]
+    perms = [*(["case_manager"] if "view_resident_profile" in granted else []), *(["view_resident_phi"] if "view_resident_phi" in granted else []), *(["view_ssn_dob"] if "view_ssn_dob" in granted else []), *(["pmc"] if pmc else [])]
     allowed = None if "access_all_residents" in granted else await db.par_assignments.distinct("resident_id", {"partner_id": p["id"], "status": "active"})
     out = {**user, "staff_permissions": perms, "partner_permissions": sorted(granted), "visible_cards": cards,
            "allowed_resident_ids": allowed, "role_title": role["title"] if role else "Partner", "role_id": p.get("role_id"),

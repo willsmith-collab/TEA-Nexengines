@@ -7,6 +7,7 @@ from .common import C, actor, now
 
 STAFF_PERMS = {
     "view_resident_phi": "View PHI (health & legal intake, PHI documents)",
+    "view_ssn_dob": "Date of birth, SSN & ID photo: tap Show to see them in full (every view is logged)",
     "case_manager": "Case manager — works their assigned residents",
     "house_manager": "House manager — sees their assigned properties",
     "cao": "CAO — sees all properties, rooms and incidents; gets incident SMS",
@@ -81,6 +82,16 @@ def phi_lead(user: dict) -> bool:
 
 def can_phi(user: dict) -> bool:
     return has(user, "view_resident_phi") or phi_lead(user)
+
+
+def can_ssn_dob(user: dict) -> bool:
+    """Full date of birth, full SSN and the resident's ID photo: only people with this checkbox (Super Admins always)."""
+    return has(user, "view_ssn_dob")
+
+
+def require_ssn_dob(user: dict, what: str) -> None:
+    if not can_ssn_dob(user):
+        raise HTTPException(status_code=403, detail=f"You need the 'Date of birth, SSN & ID photo' permission to {what}")
 
 
 def require_phi_lead(user: dict, what: str) -> None:

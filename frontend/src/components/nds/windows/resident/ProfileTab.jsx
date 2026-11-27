@@ -7,6 +7,7 @@ import { IntakeDetails } from "./IntakeDetails";
 import { LoginPinRow } from "./LoginPinRow";
 import { PartnersRow } from "./PartnersRow";
 import { SsnRow } from "./SsnRow";
+import { IdPhotoRow } from "./IdPhotoRow";
 import { useAuth } from "@/lib/auth";
 
 const GOV = [["ss_card", "Social Security Card"], ["birth_certificate", "Birth Certificate"], ["state_id", "State ID"], ["dd214", "DD-214"]];
@@ -27,7 +28,7 @@ const toForm = (r) => ({
   gov: Object.fromEntries(GOV.map(([k]) => [k, r.government_ids?.[k] || "missing"])), ssn: "",
 });
 
-function ProfileView({ resident, housingLabel, sa }) {
+function ProfileView({ resident, housingLabel, pii }) {
   const g = resident.government_ids || {};
   return (
     <div className="space-y-5">
@@ -36,7 +37,8 @@ function ProfileView({ resident, housingLabel, sa }) {
         {(resident.added_by || resident.created_by) && <Row label="Added by" testId="profile-added-by">{[(resident.added_by || resident.created_by)?.name, resident.added_by?.role].filter(Boolean).join(" · ")}</Row>}
         <Row label="Case manager" testId="profile-case-manager">{[resident.case_manager?.name, resident.case_manager?.email].filter(Boolean).join(" · ")}</Row>
         <Row label="Housing (unit · room · bed)" testId="profile-housing">{housingLabel}</Row>
-        <SsnRow resident={resident} sa={sa} />
+        <SsnRow resident={resident} sa={pii} />
+        <IdPhotoRow resident={resident} />
         <LoginPinRow resident={resident} />
         <PartnersRow resident={resident} />
       </div>
@@ -141,7 +143,7 @@ export default function ProfileTab({ resident, onChanged }) {
         </>) : <GhostButton data-testid="profile-edit" onClick={() => setEditing(true)}><Pencil className="h-3 w-3" /> Edit profile</GhostButton>}
       </div>
       <ErrorLine testId="profile-error">{error}</ErrorLine>
-      {editing ? <ProfileForm form={form} setForm={setForm} props={props} /> : <ProfileView resident={resident} housingLabel={housingLabel} sa={sa} />}
+      {editing ? <ProfileForm form={form} setForm={setForm} props={props} /> : <ProfileView resident={resident} housingLabel={housingLabel} pii={!!me?.can_ssn_dob} />}
       {sa && <IntakeDetails data={details} values={editing ? dv : details?.values || {}} onChange={editing && canEditIntake ? (k, v) => setDv((x) => ({ ...x, [k]: v })) : null} />}
     </div>
   );

@@ -44,3 +44,20 @@ async def grant_new_actions(db) -> int:
             n += 1
     await db.sys_migrations.insert_one({"key": "actions_nov2026", "users": n})
     return n
+
+
+async def grant_ssn_dob(db) -> int:
+    """One time (Nov 2026): the 3 PMC leads, who could already see full SSNs, get the 'Date of birth, SSN & ID photo' checkbox."""
+    from finance_engine.common import now  # noqa: PLC0415
+    from sch_engine.comm import PMC_EMAILS, PMC_PARTNER_NAMES  # noqa: PLC0415
+    if await db.sys_migrations.find_one({"key": "ssn_dob_nov2026"}):
+        return 0
+    r = await db.users.update_many({"email": {"$in": sorted(PMC_EMAILS)}, "role": {"$ne": "super_admin"}}, {"$addToSet": {"staff_permissions": "view_ssn_dob"}})
+    n = r.modified_count
+    async for p in db[PC["partners"]].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "email": 1, "type": 1}):
+        name = " ".join(f"{p.get('first_name', '')} {p.get('last_name', '')}".lower().split())
+        if name in PMC_PARTNER_NAMES or (p.get("email") or "").lower() in PMC_EMAILS:
+            await db[PC["permissions"]].update_one({"partner_id": p["id"], "key": "view_ssn_dob"}, {"$set": {"granted": True, "set_by": SYS, "set_at": now()}}, upsert=True)
+            n += 1
+    await db.sys_migrations.insert_one({"key": "ssn_dob_nov2026", "people": n})
+    return n
