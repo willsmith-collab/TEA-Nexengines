@@ -14,6 +14,10 @@ class EmployedIn(BaseModel):
     employed: bool
 
 
+class TimingIn(BaseModel):
+    timing: Optional[str] = Field(None, pattern="^(this_week|next_week)$")
+
+
 class ScheduleIn(BaseModel):
     schedule: str = Field(pattern="^(weekly|biweekly)$")
     on_week: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")  # a Saturday they DO see us (biweekly)
@@ -76,8 +80,11 @@ def build(db, get_user) -> APIRouter:
         from resident_engine.archive import view_filter  # noqa: PLC0415
 
         from .pay_source import ET, _pc_day  # noqa: PLC0415
+        from .pay_timing import expected_week, turned_in  # noqa: PLC0415
+        from .pc_place import pc_week  # noqa: PLC0415
+        from .selflog_undo import pay_week  # noqa: PLC0415
         flt = view_filter(status)
-        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1, "fin_employer_id": 1, "fin_employer_name": 1, "fin_pay_schedule": 1, "fin_pay_on_week": 1}) \
+        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1, "fin_employer_id": 1, "fin_employer_name": 1, "fin_pay_schedule": 1, "fin_pay_on_week": 1, "fin_pay_timing": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
         from .box_truth import display_balances  # noqa: PLC0415
         bals = await asyncio.gather(*(display_balances(x["id"], db) for x in rows))
@@ -100,7 +107,8 @@ def build(db, get_user) -> APIRouter:
         this_week, met_week, rec_by = set(), set(), {}
         async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
                                                {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1,
-                                                "cash_handed_at": 1, "cash_cleared": 1, "received_at": 1, "id": 1, "employer": 1, "pay_period_end": 1, "gross_amount": 1}):
+                                                "cash_handed_at": 1, "cash_cleared": 1, "received_at": 1, "id": 1, "employer": 1, "pay_period_end": 1, "gross_amount": 1,
+                                                "invoice_week": 1, "vendor_received_at": 1, "vendor_status": 1}):
             hit = ws <= (_pc_day(p) or "") <= we
             if hit:
                 this_week.add(p["resident_id"])
@@ -109,21 +117,28 @@ def build(db, get_user) -> APIRouter:
                 if ts and ws <= datetime.fromisoformat(ts).astimezone(_ET).date().isoformat() <= we:
                     met_week.add(p["resident_id"])
                     hit = True
-            if hit:  # the invoice each reconciling paycheck stands on (None = no invoice attached)
+            pw = pc_week(p)
+            if hit and pw and pw.isoformat() == we:  # only the paycheck that pays THIS week shows its invoice (earlier weeks handled now stay on the ledger)
                 si = p.get("source_info") or {}
                 rec_by.setdefault(p["resident_id"], []).append({"paycheck_id": p["id"], "invoice": si.get("invoice_short_id") if si.get("kind") == "invoice" else None,
                                                                 "employer": p.get("employer"), "period_end": p.get("pay_period_end"), "pay": si.get("line_pay") or p.get("gross_amount")})
-        invs = {i["id"]: i async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}},
-                                                                {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "pay_date": 1, "status": 1})}
+        lo_end, nx = (sat - timedelta(days=8)).isoformat(), (sat + timedelta(days=13)).isoformat()  # nx: next week's Friday (residents paid the following week)
+        invs = {i["id"]: {**i, "pay_date": pay_week(i).isoformat()} async for i in db[C["invoices"]].find(
+            {"status": {"$ne": "voided"}, "archived": {"$ne": True}, "$or": [{"pay_week_override": {"$gte": ws, "$lte": nx}}, {"period_end": {"$gte": lo_end, "$lte": nx}}]},
+            {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "status": 1, "period_end": 1, "invoice_date": 1, "pay_week_override": 1})
+            if pay_week(i) and ws <= pay_week(i).isoformat() <= nx}  # the week the ledger pays this invoice in (not when the employer paid us)
         vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({"id": {"$in": list({i["vendor_id"] for i in invs.values()})}}, {"_id": 0, "id": 1, "name": 1})}
         from .paychecks_owed import owed_rows  # noqa: PLC0415
         owed = {o["line_id"]: o for o in await owed_rows(db, rids, include_archived=True)}
-        week_inv = {}
+        week_inv, next_inv = {}, {}
+        nxt = {x["id"] for x in rows if x.get("fin_pay_timing") == "next_week"}
         async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(invs)}, "resident_id": {"$in": rids}},
                                                     {"_id": 0, "id": 1, "invoice_id": 1, "resident_id": 1, "line_pay": 1, "line_total": 1}):
             i = invs[ln["invoice_id"]]
             o = owed.get(ln["id"])
-            week_inv.setdefault(ln["resident_id"], []).append({
+            if i["pay_date"] > we and ln["resident_id"] not in nxt:
+                continue
+            (week_inv if i["pay_date"] <= we else next_inv).setdefault(ln["resident_id"], []).append({
                 "line_id": ln["id"], "invoice_id": i["id"], "invoice_number": i["invoice_number"], "vendor_name": vendors.get(i["vendor_id"], ""),
                 "pay_date": i["pay_date"], "status": i["status"], "logged": o is None, "split": o["split"] if o else None,
                 "period_start": o["period_start"] if o else None, "period_end": o["period_end"] if o else None,
@@ -142,14 +157,26 @@ def build(db, get_user) -> APIRouter:
         skips = {k["resident_id"]: {"note": k["note"], "by": k["by"], "at": k["at"]}
                  async for k in db[SKIPS].find({"week_start": ws, "resident_id": {"$in": rids}, "archived": {"$ne": True}}, {"_id": 0})}
 
+        timing = {x["id"]: x.get("fin_pay_timing") for x in rows}
+        lo_ts = datetime.combine(sat, datetime.min.time(), ET).astimezone(ZoneInfo("UTC")).isoformat()
+        wrong = {}  # invoices turned in this week that pay the wrong week for the resident's pay timing
+        made = {i["id"]: i async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "created_at": {"$gte": lo_ts, "$lt": hi}},
+                                                               {"_id": 0, "id": 1, "invoice_number": 1, "created_at": 1, "period_end": 1, "invoice_date": 1, "pay_week_override": 1})}
+        async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(made)}, "resident_id": {"$in": [k for k, v in timing.items() if v]}}, {"_id": 0, "invoice_id": 1, "resident_id": 1}):
+            i = made[ln["invoice_id"]]
+            want, got = expected_week(timing[ln["resident_id"]], turned_in(i["created_at"])), pay_week(i)
+            if want and got and want != got and not any(w["invoice_id"] == i["id"] for w in wrong.get(ln["resident_id"], [])):
+                wrong.setdefault(ln["resident_id"], []).append({"invoice_id": i["id"], "invoice_number": i["invoice_number"], "pays": got.isoformat(), "should": want.isoformat()})
+
         def _due(x):  # biweekly residents only see us every other week, counted from a week they were seen
             if x.get("fin_pay_schedule") != "biweekly" or not x.get("fin_pay_on_week"):
                 return True
             return ((sat - date.fromisoformat(x["fin_pay_on_week"])).days // 7) % 2 == 0
         return {"residents": [{**{k: v for k, v in x.items() if not k.startswith("fin_")}, "employed": bool(x.get("fin_employed")),
-                               "pay_schedule": x.get("fin_pay_schedule") or "weekly", "pay_due_week": _due(x), "week_skip": skips.get(x["id"]),
+                               "pay_schedule": x.get("fin_pay_schedule") or "weekly", "pay_due_week": _due(x),
+                               "pay_timing": x.get("fin_pay_timing"), "wrong_week": wrong.get(x["id"], []), "week_skip": skips.get(x["id"]),
                                "employer": {"id": x["fin_employer_id"], "name": x.get("fin_employer_name") or ""} if x.get("fin_employer_id") else None, "paycheck_this_week": x["id"] in this_week, "reconciled_week": x["id"] in this_week or x["id"] in met_week, "reconciled_by": rec_by.get(x["id"], []),
-                               "week_invoices": week_inv.get(x["id"], []), "work_hours": work.get(x["id"]), "balances": b} for x, b in zip(rows, bals)],
+                               "week_invoices": week_inv.get(x["id"], []), "next_invoices": next_inv.get(x["id"], []), "work_hours": work.get(x["id"]), "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts, "week": {"start": ws, "end": we, "current": sat == current, "current_start": current.isoformat()}}
 
     @r.patch("/residents/{rid}/pay-schedule")
@@ -166,6 +193,13 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail="Pick a Saturday week they see you") from None
         await db[RESIDENTS].update_one({"id": rid}, {"$set": {"fin_pay_schedule": body.schedule, "fin_pay_on_week": on, "fin_pay_schedule_by": actor(user), "fin_pay_schedule_at": now()}})
         return {"id": rid, "pay_schedule": body.schedule, "on_week": on}
+
+    @r.patch("/residents/{rid}/pay-timing")
+    async def set_pay_timing(rid: str, body: TimingIn, user=Depends(get_user)):
+        """Same week (the check pays this week) or next week (it pays next week's rent and cash). Blank = not tracked."""
+        await resident_or_404(db, rid)
+        await db[RESIDENTS].update_one({"id": rid}, {"$set": {"fin_pay_timing": body.timing, "fin_pay_timing_by": actor(user), "fin_pay_timing_at": now()}})
+        return {"id": rid, "pay_timing": body.timing}
 
     @r.post("/residents/{rid}/skip-week")
     async def skip_week(rid: str, body: SkipIn, user=Depends(get_user)):

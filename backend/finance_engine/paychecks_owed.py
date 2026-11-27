@@ -123,6 +123,9 @@ def build(db, get_user) -> APIRouter:
         row = next((x for x in await owed_rows(db, [ln.get("resident_id")], include_archived=True) if x["line_id"] == line_id), None)
         if not row:
             raise HTTPException(status_code=409, detail="This invoice line already has a paycheck (or was cleared). Reload.")
+        from .pay_timing import check_invoice_week  # noqa: PLC0415
+        inv = await db[inv_c].find_one({"id": row["invoice_id"]}, {"_id": 0, "invoice_number": 1, "created_at": 1, "period_end": 1, "invoice_date": 1, "pay_week_override": 1}) or {}
+        await check_invoice_week(db, inv, row["resident_id"])
         split = split or row["split"]
         _balanced(split, row["line_pay"])
         ts, pid = now(), new_id()

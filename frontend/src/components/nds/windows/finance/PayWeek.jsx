@@ -79,3 +79,35 @@ export function PayWeekControls({ r, week, onChanged }) {
     </div>
   );
 }
+
+const fmtDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** When the check they turn in pays: this week, or next week's rent and cash. Paychecks/invoices on the other week are blocked. */
+export function PayTimingSelect({ r, onChanged }) {
+  const save = async (v) => {
+    try { await finApi.patch(`/residents/${r.id}/pay-timing`, { timing: v || null }); toast.success(v === "next_week" ? `${r.first_name}'s check pays the following week` : v ? `${r.first_name}'s check pays the same week` : "Pay timing cleared"); onChanged(); }
+    catch (e) { toast.error(finErr(e)); }
+  };
+  return (
+    <select value={r.pay_timing || ""} onChange={(e) => save(e.target.value)} data-testid={`fin-paycheck-timing-select-${r.id}`} aria-label="Which week their check pays" title="Which week the check they turn in pays"
+      className={`bg-black/40 border rounded-sm px-1.5 py-1 font-mono text-[10px] focus:outline-none focus:border-nex-gold/60 ${r.pay_timing ? "border-white/15 text-nex-silver" : "border-amber-400/50 text-amber-200"}`}>
+      <option value="">Paid · not set</option>
+      <option value="this_week">Paid same week</option>
+      <option value="next_week">Paid next week</option>
+    </select>
+  );
+}
+
+/** An invoice turned in this week that pays the wrong week for the resident's pay timing, with a one-tap move. */
+export function WrongWeekPills({ r, onChanged }) {
+  const move = async (w) => {
+    try { await finApi.post(`/invoice-week/${w.invoice_id}`, { week: w.should, note: `Resident is paid ${r.pay_timing === "next_week" ? "the following week" : "the same week"}` }); toast.success(`Invoice ${w.invoice_number} now pays the week ending ${fmtDay(w.should)}`); onChanged(); }
+    catch (e) { toast.error(finErr(e)); }
+  };
+  return (r.wrong_week || []).map((w) => (
+    <span key={w.invoice_id} data-testid={`fin-paycheck-wrong-week-${r.id}-${w.invoice_number}`} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-red-400/60 text-red-200 bg-red-500/10 font-mono text-[9px] tracking-[0.12em] uppercase whitespace-nowrap">
+      Wrong week · {w.invoice_number} pays {fmtDay(w.pays)}, should be {fmtDay(w.should)}
+      <button type="button" onClick={() => move(w)} data-testid={`fin-paycheck-wrong-week-fix-${r.id}-${w.invoice_number}`} className="underline hover:text-white">Move</button>
+    </span>
+  ));
+}

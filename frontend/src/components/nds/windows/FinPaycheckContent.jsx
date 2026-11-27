@@ -10,8 +10,8 @@ import { finApi, finErr } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
 import { EmployerPick } from "@/components/nds/windows/finance/EmployerPick";
-import { PayWeekControls, WeekStatusPill } from "@/components/nds/windows/finance/PayWeek";
-import { EmployedBox, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
+import { PayTimingSelect, PayWeekControls, WeekStatusPill, WrongWeekPills } from "@/components/nds/windows/finance/PayWeek";
+import { EmployedBox, formInvoices, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
 
 const SchedulePill = ({ r, onOpen }) => {  // green: resident filled out this week's work schedule; red: employed but none. Opens their schedule.
   if (!r.work_hours && !r.employed) return null;
@@ -57,7 +57,7 @@ export default function FinPaycheckContent({ win }) {
     finApi.get("/residents", { status: "all", ...(p.weekStart ? { week_start: p.weekStart } : {}) }).then((d) => {
       const r = d.residents.find((x) => x.id === p.logFor);
       const w = d.week;
-      if (r) openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: { ...weekPrefill(w), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: r.week_invoices || [] });
+      if (r) openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: { ...weekPrefill(w, r), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: formInvoices(w, r) });
     }).catch((e) => toast.error(finErr(e)));
   }, [logFor, win?.payload?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setEmpOverride({}); setEmpOf({}); setNeedEmp({}); }, [state.data]);
@@ -97,13 +97,14 @@ export default function FinPaycheckContent({ win }) {
               <button type="button" onClick={() => invoiceFor(r)} data-testid={`fin-paycheck-invoice-${r.id}`} title="Create an employer invoice for this week" aria-label="Employer invoice"
                 className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-sky-400/50 text-sky-200 hover:bg-sky-500/10"><FileText className="h-3.5 w-3.5" /><span className="hidden 2xl:inline">Invoice</span></button>
               <SchedulePill r={r} onOpen={scheduleFor} />
-              <PayWeekControls r={r} week={wk} onChanged={load} /></div>}
+              <PayWeekControls r={r} week={wk} onChanged={load} />
+              <PayTimingSelect r={r} onChanged={load} /></div>}
             rowAction={(r) => (
               <div className="flex items-center gap-3">
               <MemoSmsPill resident={r} />
               <EmployedBox resident={r} onChanged={onEmployed} onNeedEmployer={askEmployer} />
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
-                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: { ...weekPrefill(wk), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: r.week_invoices || [] })}
+                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: { ...weekPrefill(wk, r), ...(r.employer ? { employer: r.employer.name } : {}) }, invoices: formInvoices(wk, r) })}
                 aria-label="Log paycheck" title="Log paycheck"
                 className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10"><Plus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Log paycheck</span></button>
               </div>
@@ -114,6 +115,7 @@ export default function FinPaycheckContent({ win }) {
               return (
                 <>
                   <WeekStatusPill r={r} />
+                  <WrongWeekPills r={r} onChanged={load} />
                   <WeekInvoiceChip resident={r} />
                   {pc && <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_end}</span>}
                   <Chip tone={tone} data-testid={`fin-paycheck-chip-${r.id}`}>{label}</Chip>

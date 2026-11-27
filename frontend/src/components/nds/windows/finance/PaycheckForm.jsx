@@ -100,7 +100,8 @@ export default function PaycheckForm(props) {
     if (owed) return;
     Promise.all([finApi.get("/paychecks-owed"), finApi.get("/residents", { status: "all" }), finApi.get("/paychecks", { resident_id: props.residentId, limit: 50 }).catch(() => ({ paychecks: [] }))]).then(([d, rs, pcs]) => {
       const open = (d.owed || []).filter((o) => o.resident_id === props.residentId).map((o) => ({ ...o, amount: o.line_pay, pay_date: o.period_end, logged: false }));
-      const week = ((rs.residents || []).find((x) => x.id === props.residentId)?.week_invoices || []).filter((w) => !open.some((o) => o.line_id === w.line_id));
+      const me = (rs.residents || []).find((x) => x.id === props.residentId) || {};
+      const week = [...(me.week_invoices || []), ...(me.next_invoices || [])].filter((w) => !open.some((o) => o.line_id === w.line_id));
       const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);  // invoice paychecks already logged in the last 2 weeks (e.g. waiting on the employer)
       const recent = (pcs.paychecks || []).filter((p) => p.invoice_id && p.status !== "voided" && (p.pay_period_end || "") >= since && ![...open, ...week].some((w) => w.line_id === p.invoice_line_id))
         .map((p) => ({ line_id: p.invoice_line_id || p.id, invoice_number: p.source_info?.invoice_short_id || "", vendor_name: p.employer, amount: p.gross_amount, pay_date: p.pay_period_end, logged: true }));
@@ -178,6 +179,7 @@ function PaycheckFormInner({ residentId, prefill, invoices = [], onDone, onCance
   return (
     <form onSubmit={submit} data-testid="fin-paycheck-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
       {invoices.length > 0 && <InvoicePicker invoices={invoices} line={line} onPick={pick} onClear={clear} />}
+      {f.for_week && !line && <p data-testid="fin-paycheck-form-for-week" className="font-mono text-[10px] text-amber-200">Counts toward the week ending {f.for_week}</p>}
       {line && <p data-testid="fin-paycheck-form-from-invoice" className="font-mono text-[10px] text-sky-300">From invoice {line.invoice_number} · {line.vendor_name} · pay and dates come from the invoice</p>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Period start</span>

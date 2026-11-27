@@ -155,6 +155,13 @@ def build(db, get_user) -> APIRouter:
                "document_url": None, "submitted_by": None, "submitted_at": None, "approved_by": None,
                "approved_at": None, "paid_by": None, "paid_at": None, "void_reason": None,
                "created_by": actor(user), "engine_recommendation": ENGINE, "created_at": ts, "updated_at": ts}
+        from .pay_timing import TIMINGS, expected_week, turned_in  # noqa: PLC0415
+        from .selflog_undo import pay_week  # noqa: PLC0415
+        tim = {x.get("fin_pay_timing") async for x in db[RESIDENTS].find({"id": {"$in": rids}}, {"_id": 0, "fin_pay_timing": 1})} if rids else set()
+        want = expected_week(next(iter(tim)), turned_in(ts)) if len(tim) == 1 else None
+        if want and pay_week(doc) != want:  # the resident's pay timing decides the week this invoice pays (moved automatically, noted on the invoice)
+            doc["pay_week_override"] = want.isoformat()
+            doc["history"] = [{"at": ts, "by": actor(user), "action": "pay_week_moved", "from": None, "to": want.isoformat(), "note": f"Resident is {TIMINGS[next(iter(tim))]}"}]
         await db[inv_c].insert_one(dict(doc))
         for line in body.lines:
             await _insert_line(iid, line)

@@ -299,6 +299,14 @@ def build(db, get_user) -> APIRouter:
             if same:
                 return same
         await _no_duplicate(db, body)
+        if not body.legacy_backfill and not body.no_cash and body.source != "outside_income":
+            from .dues import friday as _fw  # noqa: PLC0415
+            from .pay_timing import check_paycheck_week  # noqa: PLC0415
+            try:
+                _wk = date.fromisoformat(body.for_week) if body.for_week else _fw(date.fromisoformat(body.pay_period_end[:10]))
+            except ValueError:
+                _wk = None
+            await check_paycheck_week(db, body.resident_id, _wk)
         inv_ov = await invoice_pending(db, user, body.resident_id, body.pay_period_end, body.gross_amount) if body.source == "employer_paycheck" else None
         if split["loan"]:
             from .box_truth import paycheck_boxes  # noqa: PLC0415
