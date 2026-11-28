@@ -2,7 +2,7 @@ import { useAuth } from "@/lib/auth";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import * as LucideIcons from "lucide-react";
-import { ArrowUpRight, Circle, Pencil, Search, SquareArrowOutUpRight, PanelTopOpen, Star, Settings2, X, Check, GripVertical } from "lucide-react";
+import { ArrowUpRight, Circle, Pencil, Search, Star, Settings2, X, Check, GripVertical } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
@@ -673,14 +673,18 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
       ref={ref}
       onMouseMove={onMove}
       {...tileHandlers}
+      onClick={onAction}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onAction(); } }}
+      role="button"
+      tabIndex={0}
       data-testid={`nds-cap-${cap.id}`}
       data-live={isLive ? "true" : "false"}
-      className="nds-cap-tile group relative pt-4 pb-3 px-4 flex flex-col gap-2 transition-all duration-300 hover:-translate-y-0.5"
+      className="nds-cap-tile group relative pt-4 pb-3 px-4 flex flex-col gap-2 cursor-pointer transition-all duration-300 hover:-translate-y-0.5"
       style={{
         "--spot-color": category.spot,
         "--glow-color": isLive ? category.glow : "rgba(148, 163, 184, 0.12)",
       }}
-      title="Right-click to edit"
+      title="Click to open · right-click to edit"
     >
       {/* Category accent bar */}
       <span className={`absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r ${category.bar}`} />
@@ -761,43 +765,6 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
         )}
       </div>
 
-      {/* Side-by-side action row.
-       *  POP    — opens the floating popup (Brief Intake / New Contact / etc.).
-       *  FULL   — deep-links to the dedicated admin module page.
-       *  Cards without a `href` (queued/T6 slots) render FULL disabled with a
-       *  "Coming Soon" hint so the layout stays consistent. */}
-      <div className="grid grid-cols-2 gap-1.5 relative z-[1]" data-testid={`nds-cap-actions-${cap.id}`}>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onAction(); }}
-          data-testid={`nds-cap-pop-${cap.id}`}
-          className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border border-brand-blue/40 bg-brand-blue/10 hover:bg-brand-blue/20 text-brand-cyan font-mono text-[0.6rem] tracking-[0.14em] uppercase transition"
-          title="Open action popup"
-        >
-          <PanelTopOpen className="w-3 h-3" /> Pop
-        </button>
-        {cap.href ? (
-          <a
-            href={cap.href}
-            target={linkTarget === "same" ? undefined : "_blank"}
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            data-testid={`nds-cap-full-${cap.id}`}
-            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border border-brand-emerald/40 bg-brand-emerald/10 hover:bg-brand-emerald/20 text-emerald-400 font-mono text-[0.6rem] tracking-[0.14em] uppercase transition no-underline"
-            title="Open full module page in a new tab"
-          >
-            <SquareArrowOutUpRight className="w-3 h-3" /> Full
-          </a>
-        ) : (
-          <span
-            data-testid={`nds-cap-full-disabled-${cap.id}`}
-            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border border-slate-800 bg-navy-950 text-slate-600 font-mono text-[0.6rem] tracking-[0.14em] uppercase cursor-not-allowed"
-            title="No standalone module yet"
-          >
-            <SquareArrowOutUpRight className="w-3 h-3" /> Soon
-          </span>
-        )}
-      </div>
     </div>
   );
 }
