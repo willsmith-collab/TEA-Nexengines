@@ -34,6 +34,7 @@ EVENT_TYPES = {
     "volunteer_orientation": ("Volunteer Orientation", "public_partner"),
     "intake_interview": ("Intake Interview", "public_partner"),
     "public_workshop": ("Public Workshop", "public_partner"),
+    "meeting": ("Meeting", "mandatory_group"),
 }
 # One-on-one types: a staff double-booking on these is a hard block (overridable); all others are group → warning.
 INDIVIDUAL_TYPES = {k for k, (_, cat) in EVENT_TYPES.items() if cat == "mandatory_individual"} | {"intake_interview"}

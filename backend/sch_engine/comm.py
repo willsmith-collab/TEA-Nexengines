@@ -174,8 +174,11 @@ def build_comm(db, get_user, send_email) -> APIRouter:
 
     @r.get("/people")
     async def people(user=Depends(get_user)):
-        us = await db.users.find({"active": {"$ne": False}, "status": {"$nin": ["disabled", "archived"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1, "role": 1}).sort("name", 1).to_list(1000)
-        return {"pmc": is_pmc(user), "people": [{"id": u["id"], "name": u.get("name") or u["email"], "kind": "partner" if u.get("role") == "partner_user" else "staff",
+        from roles import leader_desk_user  # noqa: PLC0415
+        async for x in db.re_residents.find({"resident_leader": True, "status": "active"}, {"_id": 0}):
+            await leader_desk_user(db, x)  # Resident Leaders can be put on cards before their first desk sign-in
+        us = await db.users.find({"active": {"$ne": False}, "status": {"$nin": ["disabled", "archived"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1, "role": 1, "resident_leader_id": 1}).sort("name", 1).to_list(1000)
+        return {"pmc": is_pmc(user), "people": [{"id": u["id"], "name": u.get("name") or u["email"], "kind": "resident_leader" if u.get("resident_leader_id") else ("partner" if u.get("role") == "partner_user" else "staff"),
                                                  "pmc": is_pmc(u)} for u in us]}
 
     @r.get("/cards")

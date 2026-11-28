@@ -307,7 +307,8 @@ async def apply_leader_desk(db, user: dict) -> dict:
     res = await db.re_residents.find_one({"id": rid}, {"_id": 0, "status": 1, "resident_leader": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})
     if not res or res.get("status") != "active" or not res.get("resident_leader"):
         raise HTTPException(status_code=401, detail="Your Resident Leader access is not active")
-    access = vendor_access(user)
+    access = {**vendor_access(user)}
+    access.setdefault("cap_sch_05", "view")  # Resident Leaders always see Communications (only the cards they're put on)
     now = time.monotonic()
     if now - _RES_IDS["at"] > 60:  # every resident id, refreshed each minute (not on every request)
         _RES_IDS.update(at=now, ids=[x["id"] async for x in db.re_residents.find({}, {"_id": 0, "id": 1})])

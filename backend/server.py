@@ -3487,6 +3487,9 @@ from partner_engine import auth as _par_auth_mod
 api.include_router(build_sch_router(db, get_current_user))
 from sch_engine.comm import build_comm as _build_sch_comm  # noqa: E402
 api.include_router(_build_sch_comm(db, get_current_user, send_email_safe))  # /api/sch/comm/*
+from sch_engine.dispatch import build as _build_dispatch  # noqa: E402
+from documents import put_object as _dp_put, get_object as _dp_get  # noqa: E402
+api.include_router(_build_dispatch(db, get_current_user, _dp_put, _dp_get))  # /api/sch/dispatch/*
 from sch_engine.transport import build as _build_transport, build_portal as _build_transport_portal  # noqa: E402
 api.include_router(_build_transport(db, get_current_user))  # /api/sch/transport/*
 api.include_router(_build_transport_portal(db))  # /api/sch/portal/transport (resident token)

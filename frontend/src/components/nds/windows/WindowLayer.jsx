@@ -36,6 +36,7 @@ import WorkScheduleWindow from "@/components/nds/windows/finance/WorkScheduleWin
 import FinSavingsContent from "@/components/nds/windows/FinSavingsContent";
 import FinPenaltiesContent from "@/components/nds/windows/FinPenaltiesContent";
 import SchTransportContent from "@/components/nds/windows/SchTransportContent";
+import SmartDispatchContent from "@/components/nds/windows/SmartDispatchContent";
 import FinInvoicingContent from "@/components/nds/windows/FinInvoicingContent";
 import FinSessionPayoutsContent from "@/components/nds/windows/FinSessionPayoutsContent";
 import FinRentRollContent from "@/components/nds/windows/FinRentRollContent";
@@ -177,6 +178,7 @@ export const KIND_MAP = {
   sch_event_detail: { Content: SchEventDetailWindow, kicker: "// SCHEDULER · EVENT DETAIL" },
   sch_task_form: { Content: SchTaskFormWindow, kicker: "// SCHEDULER · DAY TASK" },
   sch_transport: { Content: SchTransportContent, kicker: "// SCHEDULER · TRANSPORTATION" },
+  sch_dispatch: { Content: SmartDispatchContent, kicker: "// SCHEDULER · SMART DISPATCH" },
   sch_comm: { Content: CommWindow, kicker: "// SCHEDULER · COMMUNICATIONS" },
   sch_conflicts: { Content: SchConflictsContent, kicker: "// SCHEDULER · CONFLICTS & OVERRIDES" },
   sch_audit: { Content: SchAuditContent, kicker: "// SCHEDULER · AUDIT LOG" },
