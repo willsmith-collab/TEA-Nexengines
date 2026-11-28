@@ -152,6 +152,9 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
             raise HTTPException(status_code=422, detail="Your PIN must be exactly 6 digits")
         h, ts = hash_password(body.pin), _ts().isoformat()
         accs = await accounts(email)
+        from sch_engine.comm import is_pmc  # noqa: PLC0415
+        if not any(kind == "staff" and is_pmc(d) for kind, d in accs):  # only PMCs set their own PIN; everyone else waits for a Super Admin
+            raise HTTPException(status_code=403, detail="Your PIN is assigned by a Super Admin. Ask them to set it, and it will be texted to you.")
         for kind, d in accs:
             coll = {"staff": "users", "partner": "par_partners", "resident": "re_residents"}[kind]
             extra = {"pin_enc": encrypt(body.pin), "pin_set_at": ts} if kind == "resident" else {"pin_updated_at": ts}

@@ -22,8 +22,8 @@ class LoginPinIn(BaseModel):
     kind: str
     id: str
     login: str
-    pin: str
-    pin_confirm: str
+    pin: str = ""  # blank = the system picks a random 6-digit PIN
+    pin_confirm: str = ""
     source: str = "unknown"
 
 
@@ -46,7 +46,24 @@ def pin_status(kind: str, doc: dict) -> dict:
     return out
 
 
-def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
+def can_assign(user: dict) -> bool:
+    """Only Super Admins and PMCs assign PINs (owner, Nov 2026); nobody else, and nobody picks their own (PMCs excepted)."""
+    from sch_engine.comm import is_pmc  # noqa: PLC0415
+    return user.get("role") == "super_admin" or (user.get("role") != "resident" and is_pmc(user))
+
+
+def phone_of(kind: str, doc: dict) -> Optional[str]:
+    from resident_engine.common import decrypt  # noqa: PLC0415
+    if doc.get("mobile_phone_enc"):
+        return decrypt(doc["mobile_phone_enc"])
+    return doc.get("mobile_phone_number") or doc.get("phone") or None
+
+
+def label_of(doc: dict) -> str:
+    return doc.get("name") or " ".join(x for x in (doc.get("first_name"), doc.get("last_name")) if x) or doc.get("email") or ""
+
+
+def build(db, get_user, hash_password: Callable, owner_email: str, sms=None) -> APIRouter:
     r = APIRouter(prefix="/accounts", tags=["login-pin"])
 
     async def audit(user: dict, body: LoginPinIn, action: str, label: str, changes: dict) -> None:
@@ -92,9 +109,9 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
         if login != old and await login_taken(login, kind, doc["id"]):
             raise HTTPException(status_code=409, detail="That login is already used by another account")
         ts, who = _now(), {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")}
-        upd = {"pin_hash": hash_password(body.pin)}
+        upd = {"pin_hash": hash_password(body.pin), "pin_enc": encrypt(body.pin), "pin_set_by": who, "pin_assigned": True}  # encrypted copy: Super Admins / PMCs can view it
         if kind == "resident":
-            upd.update(pin_enc=encrypt(body.pin), pin_set_at=ts, pin_set_by=who)
+            upd.update(pin_set_at=ts)
             if login != old:
                 upd.update(mobile_phone_enc=encrypt(login), mobile_phone_hash=phone_hash(login), mobile_phone_last4=login[-4:])
         elif kind == "contract_vendor":
@@ -128,7 +145,34 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
             changes["login"] = {"from": old, "to": login}
         await audit(user, body, "login_pin_set", login, changes)
         fresh = await db[STORE[kind]].find_one({"id": doc["id"]}, {"_id": 0})
-        return {"ok": True, "kind": kind, "id": doc["id"], "login": login, **pin_status(kind, fresh), "notice": notice}
+        texted = False
+        to = phone_of(kind, fresh) or (login if "@" not in login else None)
+        if sms and to:
+            try:
+                from sms_engine import normalize_e164  # noqa: PLC0415
+                r = await sms.send(recipient_phone=normalize_e164(to), recipient_name=label_of(fresh), category="pin_code", actor_email=user.get("email"), trigger="pin_assigned",
+                                   message_body=f"TEA: your sign-in PIN is {body.pin}. Sign in with {login}. Keep it private.", redact=body.pin)
+                texted = isinstance(r, dict) and r.get("status") not in ("failed", "skipped", "blocked", "error", "dry_run", None)
+            except Exception:  # noqa: BLE001 — the PIN is saved; staff can read it to them
+                texted = False
+        return {"ok": True, "kind": kind, "id": doc["id"], "login": login, **pin_status(kind, fresh), "notice": notice, "pin": body.pin, "texted": texted}
+
+    @r.get("/pin/{kind}/{tid}")
+    async def view_pin(kind: str, tid: str, user=Depends(get_user)):
+        """Super Admins and PMCs can see any assigned PIN; every look is audited."""
+        if kind not in STORE:
+            raise HTTPException(status_code=422, detail="Unknown account type")
+        if not can_assign(user):
+            raise HTTPException(status_code=403, detail="Only Super Admins and PMCs can see PINs")
+        doc = await db[STORE[kind]].find_one({"id": tid}, {"_id": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Account not found")
+        from resident_engine.common import decrypt  # noqa: PLC0415
+        pin = decrypt(doc["pin_enc"]) if doc.get("pin_enc") else None
+        await db[AUDIT].insert_one({"id": str(uuid.uuid4()), "at": _now(), "actor": {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")},
+                                    "target_kind": kind, "target_id": tid, "target_label": label_of(doc), "action": "pin_viewed", "changes": {}})
+        return {"pin": pin, "has_pin": bool(doc.get("pin_hash")),
+                "note": None if pin else ("Set before · not viewable. Assign a new PIN to see it." if doc.get("pin_hash") else "No PIN assigned yet")}
 
     @r.post("/login-pin")
     async def set_login_pin(body: LoginPinIn, user=Depends(get_user)):
@@ -137,8 +181,11 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
         doc = await db[STORE[body.kind]].find_one({"id": body.id}, {"_id": 0})
         label = (doc or {}).get("email") or (doc or {}).get("name") or " ".join(x for x in ((doc or {}).get("first_name"), (doc or {}).get("last_name")) if x) or body.id
         try:
-            if user.get("role") in ("partner_user", "resident") or not has(user, "set_login_pin"):
-                raise HTTPException(status_code=403, detail="You don't have permission to set logins and PINs")
+            if not can_assign(user):
+                raise HTTPException(status_code=403, detail="Only Super Admins and PMCs assign PINs")
+            if not body.pin:
+                import secrets  # noqa: PLC0415
+                body.pin = body.pin_confirm = f"{secrets.randbelow(900000) + 100000}"
             if not doc or (body.kind == "staff" and doc.get("role") == "partner_user"):
                 raise HTTPException(status_code=404, detail="Account not found")
             if body.kind == "staff" and doc.get("role") == "super_admin" and user.get("role") != "super_admin":
@@ -153,7 +200,7 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
         """Profile card row: Set / Not set. Login shown only to people who can change it."""
         from resident_engine.access import resident_for  # noqa: PLC0415
         res = await resident_for(db, user, rid)
-        can = user.get("role") not in ("partner_user", "resident") and has(user, "set_login_pin")
+        can = can_assign(user)
         return {**pin_status("resident", res), "can_set": can, "login": current_login("resident", res) if can else None,
                 "phone_last4": res.get("mobile_phone_last4"), "status": res.get("status")}
 

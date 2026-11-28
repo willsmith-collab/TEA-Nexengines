@@ -830,17 +830,24 @@ async def change_password(payload: ChangePasswordIn, current=Depends(get_current
 
 @api.post("/auth/pin/set")
 async def set_pin(payload: PinSetIn, current=Depends(get_current_user)):
+    from sch_engine.comm import is_pmc  # noqa: PLC0415
+    from resident_engine.common import encrypt as _enc  # noqa: PLC0415
+    if not is_pmc(current):
+        raise HTTPException(status_code=403, detail="Your PIN is assigned by a Super Admin. Ask them if you need a new one.")
     if not (payload.pin.isdigit() and len(payload.pin) == 6):
         raise HTTPException(status_code=400, detail="PIN must be exactly 6 digits")
     await db.users.update_one(
         {"id": current["id"]},
-        {"$set": {"pin_hash": hash_password(payload.pin), "pin_updated_at": datetime.now(timezone.utc).isoformat()}},
+        {"$set": {"pin_hash": hash_password(payload.pin), "pin_enc": _enc(payload.pin), "pin_assigned": True, "pin_updated_at": datetime.now(timezone.utc).isoformat()}},
     )
     return {"success": True, "has_pin": True}
 
 
 @api.delete("/auth/pin")
 async def remove_pin(current=Depends(get_current_user)):
+    from sch_engine.comm import is_pmc  # noqa: PLC0415
+    if not is_pmc(current):
+        raise HTTPException(status_code=403, detail="Only a Super Admin can change your PIN")
     await db.users.update_one(
         {"id": current["id"]},
         {"$unset": {"pin_hash": "", "pin_updated_at": ""}},
@@ -850,8 +857,11 @@ async def remove_pin(current=Depends(get_current_user)):
 
 @api.get("/auth/pin/status")
 async def pin_status(current=Depends(get_current_user)):
-    user = await db.users.find_one({"id": current["id"]}, {"_id": 0, "pin_hash": 1})
-    return {"has_pin": bool(user and user.get("pin_hash"))}
+    """Your own PIN, read-only (owner, Nov 2026): shown when a Super Admin/PMC assigned it; PMCs may also change theirs."""
+    from sch_engine.comm import is_pmc  # noqa: PLC0415
+    from resident_engine.common import decrypt as _dec  # noqa: PLC0415
+    user = await db.users.find_one({"id": current["id"]}, {"_id": 0, "pin_hash": 1, "pin_enc": 1}) or {}
+    return {"has_pin": bool(user.get("pin_hash")), "pin": _dec(user["pin_enc"]) if user.get("pin_enc") else None, "can_change": is_pmc(current)}
 
 
 @api.post("/auth/pin/login")
@@ -1118,6 +1128,7 @@ def _user_public(u: dict) -> dict:
         "role": u.get("role", "staff"),
         "is_partner": u.get("role") in ("partner", "super_admin"),
         "is_super_admin": u.get("role") == "super_admin",
+        "is_pmc": __import__("sch_engine.comm", fromlist=["is_pmc"]).is_pmc(u),
         "phi_lead": _phi_lead(u),
         "can_ssn_dob": u.get("role") == "super_admin" or "view_ssn_dob" in (u.get("staff_permissions") or []),
         "has_pin": bool(u.get("pin_hash")),
@@ -3346,7 +3357,7 @@ api.include_router(build_console_router(db, get_current_user, hash_password, lam
 from people_engine import build as build_people_router  # noqa: E402
 api.include_router(build_people_router(db, get_current_user, ADMIN_EMAIL.lower()))  # /api/people/* (staff, partner, vendor profiles)
 from login_pin import build as build_login_pin_router  # noqa: E402
-_login_pin_router = build_login_pin_router(db, get_current_user, hash_password, ADMIN_EMAIL.lower())
+_login_pin_router = build_login_pin_router(db, get_current_user, hash_password, ADMIN_EMAIL.lower(), sms_engine)
 api.include_router(_login_pin_router)  # /api/accounts/login-pin
 from vendor_portal import build as build_vendor_router, startup as _cv_startup  # noqa: E402
 from vendor_portal import staff_guard as _cv_staff  # noqa: E402

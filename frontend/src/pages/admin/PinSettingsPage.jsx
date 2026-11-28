@@ -12,12 +12,15 @@ const PinSettingsPage = () => {
   const [confirmPin, setConfirmPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [canChange, setCanChange] = useState(false);
+  const [myPin, setMyPin] = useState(null);
+  const [show, setShow] = useState(false);
 
   useEffect(() => {
     (async () => {
       try {
         const { data } = await apiClient.get("/auth/pin/status");
-        setHasPin(!!data.has_pin);
+        setHasPin(!!data.has_pin); setCanChange(!!data.can_change); setMyPin(data.pin || null);
       } catch (e) {
         // ignore
       } finally {
@@ -77,7 +80,18 @@ const PinSettingsPage = () => {
             Signed in as <span className="text-nex-silver">{user?.email}</span>. Once set, you can sign in with just email + PIN instead of your full password. Convenience only — your password remains your primary credential.
           </p>
 
-          {loading ? (
+          {!loading && !canChange ? (
+            <div data-testid="pin-readonly" className="space-y-3">
+              {hasPin ? (
+                <div className="flex items-center gap-3 bg-nex-gold/10 border border-nex-gold/40 p-4">
+                  <ShieldCheck className="text-nex-gold" size={20} />
+                  <div className="mono-body text-sm text-nex-silver flex-1">Your PIN: <span data-testid="pin-readonly-value" className="font-mono tracking-[0.3em] text-white">{myPin ? (show ? myPin : "••••••") : "set"}</span></div>
+                  {myPin && <button type="button" onClick={() => setShow(!show)} data-testid="pin-readonly-toggle" className="text-nex-gold text-xs underline">{show ? "Hide" : "Show"}</button>}
+                </div>
+              ) : <p data-testid="pin-none" className="mono-body text-sm text-nex-silver">No PIN assigned yet. A Super Admin will assign your PIN and text it to you.</p>}
+              <p className="text-xs text-nex-muted">Only a Super Admin can assign or change your PIN.</p>
+            </div>
+          ) : loading ? (
             <div className="text-center py-8"><Loader2 className="animate-spin text-nex-gold mx-auto" /></div>
           ) : hasPin ? (
             <div data-testid="pin-active" className="space-y-6">

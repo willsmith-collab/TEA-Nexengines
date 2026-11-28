@@ -133,6 +133,7 @@ def build(db, get_partner) -> APIRouter:
 
     @r.post("/set-pin")
     async def set_pin(body: SetPinIn):
+        raise HTTPException(status_code=403, detail="Your PIN is assigned by a Super Admin. It will be texted to you.")
         if not (body.pin.isdigit() and len(body.pin) == 6):
             raise HTTPException(status_code=422, detail="Your PIN must be exactly 6 digits")
         row = await _invite_row(db, body.token)
