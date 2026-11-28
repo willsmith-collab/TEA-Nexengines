@@ -1,0 +1,39 @@
+{
+  "summary": "Tested Smart Dispatch (cap_sch_07) end to end, backend and UI, with real OpenAI calls (3 classify+confirm pairs through the API and 1 through the UI; each call took about 1-5 seconds). Backend: 23 of 23 pytest tests pass. UI: the full flow works. The Scheduler engine shows the Smart Dispatch tile and POP opens the window. Step labels move from 0 to 3. Choosing a non-PDF shows the toast 'Drop a PDF file'. A PDF fills the text box and shows 'Read 1 page'. Analyze is off when there is no text or under 20 characters. The type step shows 'Business meeting 98% sure', the reason, a dropdown with 4 options and a confirm label that follows the dropdown. The staging step has the events column on the left (x=280) and the notes column on the right (x=972), and the cleaned-up document toggles open. Deleting and adding events and notes works, and Approve is off when nothing is left. The staff picker on events leaves out Resident Leaders. The 'Who can see it' picker lists Staff, Partner and Resident Leader. The done screen shows the counts and the audit PDF opens in a new tab. The comm card view shows 'Staff only · from Smart Dispatch · [about X ·] source document (PDF)' and the PDF link opens for the super admin. One bug was found: people put on a note card who don't have the Smart Dispatch card (for example Resident Leaders) get 403 when they open the card's source PDF.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/sch/dispatch/sessions/{id}/pdf", "issue": "card_access.py gates the whole ^/api/sch/dispatch path behind cap_sch_07, so the membership check inside the pdf() endpoint (a member of a dispatched card may view) never runs. A Resident Leader on the card (rl-ed468d2a...) and a plain staff member on the card both got 403 'You don't have access to this card'. The comm-card-dispatch-pdf link fails for everyone except the dispatcher, super admins and holders of cap_sch_07.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/sch/dispatch/sessions/{id}/approve", "issue": "If an event fails (for example 'One or more residents were not found'), the session is still marked dispatched. The failed event can't be retried (a second approve returns 409), so the user has to re-create it by hand. The done screen does list it (dispatch-failed-i)."},
+      {"endpoint": "POST /api/sch/dispatch/sessions/{id}/approve", "issue": "The step from staging to dispatched is not atomic: it checks the status, writes the events and cards, then sets the status. Two approve calls at the same time (two tabs) could create duplicate events, cards and texts. Use find_one_and_update({status:'staging'} -> 'dispatching') as a lock."},
+      {"endpoint": "POST /api/sch/dispatch/sessions/{id}/approve", "issue": "Events are created with confirm_warnings=True, so conflict and double-booking warnings are accepted without the user seeing them in staging."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Comm card -> source document (PDF) for non-dispatcher members", "issue": "The PDF link shows a 403 toast for members who don't have cap_sch_07, including Resident Leaders. The cause is the backend card gate described above.", "affected_selectors": ["comm-card-dispatch-pdf"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_dispatch.py", "/app/test_reports/pytest/pytest_dispatch.xml"],
+  "action_items": [
+    "In card_access.py, exempt ^/api/sch/dispatch/sessions/[^/]+/pdf$ from the cap_sch_07 gate (or gate it with cap_sch_05). The endpoint already checks super admin, the creator, or membership on a card with that dispatch_id. Then confirm that a Resident Leader or staff member on the card can open the PDF.",
+    "Optional: make approve atomic (a status lock), and either let failed events be retried or keep the session in staging when some events fail."
+  ],
+  "critical_code_review_comments": [
+    "dispatch.py pdf(): the membership check is never reached for non-cap_sch_07 users because of the card_access gate (see the HIGH issue above).",
+    "approve(): check-then-act race on status, and a partial event failure locks the session.",
+    "approve() validates note member_ids against all non-disabled users. It does not check that a member is someone the dispatcher can see (any cap_sch_07 holder can add anyone to a staff-only card). This matches the brief but bypasses the comm rule 'Only PMC can create project cards'.",
+    "The is_test resident filter is applied app-wide: an is_test resident can't be booked on events through approve ('One or more residents were not found'). This is expected, but notable for tests."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_dispatch.py"],
+  "success_rate": {"backend": "100% (23/23 pytest); 1 access bug found by a manual check", "frontend": "95% (all flows pass; PDF link fails for non-cap_sch_07 card members)"},
+  "seed_data_creation": "Created temporarily and then deleted: user test-dispatch-staff-0001 (TEST_Dispatch Staff, no phone), resident test-dispatch-res-0001 (is_test, used for the resident portal token check) and its portal tokens. Deleted by id: 5 dispatch sessions (including the main agent's b5d38689), 3 TEST_ events (including cbb9518f), and 5 TEST_ comm cards (including 6035df99). The audit PDFs in object storage and the sch audit-log rows for the created events remain. No texts went to real people: events had only the QA SA (skipped) and the TEST staff (no phone).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_sch_dispatch.py -n 0 -v. It needs /tmp/dsetup.py (make|rm), which creates TEST staff test-dispatch-staff-0001 and the temp resident test-dispatch-res-0001 and mints JWTs (staff + Resident Leader ghost rl-ed468d2a-c58d-426b-aadd-e664f4157ccc) from JWT_SECRET. The TEST_Leader QA resident from test_credentials no longer exists on preview. Events use the archived test resident 1f499734-4569-4eea-8a11-2887209172be (no phone). Clean up afterwards with /tmp/verify_clean.py clean, which deletes sessions with file_name TEST_t.pdf or dispatch_test.pdf and their events and cards by id. UI: set localStorage nex_token = SA token, open /admin/w/sch_dispatch or /admin/w/sch_comm; the Scheduler tile is nds-cap-pop-cap_sch_07. Never leave real staff or residents on events you approve: they get an SMS.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 works. TEST_Leader QA (843) 555-0188 / 135790 no longer signs in (the resident record is gone).",
+  "rca of the issue": "card_access.py line 165, _r(r'^/api/sch/dispatch(/|$)', ['cap_sch_07']), covers /sessions/{id}/pdf. The middleware rejects the request before dispatch.pdf() can apply its own rule (super admin, creator, or card member). To reproduce, put a Resident Leader on a dispatched note card, then as that leader call GET /api/sch/dispatch/sessions/{sid}/pdf: it returns 403. Fix: add an exception for the pdf route, or gate it with cap_sch_05."
+}

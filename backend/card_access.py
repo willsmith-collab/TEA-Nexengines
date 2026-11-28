@@ -162,6 +162,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
        ["cap_sch_01", "cap_sch_02"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02"]),
     _r(r"^/api/sch/availability-grid(/|$)", ["cap_sch_01", "cap_sch_04"]),
     _r(r"^/api/sch/transport(/|$)", ["cap_sch_06"]),
+    _r(r"^/api/sch/dispatch/sessions/[^/]+/pdf$", ["cap_sch_07"], read_open=True),  # card members open the source PDF (checked in the endpoint)
     _r(r"^/api/sch/dispatch(/|$)", ["cap_sch_07"]),
     _r(r"^/api/sch/(?!portal|public|residents-picker|comm/|dispatch)", ["cap_sch_01", "cap_sch_02", "cap_sch_04"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02", "cap_sch_04"]),
     _r(r"^/api/people(/|$)", ["cap_people"]),

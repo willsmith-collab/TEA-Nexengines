@@ -219,12 +219,24 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
         from .comm import CARDS, _who  # noqa: PLC0415
         from .events import EventIn  # noqa: PLC0415
         d = await _get(sid, user)
-        if d["status"] != "staging":
-            raise HTTPException(status_code=409, detail="Already dispatched" if d["status"] == "dispatched" else "Confirm the document type first")
+        if d["status"] not in ("staging", "partial"):
+            raise HTTPException(status_code=409, detail="Already dispatched" if d["status"] in ("dispatched", "dispatching") else "Confirm the document type first")
         users = set(await db.users.distinct("id", {"status": {"$nin": ["disabled", "archived"]}}))
         for n in body.notes:
             if set(n.member_ids) - users:
                 raise HTTPException(status_code=400, detail=f"Someone picked on '{n.title}' wasn't found")
+        if not await db[COL].find_one_and_update({"id": sid, "status": d["status"]}, {"$set": {"status": "dispatching"}}):  # one approve at a time (two tabs)
+            raise HTTPException(status_code=409, detail="Already dispatched")
+        ts = now()
+        pdf_path = d.get("pdf_path")
+        if not pdf_path:  # saved first, so nothing is sent without its audit record; a retry of failed events keeps this PDF
+            pdf_path = f"sch_dispatch/{sid}-{ts[:19].replace(':', '')}.pdf"
+            try:
+                await asyncio.to_thread(put_object, pdf_path, _pdf(d, ts), "application/pdf")
+            except Exception as x:  # noqa: BLE001
+                await db[COL].update_one({"id": sid}, {"$set": {"status": d["status"]}})
+                raise HTTPException(status_code=502, detail="The audit PDF couldn't be saved, so nothing was sent. Try Approve again.") from x
+            await db[COL].update_one({"id": sid}, {"$set": {"pdf_path": pdf_path}})
         create_ev = next(rt.endpoint for rt in request.app.routes if getattr(rt, "path", "") == "/api/sch/events" and "POST" in getattr(rt, "methods", set()))
         tz = ZoneInfo(TZ)
         made_ev, failed = [], []
@@ -237,10 +249,8 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
                 made_ev.append({"id": (res.get("events") or [res])[0].get("id") if isinstance(res, dict) else None, "title": e.title})
             except HTTPException as x:
                 failed.append({"title": e.title, "error": x.detail if isinstance(x.detail, str) else json.dumps(x.detail)[:300]})
-        ts = now()
-        doc = {**d, "doc_type": d["doc_type"]}
-        pdf_path = f"sch_dispatch/{sid}-{ts[:19].replace(':', '')}.pdf"
-        await asyncio.to_thread(put_object, pdf_path, _pdf(doc, ts), "application/pdf")
+            except Exception as x:  # noqa: BLE001
+                failed.append({"title": e.title, "error": str(x)[:300] or "Couldn't add this event"})
         today = datetime.now(tz).date()
         rnames = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip()
                   async for x in db.re_residents.find({"id": {"$in": [n.resident_id for n in body.notes if n.resident_id]}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
@@ -253,9 +263,10 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
                  "about_resident_id": n.resident_id, "about_resident_name": rnames.get(n.resident_id), "staff_only": True}
             await db[CARDS].insert_one({**c})
             cards.append({"id": c["id"], "title": c["title"]})
-        await db[COL].update_one({"id": sid}, {"$set": {"status": "dispatched", "dispatched_at": ts, "pdf_path": pdf_path, "approved": body.model_dump(),
-                                                       "event_ids": [x["id"] for x in made_ev], "card_ids": [c["id"] for c in cards], "failed_events": failed}})
-        return {"events": made_ev, "failed_events": failed, "cards": cards, "pdf": f"/api/sch/dispatch/sessions/{sid}/pdf"}
+        retry = [e.model_dump() for e in body.events if e.title in {f["title"] for f in failed}]
+        await db[COL].update_one({"id": sid}, {"$set": {"status": "partial" if failed else "dispatched", "dispatched_at": ts, "pdf_path": pdf_path, "failed_events": failed, "events": retry, "notes": []},
+                                              "$push": {"approvals": body.model_dump()}, "$addToSet": {"event_ids": {"$each": [x["id"] for x in made_ev]}, "card_ids": {"$each": [c["id"] for c in cards]}}})
+        return {"events": made_ev, "failed_events": failed, "retry_events": retry, "cards": cards, "pdf": f"/api/sch/dispatch/sessions/{sid}/pdf"}
 
     @r.get("/sessions")
     async def history(user=Depends(get_user)):
