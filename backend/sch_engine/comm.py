@@ -29,6 +29,19 @@ def is_pmc(user: dict) -> bool:
     return user.get("role") == "partner_user" and " ".join((user.get("name") or "").lower().split()) in PMC_PARTNER_NAMES
 
 
+def card_scope(user: dict) -> dict:
+    """Cards a person sees: Super Admins all; PMCs (quality control) their cards plus every note card; everyone else only cards they're on."""
+    if is_sa(user):
+        return {}
+    if is_pmc(user):
+        return {"$or": [{"member_ids": user.get("id")}, {"dispatch_id": {"$nin": [None, ""]}}]}
+    return {"member_ids": user.get("id")}
+
+
+def can_open(user: dict, c: dict) -> bool:
+    return is_sa(user) or user.get("id") in c["member_ids"] or (bool(c.get("dispatch_id")) and is_pmc(user))
+
+
 def is_sa(user: dict) -> bool:
     return user.get("role") == "super_admin"
 
@@ -142,7 +155,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
 
     async def _card(cid: str, user: dict, pmc: bool = False) -> dict:
         c = await db[CARDS].find_one({"id": cid}, {"_id": 0})
-        if not c or not (is_sa(user) or user.get("id") in c["member_ids"]):
+        if not c or not can_open(user, c):
             raise HTTPException(status_code=404, detail="Card not found")
         if pmc and not is_pmc(user):
             raise HTTPException(status_code=403, detail="Only PMC can do this")
@@ -183,18 +196,16 @@ def build_comm(db, get_user, send_email) -> APIRouter:
 
     @r.get("/cards")
     async def cards(archived: bool = False, q: Optional[str] = None, user=Depends(get_user)):
-        f = {"archived": True if archived else {"$ne": True}}
-        if not is_sa(user):
-            f["member_ids"] = user.get("id")
+        f = {"archived": True if archived else {"$ne": True}, "$and": [card_scope(user)]}
         q = re.escape(q.strip()) if q and q.strip() else None
         if q:
-            f["$or"] = [{"title": {"$regex": q, "$options": "i"}}, {"description": {"$regex": q, "$options": "i"}}]
+            f["$and"].append({"$or": [{"title": {"$regex": q, "$options": "i"}}, {"description": {"$regex": q, "$options": "i"}}]})
         rows = await db[CARDS].find(f, {"_id": 0}).sort("last_activity_at", -1).to_list(500)
         reads = {x["card_id"]: x["at"] async for x in db[READS].find({"user_id": user.get("id")}, {"_id": 0})}
         ids = [c["id"] for c in rows]
         if q and archived:  # search inside the thread too
             hit = set(await db[MSGS].distinct("card_id", {"body": {"$regex": q, "$options": "i"}}))
-            more = await db[CARDS].find({**({} if is_sa(user) else {"member_ids": user.get("id")}), "id": {"$in": list(hit - set(ids))}, "archived": True}, {"_id": 0}).to_list(500)
+            more = await db[CARDS].find({**card_scope(user), "id": {"$in": list(hit - set(ids))}, "archived": True}, {"_id": 0}).to_list(500)
             rows += more
             ids += [c["id"] for c in more]
         for c in rows:
@@ -264,7 +275,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
             raise HTTPException(status_code=409, detail="This note card was finalized as a PDF and is locked")
         patch = {k: v.strip() for k, v in body.model_dump(exclude_none=True, exclude={"member_ids"}).items()}
         if body.member_ids is not None:
-            patch["member_ids"] = await _members(body.member_ids, user, add_me=not is_sa(user) or user.get("id") in c["member_ids"])
+            patch["member_ids"] = await _members(body.member_ids, user, add_me=user.get("id") in c["member_ids"] or not (is_sa(user) or is_pmc(user)))
             if c.get("resolver_id") and c["resolver_id"] not in patch["member_ids"]:
                 patch["resolver_id"] = None  # removed from the card → someone needs to be picked again
         patch["updated_at"] = now()

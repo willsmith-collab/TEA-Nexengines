@@ -3,12 +3,15 @@ import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { schApi } from "@/lib/schApi";
 import { useLoad } from "@/components/nds/windows/finance/parts";
 
+// Meeting types only: no work shifts, church/spiritual, fitness, recreation or classes.
+const MEETINGS = new Set(["case_management", "house_meeting", "life_skills", "program_milestone", "meeting", "intake_interview", "volunteer_orientation"]);
+
 /** Sidebar summary: meetings in the shown range + everyone who has them (with counts). Tap people to show their events (several at once). */
 export default function MeetingSummary({ meta, range, value, onChange, me, label }) {
   const [open, setOpen] = useState(true);
   const [q, setQ] = useState("");
   const [res] = useLoad(() => schApi.get("/events", { ...range, status: "active,completed" }), [JSON.stringify(range)]);
-  const evs = useMemo(() => (res.data?.events || []).filter((e) => !e.busy), [res.data]);
+  const evs = useMemo(() => (res.data?.events || []).filter((e) => !e.busy && MEETINGS.has(e.event_type)), [res.data]);
   const people = useMemo(() => {
     const nm = Object.fromEntries([...meta.staff, ...meta.partners].map((p) => [p.id, p.name]));
     const rn = Object.fromEntries(meta.residents.map((r) => [r.id, r.name]));

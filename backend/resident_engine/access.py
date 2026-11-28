@@ -40,7 +40,7 @@ STAFF_PERMS = {
     "reverse_vendor_check": "Reverse vendor checks — undo a recorded vendor check",
     "transport_roster": "Transportation roster — add and remove coordinator shifts",
     "transport_texts": "Transportation texts — send the van manifest or rider texts by hand",
-    "sch_pmc_cards": "PMC project cards — create and manage PMC-only Communication Board cards",
+    "sch_pmc_cards": "PMC — create and manage Communication Board cards, and open, edit, add entries to and finalize (PDF) EVERY note card, whoever made it",
     "assign_partners": "Assign partners — assign a resident to a partner (or end it) from the resident file's Profile card",
 }
 

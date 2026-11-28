@@ -296,7 +296,8 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
         d = await db[COL].find_one({"id": sid}, {"_id": 0})
         if not d or not d.get("pdf_path"):
             raise HTTPException(status_code=404, detail="No audit PDF for this dispatch")
-        ok = user.get("role") == "super_admin" or d["created_by"]["id"] == user.get("id") or await db.sch_comm_cards.find_one({"dispatch_id": sid, "member_ids": user.get("id")}, {"_id": 1})
+        from .comm import is_pmc  # noqa: PLC0415
+        ok = user.get("role") == "super_admin" or is_pmc(user) or d["created_by"]["id"] == user.get("id") or await db.sch_comm_cards.find_one({"dispatch_id": sid, "member_ids": user.get("id")}, {"_id": 1})
         if not ok:
             raise HTTPException(status_code=404, detail="No audit PDF for this dispatch")
         data, _ = await asyncio.to_thread(get_object, d["pdf_path"])

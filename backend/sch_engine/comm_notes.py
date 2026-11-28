@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .comm import CARDS, _who, is_sa
+from .comm import CARDS, _who, can_open
 from .common import TZ, new_id, now
 
 
@@ -33,7 +33,7 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
 
     async def _note(cid: str, user: dict, draft: bool = True) -> dict:
         c = await db[CARDS].find_one({"id": cid, "deleted": {"$ne": True}}, {"_id": 0})
-        if not c or not (is_sa(user) or user.get("id") in c["member_ids"]):
+        if not c or not can_open(user, c):  # members, Super Admins, and PMCs on every note card (quality control)
             raise HTTPException(status_code=404, detail="Card not found")
         if not c.get("dispatch_id"):
             raise HTTPException(status_code=400, detail="Only Smart Dispatch note cards are drafts")
