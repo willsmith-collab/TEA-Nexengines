@@ -170,7 +170,8 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
             f"You are the Smart Dispatch assistant for The Exchange Alliance (recovery housing, Eastern time). Today is {today.isoformat()} ({today.strftime('%A')}). "
             f"The document is a {DOC_TYPES[body.doc_type]}. Clean up the transcript (fix grammar, remove filler and false starts, keep every fact, invent nothing) "
             f"and structure it as {SHAPE[body.doc_type]}. Then extract: (a) calendar events that were scheduled or agreed (future dates; resolve words like 'next Tuesday' from today; "
-            "skip anything without a clear date), and (b) note cards worth tracking (follow-ups, concerns, decisions), each short and factual. "
+            "skip anything without a clear date), and (b) note cards worth tracking (follow-ups, concerns, decisions), factual. ONE note card per distinct topic or subject: "
+            "everything about the same subject (e.g. the same resident's job news and the follow-up about it) goes into ONE card with all the points together; never split one subject across cards. "
             "Match people ONLY to the ids in the directories given; if unsure leave them out. Staff note cards are internal: never write anything meant for a resident to read. "
             'Answer JSON only: {"title": str, "sections": [{"heading": str, "body": str}], '
             '"events": [{"title": str, "date": "YYYY-MM-DD", "start_time": "HH:MM" (24h), "duration_minutes": int, "staff_ids": [ids], "resident_ids": [ids], "notes": str}], '
@@ -187,10 +188,25 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
         notes = [{"title": str(n.get("title") or "Note")[:160], "content": str(n.get("content") or "")[:8000],
                   "resident_id": n.get("resident_id") if n.get("resident_id") in rids else None,
                   "member_ids": [x for x in n.get("member_ids") or [] if x in sids and x != user.get("id")]} for n in out.get("notes") or [] if isinstance(n, dict)]
+        if len(notes) > 1:
+            notes = await _consolidate(notes, rids, sids, user)
         doc = {"title": str(out.get("title") or DOC_TYPES[body.doc_type])[:200],
                "sections": [{"heading": str(s.get("heading") or "")[:200], "body": str(s.get("body") or "")} for s in out.get("sections") or [] if isinstance(s, dict)]}
         await db[COL].update_one({"id": sid}, {"$set": {"status": "staging", "doc_type": body.doc_type, "document": doc, "events": events, "notes": notes, "confirmed_at": now()}})
         return {"id": sid, "doc_type": body.doc_type, "document": doc, "events": events, "notes": notes}
+
+    async def _consolidate(notes: list, rids: set, sids: set, user: dict) -> list:
+        """Second pass: merge note cards about the same topic/subject into one before the staging review."""
+        out = await _ask("You merge duplicate or overlapping note cards. Cards about the same topic or subject (same resident and same matter, or the same issue) "
+                         "become ONE card: a clear title, content combining every distinct fact once (no repetition), resident_id kept, member_ids = union. "
+                         "Cards about genuinely different subjects stay separate. Never invent facts. "
+                         'Answer JSON only: {"notes": [{"title": str, "content": str, "resident_id": id or null, "member_ids": [ids]}]}',
+                         json.dumps({"notes": notes}), timeout=90)
+        merged = [{"title": str(n.get("title") or "Note")[:160], "content": str(n.get("content") or "")[:8000],
+                   "resident_id": n.get("resident_id") if n.get("resident_id") in rids else None,
+                   "member_ids": [x for x in dict.fromkeys(n.get("member_ids") or []) if x in sids and x != user.get("id")]}
+                  for n in out.get("notes") or [] if isinstance(n, dict) and str(n.get("content") or "").strip()]
+        return merged if 0 < len(merged) <= len(notes) else notes
 
     def _pdf(d: dict, at: str) -> bytes:
         from reportlab.lib.pagesizes import letter  # noqa: PLC0415
