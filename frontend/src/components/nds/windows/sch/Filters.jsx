@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { colorOf } from "@/lib/schApi";
 import { field } from "@/components/nds/windows/finance/parts";
 import ResidentMultiPicker from "@/components/nds/windows/sch/ResidentMultiPicker";
+import MeetingSummary from "@/components/nds/windows/sch/MeetingSummary";
 
 /** Multi-pick of whose schedules to overlay; "me" is labelled My schedule. */
 function PeoplePick({ label, testid, list, picked, me, onChange, empty }) {
@@ -56,13 +57,14 @@ export function ScheduleFields({ meta, value, onChange, me }) {
 }
 
 /** Sidebar filters: event type (by category), whose schedules (staff / residents), location, date range. */
-export default function Filters({ meta, value, onChange, me, onClear }) {
+export default function Filters({ meta, value, onChange, me, onClear, summary }) {
   return (
     <aside data-testid="sch-filters" className="w-full md:w-56 shrink-0 border-r border-white/10 overflow-y-auto p-3 space-y-3 text-xs">
       <div className="flex justify-between items-center">
         <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Filters</span>
         <button type="button" onClick={onClear} data-testid="sch-filters-clear" className="text-nex-gold text-[10px]">Clear</button>
       </div>
+      {summary && <MeetingSummary meta={meta} range={summary.range} label={summary.label} value={value} onChange={onChange} me={me} />}
       {Object.entries(meta.categories).map(([ck, cl]) => (
         <div key={ck} className="space-y-0.5">
           <div className="flex items-center gap-1.5 text-[10px] text-nex-muted uppercase tracking-wider"><span className="h-2 w-2 rounded-full" style={{ background: colorOf({ category: ck }) }} />{cl}</div>

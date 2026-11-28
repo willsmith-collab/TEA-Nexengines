@@ -45,7 +45,7 @@ export default function SchCalendarContent({ residentId }) {
     if (locked) return { staff_ids: [], resident_ids: [residentId] };
     const { staff_id, resident_id, staff_ids, resident_ids, ...rest } = schPref.get("filters", {}); // eslint-disable-line no-unused-vars
     const sel = loadSel(me);
-    return { ...rest, staff_ids: sel.length ? [] : [me], resident_ids: sel };
+    return { ...rest, staff_ids: me ? [me] : [], resident_ids: sel };  // my own schedule is always on when the calendar opens
   });
   const setFilters = (v) => { // eslint-disable-next-line no-unused-vars
     const { staff_ids, resident_ids, ...rest } = v;
@@ -147,7 +147,8 @@ export default function SchCalendarContent({ residentId }) {
       <div className="px-4 py-1.5 border-b border-white/10"><Legend meta={meta.data} /></div>
       {avail && !ct.compact ? <div className="flex-1 min-h-0 overflow-auto p-4"><AvailabilityCard /></div> : (
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
-        {showFilters && !ct.compact && !locked && <Filters meta={meta.data} value={filters} onChange={setFilters} me={me} onClear={clearFilters} />}
+        {showFilters && !ct.compact && !locked && <Filters meta={meta.data} value={filters} onChange={setFilters} me={me} onClear={clearFilters}
+          summary={{ range: { start: lo.toISOString(), end: hi.toISOString() }, label: view === "month" ? "this month" : view === "day" ? "this day" : "this week" }} />}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
           {!locked && <TasksBar view={view} anchor={anchor} data={tasks.data} names={names} onChanged={reloadTasks} onAdd={(d) => openTaskForm(openWindow, { date: d })} onEdit={(t) => openTaskForm(openWindow, { task: t })} />}
           {evs.error ? <ErrorBox testid="sch-events-error" error={evs.error} onRetry={reload} />
