@@ -260,6 +260,8 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         c = await _card(cid, user, pmc=True)
         if c.get("archived"):
             raise HTTPException(status_code=409, detail="Restore the card before editing it")
+        if c.get("finalized_at"):
+            raise HTTPException(status_code=409, detail="This note card was finalized as a PDF and is locked")
         patch = {k: v.strip() for k, v in body.model_dump(exclude_none=True, exclude={"member_ids"}).items()}
         if body.member_ids is not None:
             patch["member_ids"] = await _members(body.member_ids, user, add_me=not is_sa(user) or user.get("id") in c["member_ids"])

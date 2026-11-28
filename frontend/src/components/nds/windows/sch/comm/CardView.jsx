@@ -1,4 +1,5 @@
 import { openDispatchPdf } from "@/components/nds/windows/SmartDispatchContent";
+import NoteDraft from "./NoteDraft";
 import React, { useEffect, useRef, useState } from "react";
 import { Archive, ArrowLeft, Pencil, RotateCcw, Send, BellOff, BellRing, FileText, Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
@@ -139,16 +140,17 @@ export default function CardView({ id, onBack }) {
         {!c.archived && <button type="button" onClick={mute} data-testid="comm-card-mute" title={c.sms_muted ? "Texts from this card are off for you" : "Stop texts from this card (portal and email still work)"}
           className={`ml-auto inline-flex items-center gap-1 font-mono text-[10px] uppercase transition-colors ${c.sms_muted ? "text-amber-200 hover:text-amber-100" : "text-nex-muted hover:text-nex-gold"}`}>
           {c.sms_muted ? <><BellOff className="h-3 w-3" /> Texts muted</> : <><BellRing className="h-3 w-3" /> Mute texts</>}</button>}
-        {c.pmc && !c.archived && <button type="button" onClick={() => setEditing(true)} data-testid="comm-card-edit" className=" inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold"><Pencil className="h-3 w-3" /> Edit</button>}
+        {c.pmc && !c.archived && !c.finalized_at && <button type="button" onClick={() => setEditing(true)} data-testid="comm-card-edit" className=" inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold"><Pencil className="h-3 w-3" /> Edit</button>}
         {c.pmc && <button type="button" onClick={flip} data-testid={c.archived ? "comm-card-restore" : "comm-card-archive"} className={`${c.archived ? "ml-auto" : ""} inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-amber-200`} >
           {c.archived ? <><RotateCcw className="h-3 w-3" /> Restore</> : <><Archive className="h-3 w-3" /> Archive</>}</button>}
       </div>
       <div className="relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] pt-4 pb-3 px-4">
         <span className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-cyan-400 to-teal-500" />
         <h3 data-testid="comm-card-title" className="font-serif text-lg font-bold text-slate-100 leading-tight">{c.title}{c.archived && <span className="ml-2 font-mono text-[10px] uppercase text-amber-200">archived</span>}</h3>
-        {c.description && <p data-testid="comm-card-description" className="text-[13px] text-slate-400 whitespace-pre-wrap mt-1">{c.description}</p>}
+        {!c.dispatch_id && c.description && <p data-testid="comm-card-description" className="text-[13px] text-slate-400 whitespace-pre-wrap mt-1">{c.description}</p>}
         {c.dispatch_id && <p data-testid="comm-card-dispatch" className="mt-1 text-[11px] text-slate-500">Staff only · from Smart Dispatch{c.about_resident_name ? ` · about ${c.about_resident_name}` : ""} ·{" "}
           <button type="button" onClick={() => openDispatchPdf(c.dispatch_id)} data-testid="comm-card-dispatch-pdf" className="text-amber-300 hover:underline">source document (PDF)</button></p>}
+        {c.dispatch_id && <NoteDraft c={c} onChanged={reload} />}
         <div className="mt-2"><CardDates c={c} onChanged={reload} /></div>
         <p data-testid="comm-card-members" className="border-t border-white/5 pt-2 mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">Members · <span className="normal-case tracking-normal text-slate-300">{c.members.map((m) => m.name).join(", ")}</span></p>
       </div>

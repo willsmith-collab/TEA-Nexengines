@@ -260,7 +260,8 @@ def build(db, get_user, put_object, get_object) -> APIRouter:
             c = {"id": new_id(), "title": n.title.strip(), "description": n.content.strip(), "member_ids": members, "start_date": today.isoformat(),
                  "resolve_by": (today + timedelta(days=7)).isoformat(), "resolve_history": [], "resolver_id": user["id"], "created_by": _who(user),
                  "created_at": ts, "updated_at": ts, "last_activity_at": ts, "archived": False, "source": "smart_dispatch", "dispatch_id": sid,
-                 "about_resident_id": n.resident_id, "about_resident_name": rnames.get(n.resident_id), "staff_only": True}
+                 "about_resident_id": n.resident_id, "about_resident_name": rnames.get(n.resident_id), "staff_only": True,
+                 "draft": True, "entries": [], "finalized_at": None}
             await db[CARDS].insert_one({**c})
             cards.append({"id": c["id"], "title": c["title"]})
         retry = [e.model_dump() for e in body.events if e.title in {f["title"] for f in failed}]
